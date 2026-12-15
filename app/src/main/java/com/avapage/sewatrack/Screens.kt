@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -30,6 +31,7 @@ import androidx.compose.material.icons.filled.Chat
 import androidx.compose.material.icons.filled.ChevronLeft
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.ContentCopy
+import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Inventory2
 import androidx.compose.material.icons.filled.People
@@ -67,7 +69,7 @@ import java.time.LocalDate
 import java.time.YearMonth
 
 @Composable
-fun RentalRow(rental: Rental, onClick: () -> Unit) {
+fun RentalRow(rental: Rental, onDelete: (() -> Unit)? = null, onClick: () -> Unit) {
     val (pillText, pillColors) = rentalPill(rental)
     val accent = when {
         rental.isOverdue() -> Palette.Red
@@ -101,6 +103,14 @@ fun RentalRow(rental: Rental, onClick: () -> Unit) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(rental.customerName, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
                     StatusPill(pillText, pillColors.first, pillColors.second)
+                    if (onDelete != null && rental.status == RentalStatus.BATAL) {
+                        IconButton(onClick = onDelete, modifier = Modifier.size(36.dp)) {
+                            Icon(
+                                Icons.Filled.Delete, contentDescription = "Hapus pesanan batal",
+                                tint = Palette.Red, modifier = Modifier.size(20.dp)
+                            )
+                        }
+                    }
                 }
                 Spacer(Modifier.height(3.dp))
                 Text(rental.itemsSummary(), style = MaterialTheme.typography.bodyMedium, color = Palette.Ink)
@@ -136,7 +146,7 @@ fun RentalRow(rental: Rental, onClick: () -> Unit) {
 @Composable
 fun StatTile(label: String, value: String, sub: String, color: Color, modifier: Modifier = Modifier) {
     Box(
-        modifier.clip(RoundedCornerShape(16.dp)).background(Palette.Card)
+        modifier.heightIn(min = 96.dp).clip(RoundedCornerShape(16.dp)).background(Palette.Card)
             .border(1.dp, Palette.Line, RoundedCornerShape(16.dp))
     ) {
         Column {
@@ -474,6 +484,9 @@ fun SewaListScreen(state: AppState, onOpenRental: (String) -> Unit, onNewRental:
     val data = state.data
     var query by remember { mutableStateOf("") }
     var filter by remember { mutableStateOf(0) }
+    var deleteTarget by remember { mutableStateOf<Rental?>(null) }
+    var deleteAllBatal by remember { mutableStateOf(false) }
+    val batalList = remember(data) { data.liveRentals.filter { it.status == RentalStatus.BATAL } }
     val filterCounts = remember(data) {
         listOf(
             data.liveRentals.size,
@@ -519,6 +532,17 @@ fun SewaListScreen(state: AppState, onOpenRental: (String) -> Unit, onNewRental:
                     }
                 }
             }
+            if (batalList.isNotEmpty()) {
+                Spacer(Modifier.height(10.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        "${batalList.size} pesanan batal",
+                        style = MaterialTheme.typography.bodySmall, color = Palette.Muted,
+                        modifier = Modifier.weight(1f)
+                    )
+                    GhostButton("Hapus semua batal", Palette.Red) { deleteAllBatal = true }
+                }
+            }
             Spacer(Modifier.height(14.dp))
         }
         if (rentals.isEmpty()) {
@@ -531,10 +555,37 @@ fun SewaListScreen(state: AppState, onOpenRental: (String) -> Unit, onNewRental:
             }
         }
         items(rentals, key = { it.id }) { r ->
-            RentalRow(r) { onOpenRental(r.id) }
+            RentalRow(r, onDelete = { deleteTarget = r }) { onOpenRental(r.id) }
             Spacer(Modifier.height(10.dp))
         }
         item { Spacer(Modifier.height(96.dp)) }
+    }
+    deleteTarget?.let { target ->
+        AlertDialog(
+            onDismissRequest = { deleteTarget = null },
+            title = { Text("Hapus permanen ${target.code}?") },
+            text = { Text("Pesanan batal ${target.customerName} dihapus dari daftar dan ikut terhapus di HP lain yang tersinkron. Tidak bisa dikembalikan.") },
+            confirmButton = {
+                TextButton(onClick = { state.deleteRental(target); deleteTarget = null }) {
+                    Text("Ya, hapus", color = Palette.Red)
+                }
+            },
+            dismissButton = { TextButton(onClick = { deleteTarget = null }) { Text("Tidak") } }
+        )
+    }
+    if (deleteAllBatal) {
+        AlertDialog(
+            onDismissRequest = { deleteAllBatal = false },
+            title = { Text("Hapus semua pesanan batal?") },
+            text = { Text("${batalList.size} pesanan batal dihapus permanen dari daftar dan HP lain yang tersinkron. Laporan keuangan tidak berubah. Tidak bisa dikembalikan.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    batalList.forEach { state.deleteRental(it) }
+                    deleteAllBatal = false
+                }) { Text("Ya, hapus semua", color = Palette.Red) }
+            },
+            dismissButton = { TextButton(onClick = { deleteAllBatal = false }) { Text("Tidak") } }
+        )
     }
 }
 
@@ -703,7 +754,7 @@ fun CustomerScreen(
 fun LaporanScreen(state: AppState, onOpenRental: (String) -> Unit) {
     val context = LocalContext.current
     val data = state.data
-    var period by remember { mutableStateOf(1) } // 0 minggu, 1 bulan, 2 semua
+    var period by remember { mutableStateOf(1) }
     var exportChoice by remember { mutableStateOf(false) }
     val t = today()
     val (label, fromDay) = when (period) {
@@ -711,14 +762,22 @@ fun LaporanScreen(state: AppState, onOpenRental: (String) -> Unit) {
         1 -> fmtMonth(t) to t.withDayOfMonth(1).toEpochDay()
         else -> "Semua transaksi" to Long.MIN_VALUE
     }
-    val rentals = data.liveRentals
-        .filter { it.status != RentalStatus.BATAL && it.startDay >= fromDay }
-        .sortedByDescending { it.startDay }
+    val rentals = remember(data, period) {
+        data.liveRentals
+            .filter { it.status != RentalStatus.BATAL && it.startDay >= fromDay }
+            .sortedByDescending { it.startDay }
+    }
     val total = rentals.sumOf { it.total }
     val paid = rentals.sumOf { it.paidAmount }
     val sisa = rentals.sumOf { it.sisa }
     val ongkos = rentals.sumOf { it.ongkos }
     val dpIn = rentals.filter { it.dpPaid }.sumOf { it.dpAmount }
+    val subtotalBarang = rentals.sumOf { it.subtotal }
+    val extensionFees = rentals.sumOf { it.extensionFee }
+    val discounts = rentals.sumOf { it.discount }
+    val fees = rentals.sumOf { it.lateFee + it.damageFee }
+    val depositHeld = data.liveRentals
+        .filter { it.status == RentalStatus.KELUAR }.sumOf { it.depositAmount }
     val byMethod = Method.entries.map { m -> m to rentals.filter { it.method == m } }
     val topItems = rentals.flatMap { it.lines }
         .groupBy { it.itemName }
@@ -741,51 +800,71 @@ fun LaporanScreen(state: AppState, onOpenRental: (String) -> Unit) {
             TopBar("Laporan keuangan", label)
             ChoiceChips(listOf("7 hari", "Bulan ini", "Semua"), period) { period = it }
             Spacer(Modifier.height(14.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                StatTile("Nilai sewa", fmtRpShort(total), "${rentals.size} transaksi", Palette.Ink, Modifier.weight(1f))
-                StatTile("Sudah masuk", fmtRpShort(paid), "termasuk DP", Palette.Green, Modifier.weight(1f))
-            }
-            Spacer(Modifier.height(10.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                StatTile("Sisa tagihan", fmtRpShort(sisa), "${unpaidList.size} belum lunas", if (sisa > 0) Palette.Red else Palette.Green, Modifier.weight(1f))
-                StatTile("Ongkos terkumpul", fmtRpShort(ongkos), "antar dan COD", Palette.Blue, Modifier.weight(1f))
-            }
-            Spacer(Modifier.height(10.dp))
+
+            // Formal vertical statement, like a printed financial report.
             LedgerCard {
-                Column {
-                    KvRow("DP yang sudah dibayarkan", fmtRp(dpIn))
-                    KvRow("Subtotal sewa barang", fmtRp(rentals.sumOf { it.subtotal + it.extensionFee }))
-                    KvRow("Diskon diberikan", fmtRp(rentals.sumOf { it.discount }))
-                    KvRow("Denda dan biaya rusak", fmtRp(rentals.sumOf { it.lateFee + it.damageFee }))
-                    KvRow(
-                        "Deposit sedang dipegang",
-                        fmtRp(data.liveRentals.filter { it.status == RentalStatus.KELUAR }.sumOf { it.depositAmount })
+                Column(Modifier.fillMaxWidth()) {
+                    Text(
+                        data.settings.businessName.ifBlank { "SewaTrack" }.uppercase(),
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
+                        textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                        modifier = Modifier.fillMaxWidth()
                     )
                     Text(
-                        "Deposit tidak dihitung pemasukan karena harus dikembalikan.",
-                        style = MaterialTheme.typography.bodySmall, color = Palette.Muted
+                        "LAPORAN KEUANGAN",
+                        style = MaterialTheme.typography.titleMedium,
+                        color = Palette.Green,
+                        fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
+                        textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                        modifier = Modifier.fillMaxWidth()
                     )
-                }
-            }
-            SectionTitle("Pembagian uang ongkos", "perusahaan $companyPercent% • driver $driverPercent%")
-            LedgerCard {
-                Column {
-                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        StatTile(
-                            "Bagian perusahaan", fmtRpShort(ongkosCompany),
-                            "$companyPercent% dari ongkos", Palette.Green, Modifier.weight(1f)
-                        )
-                        StatTile(
-                            "Bagian driver", fmtRpShort(ongkosDriver),
-                            "$driverPercent% dari ongkos", Palette.Blue, Modifier.weight(1f)
-                        )
-                    }
-                    Spacer(Modifier.height(14.dp))
                     Text(
-                        "Atur persen perusahaan, sisanya otomatis bagian driver. Berlaku untuk semua ongkos antar dan COD di laporan ini, ikut tersinkron ke HP lain, dan masuk ke export Excel/PDF.",
+                        "Periode: $label  •  ${rentals.size} transaksi",
+                        style = MaterialTheme.typography.bodySmall, color = Palette.Muted,
+                        textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    Text(
+                        "Dibuat ${fmtDate(t.toEpochDay())}",
+                        style = MaterialTheme.typography.bodySmall, color = Palette.Muted,
+                        textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    Spacer(Modifier.height(10.dp))
+                    Box(Modifier.fillMaxWidth().height(2.dp).background(Palette.Ink))
+                    Spacer(Modifier.height(2.dp))
+                    Box(Modifier.fillMaxWidth().height(1.dp).background(Palette.Ink))
+
+                    ReportSection("I", "Ringkasan")
+                    ReportRow("Nilai sewa (total tagihan)", fmtRp(total), bold = true)
+                    ReportRow("Sudah diterima", fmtRp(paid), indent = 1, amountColor = Palette.Green)
+                    ReportRow("Sisa tagihan (piutang)", fmtRp(sisa), indent = 1,
+                        amountColor = if (sisa > 0) Palette.Red else Palette.Green)
+                    ReportRow("Transaksi belum lunas", "${unpaidList.size} transaksi", indent = 1)
+
+                    ReportSection("II", "Rincian pemasukan")
+                    ReportRow("Sewa barang", fmtRp(subtotalBarang))
+                    if (extensionFees > 0) ReportRow("Biaya tambah hari", fmtRp(extensionFees))
+                    ReportRow("Ongkos antar dan COD", fmtRp(ongkos))
+                    if (fees > 0) ReportRow("Denda dan biaya rusak", fmtRp(fees))
+                    if (discounts > 0) ReportRow("Diskon diberikan", "(" + fmtRp(discounts) + ")",
+                        amountColor = Palette.Red)
+                    ReportTotalRule()
+                    ReportRow("Total nilai sewa", fmtRp(total), bold = true)
+
+                    ReportSection("III", "Pembagian uang ongkos")
+                    ReportRow("Total ongkos terkumpul", fmtRp(ongkos))
+                    ReportRow("Bagian perusahaan ($companyPercent%)", fmtRp(ongkosCompany),
+                        indent = 1, amountColor = Palette.Green)
+                    ReportRow("Bagian driver ($driverPercent%)", fmtRp(ongkosDriver),
+                        indent = 1, amountColor = Palette.Blue)
+                    Spacer(Modifier.height(10.dp))
+                    Text(
+                        "Atur persen perusahaan, sisanya otomatis bagian driver. Berlaku untuk semua ongkos antar dan COD, ikut tersinkron ke HP lain, dan masuk ke export.",
                         style = MaterialTheme.typography.bodySmall, color = Palette.Muted
                     )
-                    Spacer(Modifier.height(12.dp))
+                    Spacer(Modifier.height(10.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         listOf(50, 60, 70, 100).forEach { pct ->
                             val active = companyPercent == pct
@@ -805,52 +884,61 @@ fun LaporanScreen(state: AppState, onOpenRental: (String) -> Unit) {
                             }
                         }
                     }
-                    Spacer(Modifier.height(12.dp))
+                    Spacer(Modifier.height(10.dp))
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
                             Text("Persen perusahaan", style = MaterialTheme.typography.bodyMedium)
-                            Text("Driver dapat ${driverPercent}%", style = MaterialTheme.typography.bodySmall, color = Palette.Muted)
+                            Text("Driver dapat $driverPercent%", style = MaterialTheme.typography.bodySmall, color = Palette.Muted)
                         }
                         QtyStepper(companyPercent, { setCompanyPercent(it) }, min = 0, max = 100)
                         Text(" %", style = MaterialTheme.typography.bodyMedium)
                     }
-                    Spacer(Modifier.height(10.dp))
-                    KvRow("Total ongkos periode ini", fmtRp(ongkos))
-                    KvRow("Perusahaan ($companyPercent%)", fmtRp(ongkosCompany), bold = true, valueColor = Palette.Green)
-                    KvRow("Driver ($driverPercent%)", fmtRp(ongkosDriver), bold = true, valueColor = Palette.Blue)
-                }
-            }
-            SectionTitle("Per metode")
-            LedgerCard {
-                Column {
+
+                    ReportSection("IV", "Per metode penyerahan")
+                    Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text("Metode", style = MaterialTheme.typography.labelLarge, color = Palette.Muted, modifier = Modifier.weight(1f))
+                        Text("Trx", style = MaterialTheme.typography.labelLarge, color = Palette.Muted,
+                            textAlign = androidx.compose.ui.text.style.TextAlign.Center, modifier = Modifier.width(40.dp))
+                        Text("Nilai", style = MaterialTheme.typography.labelLarge, color = Palette.Muted,
+                            textAlign = androidx.compose.ui.text.style.TextAlign.End, modifier = Modifier.width(104.dp))
+                        Text("Ongkos", style = MaterialTheme.typography.labelLarge, color = Palette.Muted,
+                            textAlign = androidx.compose.ui.text.style.TextAlign.End, modifier = Modifier.width(88.dp))
+                    }
+                    Box(Modifier.fillMaxWidth().height(1.dp).background(Palette.Line))
                     byMethod.forEach { (method, list) ->
-                        val methodOngkos = list.sumOf { it.ongkos }
-                        val (mCompany, mDriver) = ongkosSplit(methodOngkos, companyPercent)
-                        KvRow(
-                            "${method.label} (${list.size} transaksi)",
-                            "${fmtRp(list.sumOf { it.total })} • ongkos ${fmtRp(methodOngkos)}"
-                        )
-                        if (methodOngkos > 0) {
-                            KvRow(
-                                "  ongkos perusahaan / driver",
-                                "${fmtRp(mCompany)} / ${fmtRp(mDriver)}"
-                            )
+                        Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Text(method.label, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+                            Text(list.size.toString(), style = MaterialTheme.typography.bodyMedium, fontFamily = Tabular,
+                                textAlign = androidx.compose.ui.text.style.TextAlign.Center, modifier = Modifier.width(40.dp))
+                            Text(fmtRpShort(list.sumOf { it.total }), style = MaterialTheme.typography.bodyMedium, fontFamily = Tabular,
+                                textAlign = androidx.compose.ui.text.style.TextAlign.End, modifier = Modifier.width(104.dp))
+                            Text(fmtRpShort(list.sumOf { it.ongkos }), style = MaterialTheme.typography.bodyMedium, fontFamily = Tabular,
+                                textAlign = androidx.compose.ui.text.style.TextAlign.End, modifier = Modifier.width(88.dp))
+                        }
+                    }
+
+                    ReportSection("V", "Catatan")
+                    ReportRow("DP yang sudah dibayarkan", fmtRp(dpIn))
+                    ReportRow("Deposit sedang dipegang", fmtRp(depositHeld))
+                    Text(
+                        "Deposit adalah titipan customer dan tidak dihitung sebagai pemasukan karena wajib dikembalikan saat barang kembali.",
+                        style = MaterialTheme.typography.bodySmall, color = Palette.Muted,
+                        modifier = Modifier.padding(top = 6.dp)
+                    )
+
+                    if (topItems.isNotEmpty()) {
+                        ReportSection("VI", "Barang paling sering keluar")
+                        topItems.forEachIndexed { i, (name, qty) ->
+                            ReportRow("${i + 1}. $name", "$qty unit")
                         }
                     }
                 }
             }
-            if (topItems.isNotEmpty()) {
-                SectionTitle("Barang paling sering keluar")
-                LedgerCard {
-                    Column {
-                        topItems.forEach { (name, qty) -> KvRow(name, "$qty unit") }
-                    }
-                }
-            }
+
             Spacer(Modifier.height(18.dp))
             PrimaryButton("Export laporan") { exportChoice = true }
             Text(
-                "Pilih Excel untuk diolah lagi, PDF untuk dikirim atau dicetak.",
+                "Excel berisi sheet Ringkasan formal dan sheet Transaksi. PDF portrait formal siap kirim atau cetak.",
                 style = MaterialTheme.typography.bodySmall, color = Palette.Muted,
                 modifier = Modifier.padding(top = 8.dp)
             )

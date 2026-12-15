@@ -660,6 +660,7 @@ fun RentalDetail(
     var showPay by remember { mutableStateOf(false) }
     var showReturn by remember { mutableStateOf(false) }
     var showCancel by remember { mutableStateOf(false) }
+    var showDelete by remember { mutableStateOf(false) }
     val (pillText, pillColors) = rentalPill(rental)
 
     LazyColumn(Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
@@ -819,6 +820,9 @@ fun RentalDetail(
                     if (rental.status != RentalStatus.SELESAI && rental.status != RentalStatus.BATAL) {
                         GhostButton("Batalkan", Palette.Red) { showCancel = true }
                     }
+                    if (rental.status == RentalStatus.BATAL) {
+                        GhostButton("Hapus permanen", Palette.Red) { showDelete = true }
+                    }
                 }
                 Spacer(Modifier.height(36.dp))
             }
@@ -832,7 +836,7 @@ fun RentalDetail(
         AlertDialog(
             onDismissRequest = { showCancel = false },
             title = { Text("Batalkan sewa ${rental.code}?") },
-            text = { Text("Stok di tanggal itu bebas lagi. Transaksi tetap ada di riwayat dengan status Batal.") },
+            text = { Text("Stok di tanggal itu bebas lagi. Transaksi tetap ada di riwayat dengan status Batal, dan bisa dihapus permanen dari halaman ini kalau sudah tidak diperlukan.") },
             confirmButton = {
                 TextButton(onClick = {
                     state.upsertRental(rental.copy(status = RentalStatus.BATAL))
@@ -840,6 +844,26 @@ fun RentalDetail(
                 }) { Text("Ya, batalkan", color = Palette.Red) }
             },
             dismissButton = { TextButton(onClick = { showCancel = false }) { Text("Tidak") } }
+        )
+    }
+    if (showDelete) {
+        AlertDialog(
+            onDismissRequest = { showDelete = false },
+            title = { Text("Hapus permanen ${rental.code}?") },
+            text = {
+                Text(
+                    "Pesanan batal ini dihapus dari daftar dan ikut terhapus di HP lain yang tersinkron. " +
+                        "Tidak bisa dikembalikan. Laporan keuangan tidak berubah karena transaksi batal memang tidak dihitung."
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    state.deleteRental(rental)
+                    showDelete = false
+                    onBack()
+                }) { Text("Ya, hapus", color = Palette.Red) }
+            },
+            dismissButton = { TextButton(onClick = { showDelete = false }) { Text("Tidak") } }
         )
     }
 }

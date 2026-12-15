@@ -306,12 +306,74 @@ fun EmptyState(title: String, body: String, action: String? = null, onAction: ((
 
 @Composable
 fun KvRow(label: String, value: String, bold: Boolean = false, valueColor: Color = Palette.Ink) {
-    Row(Modifier.fillMaxWidth().padding(vertical = 3.dp)) {
+    Row(
+        Modifier.fillMaxWidth().padding(vertical = 3.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
         Text(label, style = MaterialTheme.typography.bodyMedium, color = Palette.Muted, modifier = Modifier.weight(1f))
         Text(
             value,
             style = if (bold) MaterialTheme.typography.titleMedium else MaterialTheme.typography.bodyMedium,
-            color = valueColor, fontFamily = Tabular
+            color = valueColor, fontFamily = Tabular,
+            textAlign = androidx.compose.ui.text.style.TextAlign.End
         )
     }
+}
+
+/** Formal financial statement rows: label left, dotted leader, amount in a fixed right-aligned column. */
+@Composable
+fun ReportRow(
+    label: String,
+    amount: String,
+    bold: Boolean = false,
+    indent: Int = 0,
+    amountColor: Color = Palette.Ink,
+    labelColor: Color = Palette.Ink
+) {
+    Row(
+        Modifier.fillMaxWidth().padding(vertical = 5.dp),
+        verticalAlignment = Alignment.Bottom
+    ) {
+        Text(
+            label,
+            style = if (bold) MaterialTheme.typography.bodyMedium else MaterialTheme.typography.bodyMedium,
+            fontWeight = if (bold) androidx.compose.ui.text.font.FontWeight.Bold else null,
+            color = labelColor,
+            modifier = Modifier.padding(start = (indent * 16).dp)
+        )
+        Box(
+            Modifier.weight(1f).padding(horizontal = 8.dp, vertical = 4.dp)
+                .height(1.dp).background(Palette.Line)
+        )
+        Text(
+            amount,
+            style = MaterialTheme.typography.bodyMedium,
+            fontWeight = if (bold) androidx.compose.ui.text.font.FontWeight.Bold else null,
+            color = amountColor,
+            fontFamily = Tabular,
+            textAlign = androidx.compose.ui.text.style.TextAlign.End,
+            modifier = Modifier.width(136.dp)
+        )
+    }
+}
+
+@Composable
+fun ReportSection(number: String, title: String) {
+    Spacer(Modifier.height(16.dp))
+    Text(
+        "$number.  ${title.uppercase()}",
+        style = MaterialTheme.typography.labelLarge,
+        color = Palette.Green,
+        fontWeight = androidx.compose.ui.text.font.FontWeight.Bold
+    )
+    Spacer(Modifier.height(4.dp))
+    Box(Modifier.fillMaxWidth().height(1.dp).background(Palette.Line))
+}
+
+@Composable
+fun ReportTotalRule() {
+    Spacer(Modifier.height(4.dp))
+    Box(Modifier.fillMaxWidth().height(1.dp).background(Palette.Ink))
+    Spacer(Modifier.height(2.dp))
+    Box(Modifier.fillMaxWidth().height(2.dp).background(Palette.Ink))
 }

@@ -297,6 +297,16 @@ class AppState(private val context: Context) {
         else d.rentals + stamped)
     }
 
+    /**
+     * Permanent delete, only offered for cancelled rentals so they stop
+     * cluttering the list. Writes a tombstone so the delete syncs to other
+     * phones instead of the record coming back on the next sync.
+     */
+    fun deleteRental(rental: Rental) = update { d ->
+        val tombstone = rental.copy(deleted = true, updatedAt = nowMs())
+        d.copy(rentals = d.rentals.map { if (it.id == rental.id) tombstone else it })
+    }
+
     fun nextRentalCode(): String {
         val n = data.rentals.size + 1
         val d = today()

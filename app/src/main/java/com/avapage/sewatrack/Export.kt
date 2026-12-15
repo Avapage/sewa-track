@@ -110,6 +110,69 @@ object Export {
         )
         sheet.append("</sheetData></worksheet>")
 
+
+        // Formal vertical summary sheet, then the transaction detail sheet.
+        val ongkosTotal = rentals.sumOf { it.ongkos }
+        val (ongkosCompany, ongkosDriver) = ongkosSplit(ongkosTotal, ongkosCompanyPercent)
+        val summary = StringBuilder()
+        summary.append("""<?xml version="1.0" encoding="UTF-8" standalone="yes"?>""")
+        summary.append("""<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">""")
+        summary.append("""<cols><col min="1" max="1" width="46" customWidth="1"/><col min="2" max="2" width="24" customWidth="1"/></cols><sheetData>""")
+        var sRow = 0
+        fun sRowXml(cells: List<Any>, bold: Boolean = false) {
+            sRow++
+            summary.append("""<row r="$sRow">""")
+            cells.forEachIndexed { i, cell ->
+                val ref = colName(i) + sRow
+                val style = if (bold) """ s="1"""" else ""
+                when (cell) {
+                    is Number -> summary.append("""<c r="$ref"$style><v>$cell</v></c>""")
+                    else -> summary.append(
+                        """<c r="$ref"$style t="inlineStr"><is><t xml:space="preserve">${xmlEscape(cell.toString())}</t></is></c>"""
+                    )
+                }
+            }
+            summary.append("</row>")
+        }
+        sRowXml(listOf(business.ifBlank { "SewaTrack" }.uppercase()), bold = true)
+        sRowXml(listOf("LAPORAN KEUANGAN"), bold = true)
+        sRowXml(listOf("Periode: $periodLabel"))
+        sRowXml(listOf("Jumlah transaksi", rentals.size))
+        sRowXml(listOf(""))
+        sRowXml(listOf("I. RINGKASAN"), bold = true)
+        sRowXml(listOf("Nilai sewa (total tagihan)", totalAll), bold = true)
+        sRowXml(listOf("    Sudah diterima", paidAll))
+        sRowXml(listOf("    Sisa tagihan (piutang)", sisaAll))
+        sRowXml(listOf("    Transaksi belum lunas", rentals.count { it.sisa > 0 }))
+        sRowXml(listOf(""))
+        sRowXml(listOf("II. RINCIAN PEMASUKAN"), bold = true)
+        sRowXml(listOf("Sewa barang", rentals.sumOf { it.subtotal }))
+        sRowXml(listOf("Biaya tambah hari", rentals.sumOf { it.extensionFee }))
+        sRowXml(listOf("Ongkos antar dan COD", ongkosTotal))
+        sRowXml(listOf("Denda dan biaya rusak", rentals.sumOf { it.lateFee + it.damageFee }))
+        sRowXml(listOf("Diskon diberikan", -rentals.sumOf { it.discount }))
+        sRowXml(listOf("Total nilai sewa", totalAll), bold = true)
+        sRowXml(listOf(""))
+        sRowXml(listOf("III. PEMBAGIAN UANG ONGKOS"), bold = true)
+        sRowXml(listOf("Total ongkos terkumpul", ongkosTotal))
+        sRowXml(listOf("    Bagian perusahaan ($ongkosCompanyPercent%)", ongkosCompany))
+        sRowXml(listOf("    Bagian driver (${100 - ongkosCompanyPercent}%)", ongkosDriver))
+        sRowXml(listOf(""))
+        sRowXml(listOf("IV. PER METODE PENYERAHAN"), bold = true)
+        for (method in Method.entries) {
+            val list = rentals.filter { it.method == method }
+            sRowXml(listOf("${method.label} (${list.size} transaksi)", list.sumOf { it.total }))
+            sRowXml(listOf("    Ongkos ${method.label}", list.sumOf { it.ongkos }))
+        }
+        sRowXml(listOf(""))
+        sRowXml(listOf("V. CATATAN"), bold = true)
+        sRowXml(listOf("DP yang sudah dibayarkan", rentals.filter { it.dpPaid }.sumOf { it.dpAmount }))
+        sRowXml(listOf(
+            "Deposit sedang dipegang (bukan pemasukan)",
+            rentals.filter { it.status == RentalStatus.KELUAR }.sumOf { it.depositAmount }
+        ))
+        summary.append("</sheetData></worksheet>")
+
         val styles = """<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
             <styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
             <fonts count="2"><font><sz val="11"/><name val="Calibri"/></font>
@@ -125,12 +188,13 @@ object Export {
         val workbook = """<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
             <workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"
             xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">
-            <sheets><sheet name="Laporan" sheetId="1" r:id="rId1"/></sheets></workbook>""".trimIndent()
+            <sheets><sheet name="Ringkasan" sheetId="1" r:id="rId1"/><sheet name="Transaksi" sheetId="2" r:id="rId3"/></sheets></workbook>""".trimIndent()
 
         val workbookRels = """<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
             <Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
             <Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/>
             <Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>
+            <Relationship Id="rId3" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet2.xml"/>
             </Relationships>""".trimIndent()
 
         val contentTypes = """<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
@@ -139,6 +203,7 @@ object Export {
             <Default Extension="xml" ContentType="application/xml"/>
             <Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>
             <Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>
+            <Override PartName="/xl/worksheets/sheet2.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>
             <Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>
             </Types>""".trimIndent()
 
@@ -159,7 +224,8 @@ object Export {
             entry("xl/workbook.xml", workbook)
             entry("xl/_rels/workbook.xml.rels", workbookRels)
             entry("xl/styles.xml", styles)
-            entry("xl/worksheets/sheet1.xml", sheet.toString())
+            entry("xl/worksheets/sheet1.xml", summary.toString())
+            entry("xl/worksheets/sheet2.xml", sheet.toString())
         }
         return file
     }
@@ -170,80 +236,182 @@ object Export {
         context: Context, business: String, periodLabel: String, rentals: List<Rental>,
         ongkosCompanyPercent: Int = 50
     ): File {
+        // Formal portrait A4 financial statement, vertical like a printed report.
         val doc = PdfDocument()
-        val pageWidth = 842 // A4 landscape points
-        val pageHeight = 595
-        val ink = Paint().apply { color = 0xFF1C2420.toInt(); textSize = 10f; isAntiAlias = true }
+        val pageWidth = 595
+        val pageHeight = 842
+        val left = 48f
+        val right = pageWidth - 48f
+        val ink = Paint().apply { color = 0xFF1C2420.toInt(); textSize = 11f; isAntiAlias = true }
         val bold = Paint(ink).apply { isFakeBoldText = true }
-        val title = Paint(ink).apply { textSize = 18f; isFakeBoldText = true }
+        val title = Paint(ink).apply { textSize = 17f; isFakeBoldText = true; textAlign = Paint.Align.CENTER }
+        val subtitle = Paint(ink).apply {
+            textSize = 13f; isFakeBoldText = true; textAlign = Paint.Align.CENTER
+            color = 0xFF14532D.toInt()
+        }
+        val center = Paint(ink).apply { textSize = 10f; textAlign = Paint.Align.CENTER; color = 0xFF5A665E.toInt() }
         val small = Paint(ink).apply { textSize = 9f; color = 0xFF5A665E.toInt() }
+        val sectionPaint = Paint(ink).apply { isFakeBoldText = true; color = 0xFF14532D.toInt(); textSize = 11f }
         val linePaint = Paint().apply { color = 0xFFD8CFBB.toInt(); strokeWidth = 1f }
+        val rulePaint = Paint().apply { color = 0xFF1C2420.toInt(); strokeWidth = 1.4f }
+        val amountPaint = Paint(ink).apply { textAlign = Paint.Align.RIGHT }
+        val amountBold = Paint(bold).apply { textAlign = Paint.Align.RIGHT }
 
-        val cols = listOf(
-            "Kode" to 70f, "Customer" to 110f, "Barang" to 190f, "Mulai" to 80f,
-            "Kembali" to 80f, "Metode" to 70f, "Total" to 80f, "Dibayar" to 80f,
-            "Sisa" to 80f, "Status" to 70f
-        )
         var pageNum = 1
         var page = doc.startPage(PdfDocument.PageInfo.Builder(pageWidth, pageHeight, pageNum).create())
         var canvas = page.canvas
-        var y = 44f
+        var y = 56f
 
-        fun header() {
-            canvas.drawText("Laporan Keuangan ${business.ifBlank { "SewaTrack" }}", 36f, y, title); y += 20f
-            canvas.drawText(periodLabel, 36f, y, small); y += 24f
-            var x = 36f
-            for ((name, w) in cols) { canvas.drawText(name, x, y, bold); x += w }
-            y += 6f
-            canvas.drawLine(36f, y, pageWidth - 36f, y, linePaint); y += 16f
+        fun footer() {
+            canvas.drawText("Halaman $pageNum", right, pageHeight - 30f, Paint(small).apply { textAlign = Paint.Align.RIGHT })
+            canvas.drawText("SewaTrack", left, pageHeight - 30f, small)
         }
-        header()
-
+        fun newPage() {
+            footer()
+            doc.finishPage(page)
+            pageNum++
+            page = doc.startPage(PdfDocument.PageInfo.Builder(pageWidth, pageHeight, pageNum).create())
+            canvas = page.canvas
+            y = 56f
+        }
+        fun ensure(space: Float) { if (y + space > pageHeight - 56f) newPage() }
+        fun row(label: String, amount: String, isBold: Boolean = false, indent: Float = 0f) {
+            ensure(20f)
+            canvas.drawText(label, left + indent, y, if (isBold) bold else ink)
+            val labelEnd = left + indent + (if (isBold) bold else ink).measureText(label) + 8f
+            var x = labelEnd
+            while (x < right - 130f) { canvas.drawCircle(x, y - 3f, 0.8f, linePaint); x += 7f }
+            canvas.drawText(amount, right, y, if (isBold) amountBold else amountPaint)
+            y += 19f
+        }
+        fun section(number: String, name: String) {
+            ensure(40f)
+            y += 12f
+            canvas.drawText("$number.  $name", left, y, sectionPaint); y += 7f
+            canvas.drawLine(left, y, right, y, linePaint); y += 18f
+        }
         fun clip(text: String, paint: Paint, maxWidth: Float): String {
             var t = text
             while (t.isNotEmpty() && paint.measureText(t) > maxWidth) t = t.dropLast(1)
             return if (t.length < text.length && t.length > 1) t.dropLast(1) + "…" else t
         }
 
-        for (r in rentals) {
-            if (y > pageHeight - 70f) {
-                doc.finishPage(page)
-                pageNum++
-                page = doc.startPage(PdfDocument.PageInfo.Builder(pageWidth, pageHeight, pageNum).create())
-                canvas = page.canvas
-                y = 44f
-                header()
-            }
-            val cells = listOf(
-                r.code, r.customerName, r.itemsDetailSummary(), fmtDateShort(r.startDay),
-                fmtDateShort(r.endDay), r.method.label, fmtRp(r.total),
-                fmtRp(r.paidAmount), fmtRp(r.sisa), r.status.label
-            )
-            var x = 36f
-            cells.forEachIndexed { i, cell ->
-                canvas.drawText(clip(cell, ink, cols[i].second - 6f), x, y, ink)
-                x += cols[i].second
-            }
-            y += 15f
-        }
-        y += 8f
-        canvas.drawLine(36f, y, pageWidth - 36f, y, linePaint); y += 20f
-        canvas.drawText("Total transaksi: ${rentals.size}", 36f, y, bold); y += 16f
-        canvas.drawText("Total nilai sewa: ${fmtRp(rentals.sumOf { it.total })}", 36f, y, bold); y += 16f
-        canvas.drawText("Sudah dibayar: ${fmtRp(rentals.sumOf { it.paidAmount })}", 36f, y, bold); y += 16f
-        canvas.drawText("Sisa tagihan: ${fmtRp(rentals.sumOf { it.sisa })}", 36f, y, bold); y += 16f
+        val total = rentals.sumOf { it.total }
+        val paid = rentals.sumOf { it.paidAmount }
+        val sisa = rentals.sumOf { it.sisa }
         val ongkosTotal = rentals.sumOf { it.ongkos }
         val (ongkosCompany, ongkosDriver) = ongkosSplit(ongkosTotal, ongkosCompanyPercent)
-        canvas.drawText(
-            "Ongkos antar/COD terkumpul: ${fmtRp(ongkosTotal)}  •  Perusahaan $ongkosCompanyPercent%: ${fmtRp(ongkosCompany)}  •  Driver ${100 - ongkosCompanyPercent}%: ${fmtRp(ongkosDriver)}",
-            36f, y, bold
-        ); y += 16f
-        canvas.drawText(
-            "Deposit dipegang (bukan pemasukan): ${fmtRp(rentals.filter { it.status == RentalStatus.KELUAR }.sumOf { it.depositAmount })}",
-            36f, y, small
-        )
-        doc.finishPage(page)
+        val discounts = rentals.sumOf { it.discount }
+        val fees = rentals.sumOf { it.lateFee + it.damageFee }
+        val extensionFees = rentals.sumOf { it.extensionFee }
 
+        canvas.drawText(business.ifBlank { "SewaTrack" }.uppercase(), pageWidth / 2f, y, title); y += 22f
+        canvas.drawText("LAPORAN KEUANGAN", pageWidth / 2f, y, subtitle); y += 18f
+        canvas.drawText("Periode: $periodLabel  •  ${rentals.size} transaksi", pageWidth / 2f, y, center); y += 15f
+        canvas.drawText("Dibuat ${fmtDate(LocalDate.now().toEpochDay())}", pageWidth / 2f, y, center); y += 16f
+        canvas.drawLine(left, y, right, y, rulePaint); y += 3f
+        canvas.drawLine(left, y, right, y, linePaint); y += 8f
+
+        section("I", "RINGKASAN")
+        row("Nilai sewa (total tagihan)", fmtRp(total), isBold = true)
+        row("Sudah diterima", fmtRp(paid), indent = 16f)
+        row("Sisa tagihan (piutang)", fmtRp(sisa), indent = 16f)
+        row("Transaksi belum lunas", "${rentals.count { it.sisa > 0 }} transaksi", indent = 16f)
+
+        section("II", "RINCIAN PEMASUKAN")
+        row("Sewa barang", fmtRp(rentals.sumOf { it.subtotal }))
+        if (extensionFees > 0) row("Biaya tambah hari", fmtRp(extensionFees))
+        row("Ongkos antar dan COD", fmtRp(ongkosTotal))
+        if (fees > 0) row("Denda dan biaya rusak", fmtRp(fees))
+        if (discounts > 0) row("Diskon diberikan", "(" + fmtRp(discounts) + ")")
+        y += 2f
+        canvas.drawLine(left, y, right, y, linePaint); y += 3f
+        canvas.drawLine(left, y, right, y, rulePaint); y += 18f
+        row("Total nilai sewa", fmtRp(total), isBold = true)
+
+        section("III", "PEMBAGIAN UANG ONGKOS")
+        row("Total ongkos terkumpul", fmtRp(ongkosTotal))
+        row("Bagian perusahaan ($ongkosCompanyPercent%)", fmtRp(ongkosCompany), indent = 16f)
+        row("Bagian driver (${100 - ongkosCompanyPercent}%)", fmtRp(ongkosDriver), indent = 16f)
+
+        section("IV", "PER METODE PENYERAHAN")
+        val colTrx = left + 210f
+        val colNilai = left + 360f
+        canvas.drawText("Metode", left, y, bold)
+        canvas.drawText("Trx", colTrx, y, Paint(bold).apply { textAlign = Paint.Align.CENTER })
+        canvas.drawText("Nilai", colNilai, y, amountBold)
+        canvas.drawText("Ongkos", right, y, amountBold)
+        y += 7f
+        canvas.drawLine(left, y, right, y, linePaint); y += 18f
+        for (method in Method.entries) {
+            val list = rentals.filter { it.method == method }
+            ensure(20f)
+            canvas.drawText(method.label, left, y, ink)
+            canvas.drawText(list.size.toString(), colTrx, y, Paint(ink).apply { textAlign = Paint.Align.CENTER })
+            canvas.drawText(fmtRp(list.sumOf { it.total }), colNilai, y, amountPaint)
+            canvas.drawText(fmtRp(list.sumOf { it.ongkos }), right, y, amountPaint)
+            y += 19f
+        }
+
+        section("V", "CATATAN")
+        row("DP yang sudah dibayarkan", fmtRp(rentals.filter { it.dpPaid }.sumOf { it.dpAmount }))
+        row(
+            "Deposit sedang dipegang",
+            fmtRp(rentals.filter { it.status == RentalStatus.KELUAR }.sumOf { it.depositAmount })
+        )
+        ensure(30f)
+        canvas.drawText(
+            "Deposit adalah titipan customer dan tidak dihitung sebagai pemasukan",
+            left, y, small
+        ); y += 13f
+        canvas.drawText("karena wajib dikembalikan saat barang kembali.", left, y, small); y += 24f
+
+        ensure(90f)
+        canvas.drawText("Dibuat oleh,", right - 150f, y, ink); y += 52f
+        canvas.drawLine(right - 150f, y, right, y, linePaint); y += 15f
+        canvas.drawText(business.ifBlank { "SewaTrack" }, right - 150f, y, small)
+
+        // Appendix: transaction detail, still portrait and aligned.
+        newPage()
+        canvas.drawText("LAMPIRAN: RINCIAN TRANSAKSI", pageWidth / 2f, y, subtitle); y += 18f
+        canvas.drawText("Periode: $periodLabel", pageWidth / 2f, y, center); y += 16f
+        canvas.drawLine(left, y, right, y, rulePaint); y += 20f
+        val cKode = left
+        val cCustomer = left + 78f
+        val cBarang = left + 178f
+        val cTotal = left + 392f
+        fun tableHeader() {
+            canvas.drawText("Kode", cKode, y, bold)
+            canvas.drawText("Customer", cCustomer, y, bold)
+            canvas.drawText("Barang", cBarang, y, bold)
+            canvas.drawText("Total", cTotal, y, amountBold)
+            canvas.drawText("Sisa", right, y, amountBold)
+            y += 7f
+            canvas.drawLine(left, y, right, y, linePaint); y += 17f
+        }
+        tableHeader()
+        for (r in rentals) {
+            if (y > pageHeight - 70f) { newPage(); tableHeader() }
+            canvas.drawText(clip(r.code, ink, 72f), cKode, y, ink)
+            canvas.drawText(clip(r.customerName, ink, 94f), cCustomer, y, ink)
+            canvas.drawText(clip(r.itemsDetailSummary(), ink, 200f), cBarang, y, ink)
+            canvas.drawText(fmtRpShort(r.total), cTotal, y, amountPaint)
+            canvas.drawText(fmtRpShort(r.sisa), right, y, amountPaint)
+            y += 16f
+            canvas.drawText(
+                "${fmtDateShort(r.startDay)} sampai ${fmtDateShort(r.endDay)}  •  ${r.method.label}  •  ${r.status.label}",
+                cCustomer, y, small
+            )
+            y += 15f
+        }
+        y += 6f
+        canvas.drawLine(left, y, right, y, rulePaint); y += 20f
+        row("Total nilai sewa", fmtRp(total), isBold = true)
+        row("Sudah diterima", fmtRp(paid))
+        row("Sisa tagihan", fmtRp(sisa), isBold = true)
+
+        footer()
+        doc.finishPage(page)
         val file = File(exportDir(context), "laporan-sewa-${stamp()}.pdf")
         FileOutputStream(file).use { doc.writeTo(it) }
         doc.close()
