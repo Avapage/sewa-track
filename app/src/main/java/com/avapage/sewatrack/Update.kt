@@ -56,7 +56,7 @@ object Updater {
 
     /** Downloads and verifies the APK, returns the file ready to install. */
     fun download(context: Context, update: AppUpdate, onProgress: (Int) -> Unit): File {
-        val dir = File(context.cacheDir, "updates").apply { mkdirs() }
+        val dir = File(context.cacheDir, "exports/updates").apply { mkdirs() }
         val file = File(dir, "SewaTrack-${update.versionName}.apk")
         val conn = URL(Sync.BASE + "/v1/app/apk").openConnection() as HttpURLConnection
         conn.connectTimeout = 15000

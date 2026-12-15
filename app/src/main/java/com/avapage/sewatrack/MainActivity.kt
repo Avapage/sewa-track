@@ -341,7 +341,7 @@ fun AppRoot(state: AppState) {
                                             Updater.install(context, file)
                                         } catch (e: Exception) {
                                             downloadProgress = null
-                                            updateError = "Gagal: ${e.message}"
+                                            updateError = "Update gagal dibuka. Coba lagi, atau install APK terbaru secara manual sekali ini."
                                         }
                                     }
                                 },
