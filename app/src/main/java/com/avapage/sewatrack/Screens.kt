@@ -779,6 +779,9 @@ fun SettingsScreen(state: AppState, onBack: (() -> Unit)? = null) {
     var joinText by remember { mutableStateOf("") }
     var message by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
+    var updateInfo by remember { mutableStateOf<AppUpdate?>(null) }
+    var updateChecked by remember { mutableStateOf(false) }
+    var downloadProgress by remember { mutableStateOf<Int?>(null) }
 
     val restoreLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.OpenDocument()
@@ -906,6 +909,10 @@ fun SettingsScreen(state: AppState, onBack: (() -> Unit)? = null) {
                         Column {
                             KvRow("Kode usaha", data.settings.workspaceCode, bold = true)
                             KvRow(
+                                "Sinkron otomatis",
+                                if (state.syncing) "Sedang menyinkron..." else "Aktif terus"
+                            )
+                            KvRow(
                                 "Sinkron terakhir",
                                 if (data.settings.lastSyncAt == 0L) "Belum pernah"
                                 else java.text.SimpleDateFormat("d MMM HH.mm", java.util.Locale("in", "ID"))
@@ -959,6 +966,65 @@ fun SettingsScreen(state: AppState, onBack: (() -> Unit)? = null) {
                     Text(message, style = MaterialTheme.typography.bodyMedium, color = Palette.Green)
                 }
 
+                SectionTitle("Update aplikasi")
+                LedgerCard {
+                    Column {
+                        KvRow("Versi terpasang", Updater.currentVersionName(context))
+                        Text(
+                            "Update terinstall langsung di atas versi ini. Data, pengaturan, dan kode usaha tetap aman, tidak perlu uninstall.",
+                            style = MaterialTheme.typography.bodySmall, color = Palette.Muted
+                        )
+                        if (updateChecked && updateInfo == null) {
+                            Spacer(Modifier.height(8.dp))
+                            Text("Sudah versi terbaru.", style = MaterialTheme.typography.bodyMedium, color = Palette.Green)
+                        }
+                        val upd = updateInfo
+                        if (upd != null) {
+                            Spacer(Modifier.height(8.dp))
+                            Text(
+                                "Versi ${upd.versionName} tersedia. ${upd.notes}",
+                                style = MaterialTheme.typography.bodyMedium, color = Palette.Amber
+                            )
+                        }
+                        Spacer(Modifier.height(12.dp))
+                        if (upd == null) {
+                            PrimaryButton(if (busy) "Memeriksa..." else "Cek update", enabled = !busy) {
+                                busy = true
+                                scope.launch {
+                                    try {
+                                        updateInfo = withContext(Dispatchers.IO) { Updater.check(context) }
+                                        updateChecked = true
+                                    } catch (e: Exception) {
+                                        message = "Cek update gagal: ${e.message}"
+                                    } finally { busy = false }
+                                }
+                            }
+                        } else {
+                            PrimaryButton(
+                                if (downloadProgress == null) "Unduh dan install ${upd.versionName}"
+                                else "Mengunduh ${downloadProgress}%",
+                                enabled = downloadProgress == null
+                            ) {
+                                downloadProgress = 0
+                                scope.launch {
+                                    try {
+                                        val file = withContext(Dispatchers.IO) {
+                                            Updater.download(context, upd) { pct ->
+                                                scope.launch { downloadProgress = pct }
+                                            }
+                                        }
+                                        downloadProgress = null
+                                        Updater.install(context, file)
+                                    } catch (e: Exception) {
+                                        downloadProgress = null
+                                        message = "Update gagal: ${e.message}"
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
                 SectionTitle("Backup")
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     Button(
@@ -978,7 +1044,7 @@ fun SettingsScreen(state: AppState, onBack: (() -> Unit)? = null) {
                     ) { Text("Pulihkan backup", style = MaterialTheme.typography.labelLarge) }
                 }
                 Text(
-                    "SewaTrack versi 1.1.0. Data utama tersimpan di HP ini, salinan sinkron tersimpan di server usaha kamu.",
+                    "SewaTrack versi 1.2.0. Data utama tersimpan di HP ini, salinan sinkron tersimpan di server usaha kamu.",
                     style = MaterialTheme.typography.bodySmall, color = Palette.Muted
                 )
                 Spacer(Modifier.height(96.dp))

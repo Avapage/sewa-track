@@ -216,6 +216,57 @@ async function sync(env, body) {
   return json({ records, serverTime: Date.now() });
 }
 
+// ---- In-app update distribution ----
+// The APK lives in KV so installed apps can update in place without a
+// GitHub login. Publishing requires the PUBLISH_SECRET worker secret,
+// which only CI and the owner hold. Same signing key plus a higher
+// versionCode means Android updates over the old install, data intact.
+
+async function appLatest(env) {
+  const meta = await env.APP_KV.get("app:latest", "json");
+  if (!meta) return fail(404, "no release published yet");
+  return json({ ok: true, ...meta, apkUrl: "/v1/app/apk" });
+}
+
+async function appApk(env) {
+  const apk = await env.APP_KV.get("app:apk", "arrayBuffer");
+  if (!apk) return fail(404, "no release published yet");
+  return new Response(apk, {
+    headers: {
+      "Content-Type": "application/vnd.android.package-archive",
+      "Content-Disposition": 'attachment; filename="SewaTrack.apk"',
+      "Content-Length": String(apk.byteLength),
+      "Cache-Control": "no-store",
+    },
+  });
+}
+
+async function appPublish(request, env, url) {
+  const provided = request.headers.get("X-Publish-Secret") || "";
+  if (!env.PUBLISH_SECRET) return fail(503, "publishing not configured");
+  const [a, b] = await Promise.all([sha256Hex(provided), sha256Hex(env.PUBLISH_SECRET)]);
+  if (!timingSafeEqual(a, b)) return fail(401, "invalid publish secret");
+  const versionCode = parseInt(url.searchParams.get("versionCode") || "", 10);
+  const versionName = (url.searchParams.get("versionName") || "").slice(0, 32);
+  const notes = (url.searchParams.get("notes") || "").slice(0, 500);
+  if (!Number.isInteger(versionCode) || versionCode < 1 || !versionName) {
+    return fail(400, "versionCode and versionName are required");
+  }
+  const apk = await request.arrayBuffer();
+  if (apk.byteLength < 100000 || apk.byteLength > 30 * 1024 * 1024) {
+    return fail(400, "apk size out of range");
+  }
+  const digest = await crypto.subtle.digest("SHA-256", apk);
+  const sha256 = [...new Uint8Array(digest)].map((x) => x.toString(16).padStart(2, "0")).join("");
+  const meta = {
+    versionCode, versionName, notes,
+    size: apk.byteLength, sha256, publishedAt: Date.now(),
+  };
+  await env.APP_KV.put("app:apk", apk);
+  await env.APP_KV.put("app:latest", JSON.stringify(meta));
+  return json({ ok: true, ...meta });
+}
+
 async function join(env, body) {
   const workspace = await authenticate(env, body.code, body.syncKey);
   if (!workspace) return fail(401, "invalid code or syncKey");
@@ -230,6 +281,15 @@ export default {
       if (url.pathname === "/health") {
         if (request.method !== "GET") return fail(405, "method not allowed");
         return json({ ok: true, service: "sewa-track-sync" });
+      }
+      if (url.pathname === "/v1/app/latest" && request.method === "GET") {
+        return await appLatest(env);
+      }
+      if (url.pathname === "/v1/app/apk" && request.method === "GET") {
+        return await appApk(env);
+      }
+      if (url.pathname === "/v1/app/publish" && request.method === "POST") {
+        return await appPublish(request, env, url);
       }
       const routes = {
         "/v1/workspaces": createWorkspace,

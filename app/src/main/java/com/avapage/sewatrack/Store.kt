@@ -4,6 +4,8 @@ import android.content.Context
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import android.os.Handler
+import android.os.Looper
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
@@ -186,6 +188,10 @@ class AppState(private val context: Context) {
         private set
     var syncing: Boolean by mutableStateOf(false)
     var syncMessage: String by mutableStateOf("")
+    private val mainHandler = Handler(Looper.getMainLooper())
+    private var autoSyncRunnable: Runnable? = null
+    @Volatile private var suppressAutoSync = false
+    @Volatile private var syncQueued = false
 
     private fun load(): AppData = try {
         if (file.exists()) Json.dataFromJson(JSONObject(file.readText())) else AppData()
@@ -203,6 +209,59 @@ class AppState(private val context: Context) {
         persist()
     }
 
+    /** Replace after a sync round without retriggering auto sync. */
+    fun replaceFromSync(newData: AppData) {
+        suppressAutoSync = true
+        try {
+            data = newData
+            persist()
+        } finally {
+            suppressAutoSync = false
+        }
+    }
+
+    /**
+     * Continuous sync: every local change schedules a push 2 seconds later,
+     * coalescing bursts of edits into one round. Pulls also happen on app
+     * start, every minute in the foreground, and periodically in the
+     * background through WorkManager.
+     */
+    private fun scheduleAutoSync() {
+        if (suppressAutoSync) return
+        if (data.settings.workspaceCode.isBlank() || data.settings.syncKey.isBlank()) return
+        autoSyncRunnable?.let { mainHandler.removeCallbacks(it) }
+        val runnable = Runnable { runAutoSync() }
+        autoSyncRunnable = runnable
+        mainHandler.postDelayed(runnable, 2000)
+    }
+
+    fun runAutoSync() {
+        if (data.settings.workspaceCode.isBlank()) return
+        if (syncing) {
+            syncQueued = true
+            return
+        }
+        syncing = true
+        Thread {
+            try {
+                val message = Sync.syncNow(this)
+                mainHandler.post { syncMessage = message }
+            } catch (e: Exception) {
+                mainHandler.post {
+                    syncMessage = "Sinkron tertunda, akan dicoba lagi otomatis."
+                }
+            } finally {
+                mainHandler.post {
+                    syncing = false
+                    if (syncQueued) {
+                        syncQueued = false
+                        scheduleAutoSync()
+                    }
+                }
+            }
+        }.start()
+    }
+
     private fun persist() {
         try {
             val tmp = File(context.filesDir, "sewatrack-data.tmp")
@@ -212,6 +271,7 @@ class AppState(private val context: Context) {
             // Local write failure must not crash the UI; next change retries.
         }
         Reminders.reschedule(context, data)
+        scheduleAutoSync()
     }
 
     fun upsertItem(item: Item) = update { d ->

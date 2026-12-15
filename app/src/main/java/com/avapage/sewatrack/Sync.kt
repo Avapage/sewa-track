@@ -65,21 +65,27 @@ object Sync {
         return arr
     }
 
-    /** Push local records, pull remote, merge per record by updatedAt. */
     fun syncNow(state: AppState): String {
-        val settings = state.data.settings
+        val (merged, message) = syncData(state.data)
+        state.replaceFromSync(merged)
+        return message
+    }
+
+    /** Push local records, pull remote, merge per record by updatedAt. */
+    fun syncData(initial: AppData): Pair<AppData, String> {
+        val settings = initial.settings
         if (settings.workspaceCode.isBlank() || settings.syncKey.isBlank()) {
-            return "Belum terhubung ke kode usaha."
+            return initial to "Belum terhubung ke kode usaha."
         }
         val res = post(
             "/v1/sync",
             JSONObject()
                 .put("code", settings.workspaceCode)
                 .put("syncKey", settings.syncKey)
-                .put("records", recordsOf(state.data))
+                .put("records", recordsOf(initial))
         )
         val remote = res.optJSONArray("records") ?: JSONArray()
-        var data = state.data
+        var data = initial
         for (i in 0 until remote.length()) {
             val rec = remote.optJSONObject(i) ?: continue
             val kind = rec.optString("kind")
@@ -119,7 +125,6 @@ object Sync {
             }
         }
         data = data.copy(settings = data.settings.copy(lastSyncAt = nowMs()))
-        state.replace(data)
-        return "Sinkron selesai. ${remote.length()} data diperiksa."
+        return data to "Sinkron selesai. ${remote.length()} data diperiksa."
     }
 }

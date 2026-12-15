@@ -106,6 +106,13 @@ class LogicTest {
     }
 
     @Test
+    fun updateOnlyWhenVersionCodeHigher() {
+        assertTrue(Updater.isNewer(5, 4))
+        assertFalse(Updater.isNewer(4, 4))
+        assertFalse(Updater.isNewer(3, 4))
+    }
+
+    @Test
     fun maintenanceReducesAvailability() {
         val broken = tenda.copy(maintenanceQty = 3)
         val data = AppData(items = listOf(broken, kursi, paket))

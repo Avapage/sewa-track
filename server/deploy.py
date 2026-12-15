@@ -71,8 +71,14 @@ def main():
                 "name": "DB",
                 "database_id": D1_DATABASE_ID,
                 "database_name": D1_DATABASE_NAME,
-            }
+            },
+            {
+                "type": "kv_namespace",
+                "name": "APP_KV",
+                "namespace_id": "20c54fe1fc2d498da546eaaf3cffae5f",
+            },
         ],
+        "keep_bindings": ["secret_text"],
     }
     body, content_type = multipart_body(metadata, worker_source)
     result = call(

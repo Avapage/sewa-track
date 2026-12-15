@@ -91,6 +91,7 @@ class MainActivity : ComponentActivity() {
         }
         val state = AppState(applicationContext)
         Reminders.reschedule(applicationContext, state.data)
+        SyncWorker.enqueue(applicationContext)
         setContent {
             SewaTrackTheme {
                 AppRoot(state)
@@ -105,15 +106,27 @@ fun AppRoot(state: AppState) {
     var route by remember { mutableStateOf<Route>(Route.HariIni) }
     val needsSetup = state.data.settings.businessName.isBlank()
 
+    var availableUpdate by remember { mutableStateOf<AppUpdate?>(null) }
+    var updateDismissed by remember { mutableStateOf(false) }
+    var downloadProgress by remember { mutableStateOf<Int?>(null) }
+    var updateError by remember { mutableStateOf("") }
+    val context = LocalContext.current
+
     LaunchedEffect(Unit) {
-        if (state.data.settings.workspaceCode.isNotBlank()) {
-            scope.launch {
-                try {
-                    withContext(Dispatchers.IO) { Sync.syncNow(state) }
-                } catch (e: Exception) {
-                    // Offline start is normal; local data stays usable.
-                }
+        // Continuous sync while the app is open: now, then every minute.
+        // Changes also push automatically 2 seconds after each edit, and
+        // WorkManager keeps syncing in the background when closed.
+        state.runAutoSync()
+        scope.launch {
+            try {
+                availableUpdate = withContext(Dispatchers.IO) { Updater.check(context) }
+            } catch (e: Exception) {
+                // Update check is best effort; manual check lives in Settings.
             }
+        }
+        while (true) {
+            kotlinx.coroutines.delay(60_000)
+            state.runAutoSync()
         }
     }
 
@@ -261,6 +274,68 @@ fun AppRoot(state: AppState) {
                     state.data.liveCustomers.firstOrNull { it.id == r.id },
                     onBack = { route = Route.Customer }
                 )
+            }
+            val update = availableUpdate
+            if (update != null && !updateDismissed) {
+                Box(
+                    Modifier.fillMaxWidth().padding(16.dp)
+                        .clip(RoundedCornerShape(16.dp))
+                        .background(Palette.Green)
+                        .padding(16.dp)
+                        .align(Alignment.BottomCenter)
+                ) {
+                    Column {
+                        Text(
+                            "Update SewaTrack ${update.versionName} tersedia",
+                            style = MaterialTheme.typography.titleMedium, color = Color.White
+                        )
+                        Text(
+                            update.notes.ifBlank { "Install langsung di atas versi ini, data tetap aman, tidak perlu uninstall." },
+                            style = MaterialTheme.typography.bodySmall, color = Color.White
+                        )
+                        if (updateError.isNotBlank()) {
+                            Text(updateError, style = MaterialTheme.typography.bodySmall, color = Palette.AmberSoft)
+                        }
+                        Spacer(Modifier.height(10.dp))
+                        Row {
+                            androidx.compose.material3.Button(
+                                onClick = {
+                                    downloadProgress = 0
+                                    updateError = ""
+                                    scope.launch {
+                                        try {
+                                            val file = withContext(Dispatchers.IO) {
+                                                Updater.download(context, update) { pct ->
+                                                    scope.launch { downloadProgress = pct }
+                                                }
+                                            }
+                                            downloadProgress = null
+                                            Updater.install(context, file)
+                                        } catch (e: Exception) {
+                                            downloadProgress = null
+                                            updateError = "Gagal: ${e.message}"
+                                        }
+                                    }
+                                },
+                                enabled = downloadProgress == null,
+                                colors = androidx.compose.material3.ButtonDefaults.buttonColors(
+                                    containerColor = Color.White, contentColor = Palette.Green
+                                ),
+                                shape = RoundedCornerShape(12.dp)
+                            ) {
+                                Text(
+                                    if (downloadProgress == null) "Update sekarang"
+                                    else "Mengunduh ${downloadProgress}%",
+                                    style = MaterialTheme.typography.labelLarge
+                                )
+                            }
+                            Spacer(Modifier.width(10.dp))
+                            androidx.compose.material3.TextButton(
+                                onClick = { updateDismissed = true }
+                            ) { Text("Nanti", color = Color.White) }
+                        }
+                    }
+                }
             }
         }
     }

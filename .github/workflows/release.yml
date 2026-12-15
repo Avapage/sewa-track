@@ -97,3 +97,27 @@ jobs:
               --title "SewaTrack ${GITHUB_REF_NAME}" \
               --generate-notes
           fi
+
+      # Publish the same APK to the sync server so installed apps see the
+      # update in-app and install it over the existing version, keeping
+      # all data. No uninstall, no GitHub login needed on the phone.
+      - name: Publish in-app update
+        env:
+          UPDATE_PUBLISH_SECRET: ${{ secrets.UPDATE_PUBLISH_SECRET }}
+        run: |
+          set -euo pipefail
+          if [ -z "$UPDATE_PUBLISH_SECRET" ]; then
+            echo "Missing UPDATE_PUBLISH_SECRET, skipping in-app update publish" >&2
+            exit 1
+          fi
+          version_code="$(grep -E 'versionCode [0-9]+' app/build.gradle | grep -oE '[0-9]+' | head -n 1)"
+          version_name="${GITHUB_REF_NAME#v}"
+          file="release-apk/SewaTrack-${GITHUB_REF_NAME}.apk"
+          curl -fsS -X POST \
+            "https://sewa-track-sync.taatpribadi600.workers.dev/v1/app/publish?versionCode=${version_code}&versionName=${version_name}&notes=Update%20SewaTrack%20${version_name}" \
+            -H "X-Publish-Secret: $UPDATE_PUBLISH_SECRET" \
+            -H "Content-Type: application/vnd.android.package-archive" \
+            --data-binary "@$file"
+          echo
+          curl -fsS "https://sewa-track-sync.taatpribadi600.workers.dev/v1/app/latest"
+          echo

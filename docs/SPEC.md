@@ -74,3 +74,13 @@ green accent, semantic status colors only (red overdue/out of stock, amber due
 today, blue delivery/pickup today, green paid/done). Tabular numbers, no
 gradients, no generic card soup. Every list row carries the decision data:
 who, what, qty, when, method, money left, guarantee.
+
+## Continuous sync and in-app updates (v1.2.0, user order 2026-12-15)
+- Sync is continuous: push 2 seconds after every local change, pull on app
+  start and every minute in the foreground, WorkManager periodic sync about
+  every 15 minutes in the background with network constraint.
+- Updates install in place, never uninstall: same package and signing key,
+  versionCode always increases. The app checks the sync server for a newer
+  release on start and in Settings, downloads the APK with SHA-256
+  verification, and opens the system installer over the existing install.
+  Release CI publishes each tagged APK to the update endpoint automatically.
