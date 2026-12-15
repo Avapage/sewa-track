@@ -80,6 +80,23 @@ fun RentalRow(rental: Rental, onClick: () -> Unit) {
         Row {
             AccentBar(accent)
             Spacer(Modifier.width(12.dp))
+            Column(
+                Modifier.width(46.dp).clip(RoundedCornerShape(12.dp))
+                    .background(Palette.Paper).border(1.dp, Palette.Line, RoundedCornerShape(12.dp))
+                    .padding(vertical = 7.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                Text(
+                    java.time.LocalDate.ofEpochDay(rental.startDay).dayOfMonth.toString(),
+                    style = MaterialTheme.typography.titleLarge, color = Palette.Ink, fontFamily = Tabular
+                )
+                Text(
+                    fmtDateShort(rental.startDay).substringAfter(" ").uppercase(),
+                    style = MaterialTheme.typography.labelSmall, color = Palette.Muted
+                )
+                Text(fmtMinute(rental.startMinute), style = MaterialTheme.typography.labelSmall, color = Palette.Muted)
+            }
+            Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(rental.customerName, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
@@ -119,14 +136,17 @@ fun RentalRow(rental: Rental, onClick: () -> Unit) {
 @Composable
 fun StatTile(label: String, value: String, sub: String, color: Color, modifier: Modifier = Modifier) {
     Box(
-        modifier.clip(RoundedCornerShape(14.dp)).background(Palette.Card)
-            .border(1.dp, Palette.Line, RoundedCornerShape(14.dp)).padding(12.dp)
+        modifier.clip(RoundedCornerShape(16.dp)).background(Palette.Card)
+            .border(1.dp, Palette.Line, RoundedCornerShape(16.dp))
     ) {
         Column {
-            Text(label.uppercase(), style = MaterialTheme.typography.labelSmall, color = Palette.Muted)
-            Spacer(Modifier.height(4.dp))
-            Text(value, style = MaterialTheme.typography.titleLarge, color = color, fontFamily = Tabular)
-            Text(sub, style = MaterialTheme.typography.bodySmall, color = Palette.Muted)
+            Box(Modifier.fillMaxWidth().height(4.dp).background(color))
+            Column(Modifier.padding(12.dp)) {
+                Text(label.uppercase(), style = MaterialTheme.typography.labelSmall, color = Palette.Muted)
+                Spacer(Modifier.height(4.dp))
+                Text(value, style = MaterialTheme.typography.titleLarge, color = color, fontFamily = Tabular)
+                Text(sub, style = MaterialTheme.typography.bodySmall, color = Palette.Muted)
+            }
         }
     }
 }
@@ -214,21 +234,21 @@ fun HariIniScreen(
 
         if (overdue.isNotEmpty()) {
             item { SectionTitle("Telat kembali", "${overdue.size} transaksi") }
-            items(overdue) { r ->
+            items(overdue, key = { it.id }) { r ->
                 RentalRow(r) { onOpenRental(r.id) }
                 Spacer(Modifier.height(10.dp))
             }
         }
         if (outToday.isNotEmpty()) {
             item { SectionTitle("Keluar hari ini", "urut jam") }
-            items(outToday) { r ->
+            items(outToday, key = { it.id }) { r ->
                 RentalRow(r) { onOpenRental(r.id) }
                 Spacer(Modifier.height(10.dp))
             }
         }
         if (dueToday.isNotEmpty()) {
             item { SectionTitle("Kembali hari ini", "urut jam") }
-            items(dueToday) { r ->
+            items(dueToday, key = { it.id }) { r ->
                 RentalRow(r) { onOpenRental(r.id) }
                 Spacer(Modifier.height(10.dp))
             }
@@ -255,7 +275,7 @@ fun HariIniScreen(
         }
         if (tomorrow.isNotEmpty()) {
             item { SectionTitle("Besok", "${tomorrow.size} agenda") }
-            items(tomorrow) { r ->
+            items(tomorrow, key = { it.id }) { r ->
                 RentalRow(r) { onOpenRental(r.id) }
                 Spacer(Modifier.height(10.dp))
             }
@@ -306,6 +326,21 @@ fun JadwalScreen(state: AppState, onOpenRental: (String) -> Unit) {
     val first = month.atDay(1)
     val startOffset = (first.dayOfWeek.value - 1) // Monday first
     val cells = (0 until 42).map { i -> first.plusDays((i - startOffset).toLong()) }
+    // Precomputed once per data/month change instead of rescanning every
+    // rental and item inside each of the 42 calendar cells on recomposition.
+    val agendaByDay = remember(data, month) {
+        val map = HashMap<Long, Int>()
+        data.liveRentals.forEach { r ->
+            if (r.status == RentalStatus.BOOKING) map.merge(r.startDay, 1, Int::plus)
+            if (r.status == RentalStatus.KELUAR) map.merge(r.endDay, 1, Int::plus)
+        }
+        map
+    }
+    val minAvailByDay = remember(data, month) {
+        cells.associate { date ->
+            date.toEpochDay() to data.liveItems.minOfOrNull { data.availableOn(it, date) }
+        }
+    }
     val dayRentals = data.liveRentals.filter { r ->
         (r.status == RentalStatus.BOOKING && r.startDay == selected.toEpochDay()) ||
             (r.status == RentalStatus.KELUAR && r.endDay == selected.toEpochDay()) ||
@@ -338,11 +373,8 @@ fun JadwalScreen(state: AppState, onOpenRental: (String) -> Unit) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                     week.forEach { date ->
                         val inMonth = YearMonth.from(date) == month
-                        val agenda = data.liveRentals.count { r ->
-                            (r.status == RentalStatus.BOOKING && r.startDay == date.toEpochDay()) ||
-                                (r.status == RentalStatus.KELUAR && r.endDay == date.toEpochDay())
-                        }
-                        val minAvail = data.liveItems.minOfOrNull { data.availableOn(it, date) }
+                        val agenda = agendaByDay[date.toEpochDay()] ?: 0
+                        val minAvail = minAvailByDay[date.toEpochDay()]
                         val bg = when {
                             date == selected -> Palette.Green
                             date == today() -> Palette.AmberSoft
@@ -368,11 +400,21 @@ fun JadwalScreen(state: AppState, onOpenRental: (String) -> Unit) {
                                     fontFamily = Tabular
                                 )
                                 if (agenda > 0) {
-                                    Text(
-                                        "$agenda agenda",
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = if (date == selected) Color.White else Palette.Blue
-                                    )
+                                    Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                                        repeat(minOf(agenda, 4)) {
+                                            Box(
+                                                Modifier.size(6.dp).clip(RoundedCornerShape(3.dp))
+                                                    .background(if (date == selected) Color.White else Palette.Blue)
+                                            )
+                                        }
+                                        if (agenda > 4) {
+                                            Text(
+                                                "+${agenda - 4}",
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = if (date == selected) Color.White else Palette.Blue
+                                            )
+                                        }
+                                    }
                                 }
                             }
                         }
@@ -381,7 +423,7 @@ fun JadwalScreen(state: AppState, onOpenRental: (String) -> Unit) {
                 Spacer(Modifier.height(5.dp))
             }
             Text(
-                "Merah muda: ada barang yang habis di tanggal itu. Kuning: hari ini.",
+                "Titik biru: ada agenda keluar atau kembali. Merah muda: ada barang habis. Kuning: hari ini.",
                 style = MaterialTheme.typography.bodySmall, color = Palette.Muted
             )
             SectionTitle("Sisa stok ${fmtDate(selected.toEpochDay())}")
@@ -419,7 +461,7 @@ fun JadwalScreen(state: AppState, onOpenRental: (String) -> Unit) {
         if (dayRentals.isEmpty()) {
             item { Text("Tidak ada transaksi yang menyentuh tanggal ini.", color = Palette.Muted, style = MaterialTheme.typography.bodyMedium) }
         }
-        items(dayRentals) { r ->
+        items(dayRentals, key = { it.id }) { r ->
             RentalRow(r) { onOpenRental(r.id) }
             Spacer(Modifier.height(10.dp))
         }
@@ -477,7 +519,7 @@ fun SewaListScreen(state: AppState, onOpenRental: (String) -> Unit, onNewRental:
                 )
             }
         }
-        items(rentals) { r ->
+        items(rentals, key = { it.id }) { r ->
             RentalRow(r) { onOpenRental(r.id) }
             Spacer(Modifier.height(10.dp))
         }
@@ -513,7 +555,7 @@ fun BarangScreen(state: AppState, onAddItem: () -> Unit, onEditItem: (String) ->
                 )
             }
         }
-        items(itemsList) { item ->
+        items(itemsList, key = { it.id }) { item ->
             val availToday = data.availableOn(item, today())
             val out = data.outToday(item)
             LedgerCard(onClick = { onEditItem(item.id) }) {
@@ -587,7 +629,7 @@ fun CustomerScreen(
                 )
             }
         }
-        items(customers) { c ->
+        items(customers, key = { it.id }) { c ->
             val history = data.liveRentals.filter { it.customerId == c.id || it.customerName.equals(c.name, true) }
                 .sortedByDescending { it.startDay }
             val unpaid = history.filter { it.sisa > 0 && it.status != RentalStatus.BATAL }.sumOf { it.sisa }
@@ -668,6 +710,16 @@ fun LaporanScreen(state: AppState, onOpenRental: (String) -> Unit) {
         .map { (name, lines) -> name to lines.sumOf { it.qty } }
         .sortedByDescending { it.second }.take(5)
     val unpaidList = rentals.filter { it.sisa > 0 }.sortedByDescending { it.sisa }
+    val companyPercent = data.settings.ongkosCompanyPercent.coerceIn(0, 100)
+    val driverPercent = 100 - companyPercent
+    val (ongkosCompany, ongkosDriver) = ongkosSplit(ongkos, companyPercent)
+    fun setCompanyPercent(pct: Int) {
+        state.update { d ->
+            d.copy(settings = d.settings.copy(
+                ongkosCompanyPercent = pct.coerceIn(0, 100), updatedAt = nowMs()
+            ))
+        }
+    }
 
     LazyColumn(Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
         item {
@@ -700,14 +752,75 @@ fun LaporanScreen(state: AppState, onOpenRental: (String) -> Unit) {
                     )
                 }
             }
+            SectionTitle("Pembagian uang ongkos", "perusahaan $companyPercent% • driver $driverPercent%")
+            LedgerCard {
+                Column {
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        StatTile(
+                            "Bagian perusahaan", fmtRpShort(ongkosCompany),
+                            "$companyPercent% dari ongkos", Palette.Green, Modifier.weight(1f)
+                        )
+                        StatTile(
+                            "Bagian driver", fmtRpShort(ongkosDriver),
+                            "$driverPercent% dari ongkos", Palette.Blue, Modifier.weight(1f)
+                        )
+                    }
+                    Spacer(Modifier.height(14.dp))
+                    Text(
+                        "Atur persen perusahaan, sisanya otomatis bagian driver. Berlaku untuk semua ongkos antar dan COD di laporan ini, ikut tersinkron ke HP lain, dan masuk ke export Excel/PDF.",
+                        style = MaterialTheme.typography.bodySmall, color = Palette.Muted
+                    )
+                    Spacer(Modifier.height(12.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        listOf(50, 60, 70, 100).forEach { pct ->
+                            val active = companyPercent == pct
+                            Box(
+                                Modifier.weight(1f).clip(RoundedCornerShape(12.dp))
+                                    .background(if (active) Palette.Green else Palette.Card)
+                                    .border(1.dp, if (active) Palette.Green else Palette.Line, RoundedCornerShape(12.dp))
+                                    .clickable { setCompanyPercent(pct) }
+                                    .padding(vertical = 11.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    "$pct/${100 - pct}",
+                                    style = MaterialTheme.typography.labelLarge,
+                                    color = if (active) Color.White else Palette.Ink
+                                )
+                            }
+                        }
+                    }
+                    Spacer(Modifier.height(12.dp))
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text("Persen perusahaan", style = MaterialTheme.typography.bodyMedium)
+                            Text("Driver dapat ${driverPercent}%", style = MaterialTheme.typography.bodySmall, color = Palette.Muted)
+                        }
+                        QtyStepper(companyPercent, { setCompanyPercent(it) }, min = 0, max = 100)
+                        Text(" %", style = MaterialTheme.typography.bodyMedium)
+                    }
+                    Spacer(Modifier.height(10.dp))
+                    KvRow("Total ongkos periode ini", fmtRp(ongkos))
+                    KvRow("Perusahaan ($companyPercent%)", fmtRp(ongkosCompany), bold = true, valueColor = Palette.Green)
+                    KvRow("Driver ($driverPercent%)", fmtRp(ongkosDriver), bold = true, valueColor = Palette.Blue)
+                }
+            }
             SectionTitle("Per metode")
             LedgerCard {
                 Column {
                     byMethod.forEach { (method, list) ->
+                        val methodOngkos = list.sumOf { it.ongkos }
+                        val (mCompany, mDriver) = ongkosSplit(methodOngkos, companyPercent)
                         KvRow(
                             "${method.label} (${list.size} transaksi)",
-                            "${fmtRp(list.sumOf { it.total })} • ongkos ${fmtRp(list.sumOf { it.ongkos })}"
+                            "${fmtRp(list.sumOf { it.total })} • ongkos ${fmtRp(methodOngkos)}"
                         )
+                        if (methodOngkos > 0) {
+                            KvRow(
+                                "  ongkos perusahaan / driver",
+                                "${fmtRp(mCompany)} / ${fmtRp(mDriver)}"
+                            )
+                        }
                     }
                 }
             }
@@ -730,7 +843,7 @@ fun LaporanScreen(state: AppState, onOpenRental: (String) -> Unit) {
                 SectionTitle("Belum lunas", fmtRp(sisa))
             }
         }
-        items(unpaidList) { r ->
+        items(unpaidList, key = { it.id }) { r ->
             RentalRow(r) { onOpenRental(r.id) }
             Spacer(Modifier.height(10.dp))
         }
@@ -745,7 +858,7 @@ fun LaporanScreen(state: AppState, onOpenRental: (String) -> Unit) {
             confirmButton = {
                 TextButton(onClick = {
                     exportChoice = false
-                    val file = Export.writeExcel(context, data.settings.businessName, label, rentals)
+                    val file = Export.writeExcel(context, data.settings.businessName, label, rentals, companyPercent)
                     Export.shareFile(
                         context, file,
                         "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
@@ -757,7 +870,7 @@ fun LaporanScreen(state: AppState, onOpenRental: (String) -> Unit) {
                 Row {
                     TextButton(onClick = {
                         exportChoice = false
-                        val file = Export.writePdf(context, data.settings.businessName, label, rentals)
+                        val file = Export.writePdf(context, data.settings.businessName, label, rentals, companyPercent)
                         Export.shareFile(context, file, "application/pdf", "Laporan keuangan PDF")
                     }) { Text("PDF") }
                     TextButton(onClick = { exportChoice = false }) { Text("Batal") }

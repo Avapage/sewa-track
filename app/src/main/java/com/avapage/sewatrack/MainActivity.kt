@@ -36,7 +36,11 @@ import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.Badge
+import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.Badge
+import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -192,13 +196,34 @@ fun AppRoot(state: AppState) {
                         Triple(Route.Barang, Icons.Filled.Inventory2, "Barang"),
                         Triple(Route.Lainnya, Icons.Filled.MoreHoriz, "Lainnya")
                     )
+                    val telatCount = state.data.liveRentals.count { it.isOverdue() }
+                    val todayCount = state.data.liveRentals.count {
+                        (it.status == RentalStatus.BOOKING && it.startDay == today().toEpochDay()) ||
+                            (it.status == RentalStatus.KELUAR && it.endDay == today().toEpochDay())
+                    }
                     items.forEach { (target, icon, label) ->
+                        val badge = when (target) {
+                            Route.Sewa -> telatCount
+                            Route.HariIni -> todayCount
+                            else -> 0
+                        }
                         val selected = route == target ||
                             (target == Route.Lainnya && route in listOf(Route.Customer, Route.Laporan, Route.Pengaturan))
                         NavigationBarItem(
                             selected = selected,
                             onClick = { route = target },
-                            icon = { Icon(icon, contentDescription = label) },
+                            icon = {
+                                if (badge > 0) {
+                                    BadgedBox(badge = {
+                                        Badge(
+                                            containerColor = if (target == Route.Sewa) Palette.Red else Palette.Gold,
+                                            contentColor = Color.White
+                                        ) { Text(badge.toString()) }
+                                    }) { Icon(icon, contentDescription = label) }
+                                } else {
+                                    Icon(icon, contentDescription = label)
+                                }
+                            },
                             label = { Text(label, style = MaterialTheme.typography.labelMedium) },
                             colors = NavigationBarItemDefaults.colors(
                                 selectedIconColor = Palette.Green,

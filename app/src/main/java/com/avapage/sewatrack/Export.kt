@@ -51,18 +51,22 @@ object Export {
     }
 
     fun writeExcel(
-        context: Context, business: String, periodLabel: String, rentals: List<Rental>
+        context: Context, business: String, periodLabel: String, rentals: List<Rental>,
+        ongkosCompanyPercent: Int = 50
     ): File {
         val headers = listOf(
             "Kode", "Customer", "No WA", "Barang", "Mulai", "Kembali", "Hari",
-            "Metode", "Ongkos", "Subtotal", "Diskon", "Denda+Rusak", "Total",
+            "Metode", "Ongkos", "Ongkos Perusahaan", "Ongkos Driver", "Subtotal", "Diskon", "Denda+Rusak", "Total",
             "DP", "Dibayar", "Sisa", "Jaminan", "Deposit", "Status"
         )
         val rows = rentals.map { r ->
             listOf<Any>(
                 r.code, r.customerName, r.phone, r.itemsDetailSummary(),
                 fmtDate(r.startDay), fmtDate(r.endDay), r.days,
-                r.method.label, r.ongkos, r.subtotal, r.discount,
+                r.method.label, r.ongkos,
+                ongkosSplit(r.ongkos, ongkosCompanyPercent).first,
+                ongkosSplit(r.ongkos, ongkosCompanyPercent).second,
+                r.subtotal, r.discount,
                 r.lateFee + r.damageFee, r.total,
                 if (r.dpPaid) r.dpAmount else 0L, r.paidAmount, r.sisa,
                 r.guarantee.label, r.depositAmount, r.status.label
@@ -97,6 +101,8 @@ object Export {
         rowXml(
             totalRow,
             listOf("TOTAL", "", "", "", "", "", "", "", rentals.sumOf { it.ongkos },
+                ongkosSplit(rentals.sumOf { it.ongkos }, ongkosCompanyPercent).first,
+                ongkosSplit(rentals.sumOf { it.ongkos }, ongkosCompanyPercent).second,
                 rentals.sumOf { it.subtotal }, rentals.sumOf { it.discount },
                 rentals.sumOf { it.lateFee + it.damageFee }, totalAll,
                 rentals.filter { it.dpPaid }.sumOf { it.dpAmount }, paidAll, sisaAll, "", "", ""),
@@ -161,7 +167,8 @@ object Export {
     // ---------- PDF ----------
 
     fun writePdf(
-        context: Context, business: String, periodLabel: String, rentals: List<Rental>
+        context: Context, business: String, periodLabel: String, rentals: List<Rental>,
+        ongkosCompanyPercent: Int = 50
     ): File {
         val doc = PdfDocument()
         val pageWidth = 842 // A4 landscape points
@@ -225,8 +232,14 @@ object Export {
         canvas.drawText("Total nilai sewa: ${fmtRp(rentals.sumOf { it.total })}", 36f, y, bold); y += 16f
         canvas.drawText("Sudah dibayar: ${fmtRp(rentals.sumOf { it.paidAmount })}", 36f, y, bold); y += 16f
         canvas.drawText("Sisa tagihan: ${fmtRp(rentals.sumOf { it.sisa })}", 36f, y, bold); y += 16f
+        val ongkosTotal = rentals.sumOf { it.ongkos }
+        val (ongkosCompany, ongkosDriver) = ongkosSplit(ongkosTotal, ongkosCompanyPercent)
         canvas.drawText(
-            "Ongkos antar/COD terkumpul: ${fmtRp(rentals.sumOf { it.ongkos })}  •  Deposit dipegang (bukan pemasukan): ${fmtRp(rentals.filter { it.status == RentalStatus.KELUAR }.sumOf { it.depositAmount })}",
+            "Ongkos antar/COD terkumpul: ${fmtRp(ongkosTotal)}  •  Perusahaan $ongkosCompanyPercent%: ${fmtRp(ongkosCompany)}  •  Driver ${100 - ongkosCompanyPercent}%: ${fmtRp(ongkosDriver)}",
+            36f, y, bold
+        ); y += 16f
+        canvas.drawText(
+            "Deposit dipegang (bukan pemasukan): ${fmtRp(rentals.filter { it.status == RentalStatus.KELUAR }.sumOf { it.depositAmount })}",
             36f, y, small
         )
         doc.finishPage(page)

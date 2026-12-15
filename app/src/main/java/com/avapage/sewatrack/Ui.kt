@@ -16,8 +16,18 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material3.Button
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
@@ -121,7 +131,7 @@ fun SectionTitle(text: String, trailing: String? = null) {
         Box(Modifier.size(8.dp).clip(CircleShape).background(Palette.Gold))
         Spacer(Modifier.width(8.dp))
         Text(text, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
-        if (trailing != null) Text(trailing, style = MaterialTheme.typography.bodySmall, color = Palette.Muted)
+        if (trailing != null) StatusPill(trailing, Palette.Muted, Color(0xFFEDE4CF))
     }
 }
 
@@ -135,23 +145,12 @@ fun LedgerCard(
     Surface(
         modifier = modifier.fillMaxWidth()
             .then(if (onClick != null) Modifier.clickable { onClick() } else Modifier),
-        shape = RoundedCornerShape(14.dp),
+        shape = RoundedCornerShape(16.dp),
         color = Palette.Card,
+        shadowElevation = 1.dp,
         border = androidx.compose.foundation.BorderStroke(1.dp, Palette.Line)
     ) {
-        Row {
-            if (accent != null) Box(Modifier.width(5.dp).height(1.dp))
-            Box(
-                Modifier.weight(1f)
-                    .then(
-                        if (accent != null) Modifier.border(
-                            width = 0.dp, color = Color.Transparent
-                        ) else Modifier
-                    )
-                    .padding(14.dp)
-            ) { content() }
-        }
-        // Accent bar is drawn by caller rows; kept simple and flat.
+        Box(Modifier.fillMaxWidth().padding(15.dp)) { content() }
     }
 }
 
@@ -191,9 +190,20 @@ fun TextFieldS(
     modifier: Modifier = Modifier, keyboard: KeyboardType = KeyboardType.Text,
     singleLine: Boolean = true, helper: String? = null
 ) {
+    val isSearch = label.contains("Cari", ignoreCase = true)
     OutlinedTextField(
         value = value, onValueChange = onValue,
         label = { Text(label) }, singleLine = singleLine,
+        leadingIcon = if (isSearch) {
+            { Icon(Icons.Filled.Search, contentDescription = null, tint = Palette.Muted) }
+        } else null,
+        trailingIcon = if (value.isNotEmpty()) {
+            {
+                IconButton(onClick = { onValue("") }) {
+                    Icon(Icons.Filled.Close, contentDescription = "Bersihkan", tint = Palette.Muted)
+                }
+            }
+        } else null,
         keyboardOptions = KeyboardOptions(keyboardType = keyboard),
         supportingText = helper?.let { { Text(it) } },
         modifier = modifier.fillMaxWidth(),

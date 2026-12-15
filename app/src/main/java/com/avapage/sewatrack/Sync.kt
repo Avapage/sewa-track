@@ -58,6 +58,7 @@ object Sync {
             "settings", "settings", data.settings.updatedAt, false,
             JSONObject().put("businessName", data.settings.businessName)
                 .put("reminderHour", data.settings.reminderHour)
+                .put("ongkosCompanyPercent", data.settings.ongkosCompanyPercent)
         )
         data.items.forEach { add("item", it.id, it.updatedAt, it.deleted, Json.itemToJson(it)) }
         data.customers.forEach { add("customer", it.id, it.updatedAt, it.deleted, Json.customerToJson(it)) }
@@ -97,6 +98,9 @@ object Sync {
                         settings = data.settings.copy(
                             businessName = payload.optString("businessName", data.settings.businessName),
                             reminderHour = payload.optInt("reminderHour", data.settings.reminderHour),
+                            ongkosCompanyPercent = payload.optInt(
+                                "ongkosCompanyPercent", data.settings.ongkosCompanyPercent
+                            ),
                             updatedAt = updatedAt
                         )
                     )

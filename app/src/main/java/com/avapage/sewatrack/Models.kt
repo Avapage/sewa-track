@@ -36,6 +36,7 @@ data class Settings(
     val businessName: String = "",
     val ownerWa: String = "",
     val reminderHour: Int = 7,
+    val ongkosCompanyPercent: Int = 50,
     val workspaceCode: String = "",
     val syncKey: String = "",
     val lastSyncAt: Long = 0L,
@@ -275,6 +276,17 @@ fun fmtRpShort(value: Long): String = when {
 
 fun parseRupiah(text: String): Long =
     text.filter { it.isDigit() }.toLongOrNull() ?: 0L
+
+/**
+ * Splits delivery fee money between company and driver. The driver share is
+ * the remainder after rounding the company share, so the two always add up
+ * exactly to the ongkos total, no rupiah lost to rounding.
+ */
+fun ongkosSplit(totalOngkos: Long, companyPercent: Int): Pair<Long, Long> {
+    val pct = companyPercent.coerceIn(0, 100)
+    val company = (totalOngkos * pct + 50) / 100
+    return company to (totalOngkos - company)
+}
 
 fun normalizeWa(phone: String): String {
     var p = phone.filter { it.isDigit() }

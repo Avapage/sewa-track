@@ -34,6 +34,7 @@ import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.Surface
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
@@ -403,7 +404,38 @@ fun RentalForm(state: AppState, existing: Rental?, onBack: () -> Unit, onSaved: 
     val canSave = customerName.isNotBlank() && selectedLines.isNotEmpty() &&
         endDay >= startDay && conflicts.isEmpty()
 
-    LazyColumn(Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
+    val saveRental: () -> Unit = {
+                val matched = data.liveCustomers.firstOrNull {
+                    it.name.equals(customerName.trim(), ignoreCase = true) ||
+                        (phone.isNotBlank() && normalizeWa(it.phone) == normalizeWa(phone))
+                }
+                val customerId = matched?.id ?: newId()
+                if (matched == null) {
+                    state.upsertCustomer(
+                        Customer(id = customerId, name = customerName.trim(), phone = phone.trim(), address = address.trim())
+                    )
+                } else if (matched.phone != phone.trim() || matched.address != address.trim()) {
+                    state.upsertCustomer(matched.copy(phone = phone.trim(), address = address.trim()))
+                }
+                val rental = (existing ?: Rental(code = state.nextRentalCode())).copy(
+                    customerId = customerId, customerName = customerName.trim(),
+                    phone = phone.trim(), address = address.trim(),
+                    startDay = startDay, endDay = endDay,
+                    startMinute = startHour * 60, endMinute = endHour * 60,
+                    lines = selectedLines, method = method, ongkos = ongkos,
+                    discount = discount, dpPaid = dpPaid,
+                    dpAmount = if (dpPaid) dpAmount else 0L,
+                    paidAmount = effectivePaid, guarantee = guarantee,
+                    guaranteeNote = guaranteeNote.trim(),
+                    depositAmount = if (guarantee == Guarantee.DEPOSIT) deposit else 0L,
+                    note = note.trim()
+                )
+                state.upsertRental(rental)
+                onSaved(rental.id)
+    }
+
+    Column(Modifier.fillMaxSize()) {
+    LazyColumn(Modifier.weight(1f).padding(horizontal = 16.dp)) {
         item {
             TopBar(
                 if (existing == null) "Sewa baru" else "Edit sewa ${existing.code}",
@@ -566,35 +598,6 @@ fun RentalForm(state: AppState, existing: Rental?, onBack: () -> Unit, onSaved: 
                         KvRow("Sisa tagihan", fmtRp(sisa), bold = true, valueColor = if (sisa > 0) Palette.Red else Palette.Green)
                     }
                 }
-                PrimaryButton(if (existing == null) "Simpan sewa" else "Simpan perubahan", enabled = canSave) {
-                    val matched = data.liveCustomers.firstOrNull {
-                        it.name.equals(customerName.trim(), ignoreCase = true) ||
-                            (phone.isNotBlank() && normalizeWa(it.phone) == normalizeWa(phone))
-                    }
-                    val customerId = matched?.id ?: newId()
-                    if (matched == null) {
-                        state.upsertCustomer(
-                            Customer(id = customerId, name = customerName.trim(), phone = phone.trim(), address = address.trim())
-                        )
-                    } else if (matched.phone != phone.trim() || matched.address != address.trim()) {
-                        state.upsertCustomer(matched.copy(phone = phone.trim(), address = address.trim()))
-                    }
-                    val rental = (existing ?: Rental(code = state.nextRentalCode())).copy(
-                        customerId = customerId, customerName = customerName.trim(),
-                        phone = phone.trim(), address = address.trim(),
-                        startDay = startDay, endDay = endDay,
-                        startMinute = startHour * 60, endMinute = endHour * 60,
-                        lines = selectedLines, method = method, ongkos = ongkos,
-                        discount = discount, dpPaid = dpPaid,
-                        dpAmount = if (dpPaid) dpAmount else 0L,
-                        paidAmount = effectivePaid, guarantee = guarantee,
-                        guaranteeNote = guaranteeNote.trim(),
-                        depositAmount = if (guarantee == Guarantee.DEPOSIT) deposit else 0L,
-                        note = note.trim()
-                    )
-                    state.upsertRental(rental)
-                    onSaved(rental.id)
-                }
                 if (!canSave) {
                     Text(
                         when {
@@ -606,9 +609,36 @@ fun RentalForm(state: AppState, existing: Rental?, onBack: () -> Unit, onSaved: 
                         color = Palette.Amber, style = MaterialTheme.typography.bodySmall
                     )
                 }
-                Spacer(Modifier.height(36.dp))
+                Spacer(Modifier.height(24.dp))
             }
         }
+    }
+    // Sticky summary bar: total, sisa and save always in reach on a long form.
+    Surface(color = Palette.Card, shadowElevation = 8.dp) {
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Column(Modifier.weight(1f)) {
+                Text("Total ${fmtRp(total)}", style = MaterialTheme.typography.titleMedium, fontFamily = Tabular)
+                Text(
+                    if (sisa > 0) "Sisa ${fmtRp(sisa)}" else "Lunas",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = if (sisa > 0) Palette.Red else Palette.Green,
+                    fontFamily = Tabular
+                )
+            }
+            Button(
+                onClick = saveRental, enabled = canSave,
+                shape = RoundedCornerShape(14.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = Palette.Green),
+                modifier = Modifier.height(50.dp)
+            ) {
+                Text(if (existing == null) "Simpan sewa" else "Simpan", style = MaterialTheme.typography.labelLarge)
+            }
+        }
+    }
     }
 }
 
@@ -685,6 +715,14 @@ fun RentalDetail(
                         KvRow("Subtotal", fmtRp(rental.subtotal))
                         if (rental.extensionFee > 0) KvRow("Biaya tambah hari", fmtRp(rental.extensionFee))
                         KvRow("Ongkos", fmtRp(rental.ongkos))
+                        if (rental.ongkos > 0) {
+                            val pct = data.settings.ongkosCompanyPercent.coerceIn(0, 100)
+                            val (companyShare, driverShare) = ongkosSplit(rental.ongkos, pct)
+                            KvRow(
+                                "  bagian perusahaan $pct% / driver ${100 - pct}%",
+                                "${fmtRp(companyShare)} / ${fmtRp(driverShare)}"
+                            )
+                        }
                         if (rental.discount > 0) KvRow("Diskon", "-" + fmtRp(rental.discount))
                         if (rental.lateFee > 0) KvRow("Denda telat", fmtRp(rental.lateFee))
                         if (rental.damageFee > 0) KvRow("Biaya rusak/hilang", fmtRp(rental.damageFee))
