@@ -288,7 +288,7 @@ fun RentalForm(state: AppState, existing: Rental?, onBack: () -> Unit, onSaved: 
     var deposit by remember { mutableStateOf(existing?.depositAmount ?: 0L) }
     var note by remember { mutableStateOf(existing?.note ?: "") }
     var qtyByItem by remember {
-        mutableStateOf(existing?.lines?.associate { it.itemId to it.qty } ?: emptyMap())
+        mutableStateOf<Map<String, Int>>(existing?.lines?.associate { it.itemId to it.qty } ?: emptyMap())
     }
     var itemSearch by remember { mutableStateOf("") }
 
@@ -818,7 +818,7 @@ fun PayDialog(state: AppState, rental: Rental, onDismiss: () -> Unit) {
 @Composable
 fun ReturnDialog(state: AppState, rental: Rental, onDismiss: () -> Unit) {
     var returned by remember {
-        mutableStateOf(rental.lines.associate { it.itemId to it.qty })
+        mutableStateOf<Map<String, Int>>(rental.lines.associate { it.itemId to it.qty })
     }
     var lateFee by remember { mutableStateOf(rental.lateFee) }
     var damageFee by remember { mutableStateOf(rental.damageFee) }
