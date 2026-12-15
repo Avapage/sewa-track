@@ -1,0 +1,251 @@
+// SewaTrack sync backend: Cloudflare Worker + D1.
+// Local-first clients merge per record by updatedAt (last write wins),
+// tombstones (deleted=true) propagate deletes. The server stores only a
+// SHA-256 hash of each workspace sync key, never the key itself.
+
+const KINDS = new Set(["item", "customer", "rental", "settings"]);
+const MAX_RECORDS_PER_CALL = 2000;
+const MAX_DATA_BYTES = 64 * 1024; // per record
+const MAX_BODY_BYTES = 8 * 1024 * 1024;
+// Unambiguous alphabet: no I, L, O, 0, 1.
+const CODE_ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
+
+let schemaReady = null;
+function ensureSchema(env) {
+  if (!schemaReady) {
+    schemaReady = env.DB.batch([
+      env.DB.prepare(
+        "CREATE TABLE IF NOT EXISTS workspaces (" +
+          "code TEXT PRIMARY KEY, key_hash TEXT NOT NULL, " +
+          "business_name TEXT NOT NULL, created_at INTEGER NOT NULL)"
+      ),
+      env.DB.prepare(
+        "CREATE TABLE IF NOT EXISTS records (" +
+          "code TEXT NOT NULL, kind TEXT NOT NULL, id TEXT NOT NULL, " +
+          "updated_at INTEGER NOT NULL, deleted INTEGER NOT NULL, " +
+          "data TEXT NOT NULL, PRIMARY KEY (code, kind, id))"
+      ),
+    ]).catch((err) => {
+      schemaReady = null; // allow retry on a later request
+      throw err;
+    });
+  }
+  return schemaReady;
+}
+
+function json(body, status = 200) {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: {
+      "Content-Type": "application/json",
+      "Access-Control-Allow-Origin": "*",
+      "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
+      "Access-Control-Allow-Headers": "Content-Type",
+    },
+  });
+}
+
+function fail(status, error) {
+  return json({ ok: false, error }, status);
+}
+
+async function readJsonBody(request) {
+  const text = await request.text();
+  if (text.length > MAX_BODY_BYTES) return { error: "body too large" };
+  try {
+    const parsed = JSON.parse(text);
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+      return { error: "body must be a JSON object" };
+    }
+    return { value: parsed };
+  } catch {
+    return { error: "invalid JSON" };
+  }
+}
+
+function randomCode() {
+  const out = [];
+  const buf = new Uint8Array(32);
+  while (out.length < 8) {
+    crypto.getRandomValues(buf);
+    for (const b of buf) {
+      // Rejection sampling: 248 = 31 * 8, keeps distribution uniform.
+      if (b < 248 && out.length < 8) out.push(CODE_ALPHABET[b % CODE_ALPHABET.length]);
+    }
+  }
+  return out.join("");
+}
+
+function randomSyncKey() {
+  const buf = new Uint8Array(32);
+  crypto.getRandomValues(buf);
+  return [...buf].map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+async function sha256Hex(text) {
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
+  return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+function timingSafeEqual(a, b) {
+  if (a.length !== b.length) return false;
+  let diff = 0;
+  for (let i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return diff === 0;
+}
+
+// Returns the workspace row when code + syncKey check out, else null.
+async function authenticate(env, code, syncKey) {
+  if (typeof code !== "string" || typeof syncKey !== "string") return null;
+  const cleanCode = code.trim().toUpperCase();
+  if (!/^[A-Z2-9]{8}$/.test(cleanCode)) return null;
+  if (syncKey.length < 16 || syncKey.length > 256) return null;
+  const row = await env.DB.prepare(
+    "SELECT code, key_hash, business_name FROM workspaces WHERE code = ?"
+  ).bind(cleanCode).first();
+  if (!row) return null;
+  const hash = await sha256Hex(syncKey);
+  if (!timingSafeEqual(hash, row.key_hash)) return null;
+  return row;
+}
+
+async function createWorkspace(env, body) {
+  const businessName = typeof body.businessName === "string" ? body.businessName.trim() : "";
+  if (!businessName || businessName.length > 120) {
+    return fail(400, "businessName must be a string of 1 to 120 characters");
+  }
+  const syncKey = randomSyncKey();
+  const keyHash = await sha256Hex(syncKey);
+  // Retry on the rare code collision.
+  for (let attempt = 0; attempt < 5; attempt++) {
+    const code = randomCode();
+    try {
+      await env.DB.prepare(
+        "INSERT INTO workspaces (code, key_hash, business_name, created_at) VALUES (?, ?, ?, ?)"
+      ).bind(code, keyHash, businessName, Date.now()).run();
+      return json({ code, syncKey }, 201);
+    } catch (err) {
+      if (!String(err && err.message).includes("UNIQUE")) throw err;
+    }
+  }
+  return fail(500, "could not allocate a workspace code");
+}
+
+function validateRecord(rec) {
+  if (!rec || typeof rec !== "object" || Array.isArray(rec)) return "record must be an object";
+  if (!KINDS.has(rec.kind)) return "kind must be one of item|customer|rental|settings";
+  if (typeof rec.id !== "string" || rec.id.length < 1 || rec.id.length > 128) {
+    return "id must be a string of 1 to 128 characters";
+  }
+  if (!Number.isInteger(rec.updatedAt) || rec.updatedAt < 0) {
+    return "updatedAt must be a non-negative integer (epoch millis)";
+  }
+  if (typeof rec.deleted !== "boolean") return "deleted must be a boolean";
+  if (!rec.data || typeof rec.data !== "object" || Array.isArray(rec.data)) {
+    return "data must be a JSON object";
+  }
+  const dataText = JSON.stringify(rec.data);
+  if (new TextEncoder().encode(dataText).length > MAX_DATA_BYTES) {
+    return "data exceeds 64 KiB per record";
+  }
+  return null;
+}
+
+async function sync(env, body) {
+  const workspace = await authenticate(env, body.code, body.syncKey);
+  if (!workspace) return fail(401, "invalid code or syncKey");
+  if (!Array.isArray(body.records)) return fail(400, "records must be an array");
+  if (body.records.length > MAX_RECORDS_PER_CALL) {
+    return fail(400, "at most 2000 records per call");
+  }
+  for (const rec of body.records) {
+    const problem = validateRecord(rec);
+    if (problem) return fail(400, problem);
+  }
+
+  if (body.records.length > 0) {
+    const upsert = env.DB.prepare(
+      "INSERT INTO records (code, kind, id, updated_at, deleted, data) VALUES (?, ?, ?, ?, ?, ?) " +
+        "ON CONFLICT (code, kind, id) DO UPDATE SET " +
+        "updated_at = excluded.updated_at, deleted = excluded.deleted, data = excluded.data " +
+        "WHERE excluded.updated_at > records.updated_at"
+    );
+    await env.DB.batch(
+      body.records.map((rec) =>
+        upsert.bind(
+          workspace.code,
+          rec.kind,
+          rec.id,
+          rec.updatedAt,
+          rec.deleted ? 1 : 0,
+          JSON.stringify(rec.data)
+        )
+      )
+    );
+
+    // Keep the workspace display name in step with the newest settings record.
+    if (body.records.some((r) => r.kind === "settings")) {
+      const settings = await env.DB.prepare(
+        "SELECT data FROM records WHERE code = ? AND kind = 'settings' " +
+          "ORDER BY updated_at DESC LIMIT 1"
+      ).bind(workspace.code).first();
+      if (settings) {
+        try {
+          const name = JSON.parse(settings.data).businessName;
+          if (typeof name === "string" && name.trim() && name.trim().length <= 120) {
+            await env.DB.prepare("UPDATE workspaces SET business_name = ? WHERE code = ?")
+              .bind(name.trim(), workspace.code).run();
+          }
+        } catch {
+          // Settings data is client-owned; a bad shape never blocks sync.
+        }
+      }
+    }
+  }
+
+  const { results } = await env.DB.prepare(
+    "SELECT kind, id, updated_at, deleted, data FROM records WHERE code = ?"
+  ).bind(workspace.code).all();
+  const records = results.map((row) => ({
+    kind: row.kind,
+    id: row.id,
+    updatedAt: row.updated_at,
+    deleted: row.deleted === 1,
+    data: JSON.parse(row.data),
+  }));
+  return json({ records, serverTime: Date.now() });
+}
+
+async function join(env, body) {
+  const workspace = await authenticate(env, body.code, body.syncKey);
+  if (!workspace) return fail(401, "invalid code or syncKey");
+  return json({ ok: true, businessName: workspace.business_name });
+}
+
+export default {
+  async fetch(request, env) {
+    const url = new URL(request.url);
+    try {
+      if (request.method === "OPTIONS") return json({ ok: true });
+      if (url.pathname === "/health") {
+        if (request.method !== "GET") return fail(405, "method not allowed");
+        return json({ ok: true, service: "sewa-track-sync" });
+      }
+      const routes = {
+        "/v1/workspaces": createWorkspace,
+        "/v1/sync": sync,
+        "/v1/join": join,
+      };
+      const handler = routes[url.pathname];
+      if (!handler) return fail(404, "not found");
+      if (request.method !== "POST") return fail(405, "method not allowed");
+      await ensureSchema(env);
+      const { value, error } = await readJsonBody(request);
+      if (error) return fail(400, error);
+      return await handler(env, value);
+    } catch (err) {
+      console.error("sewa-track-sync error", err);
+      return fail(500, "internal error");
+    }
+  },
+};

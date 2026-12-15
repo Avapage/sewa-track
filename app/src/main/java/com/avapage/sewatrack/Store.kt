@@ -1,0 +1,219 @@
+package com.avapage.sewatrack
+
+import android.content.Context
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import org.json.JSONArray
+import org.json.JSONObject
+import java.io.File
+
+object Json {
+    fun settingsToJson(s: Settings): JSONObject = JSONObject().apply {
+        put("businessName", s.businessName)
+        put("ownerWa", s.ownerWa)
+        put("reminderHour", s.reminderHour)
+        put("workspaceCode", s.workspaceCode)
+        put("syncKey", s.syncKey)
+        put("lastSyncAt", s.lastSyncAt)
+        put("updatedAt", s.updatedAt)
+    }
+
+    fun settingsFromJson(o: JSONObject): Settings = Settings(
+        businessName = o.optString("businessName"),
+        ownerWa = o.optString("ownerWa"),
+        reminderHour = o.optInt("reminderHour", 7),
+        workspaceCode = o.optString("workspaceCode"),
+        syncKey = o.optString("syncKey"),
+        lastSyncAt = o.optLong("lastSyncAt"),
+        updatedAt = o.optLong("updatedAt")
+    )
+
+    fun itemToJson(i: Item): JSONObject = JSONObject().apply {
+        put("id", i.id); put("name", i.name); put("category", i.category)
+        put("pricePerDay", i.pricePerDay); put("totalQty", i.totalQty)
+        put("maintenanceQty", i.maintenanceQty); put("note", i.note)
+        put("updatedAt", i.updatedAt); put("deleted", i.deleted)
+    }
+
+    fun itemFromJson(o: JSONObject): Item = Item(
+        id = o.optString("id", newId()), name = o.optString("name"),
+        category = o.optString("category"), pricePerDay = o.optLong("pricePerDay"),
+        totalQty = o.optInt("totalQty"), maintenanceQty = o.optInt("maintenanceQty"),
+        note = o.optString("note"), updatedAt = o.optLong("updatedAt"),
+        deleted = o.optBoolean("deleted")
+    )
+
+    fun customerToJson(c: Customer): JSONObject = JSONObject().apply {
+        put("id", c.id); put("name", c.name); put("phone", c.phone)
+        put("address", c.address); put("note", c.note)
+        put("updatedAt", c.updatedAt); put("deleted", c.deleted)
+    }
+
+    fun customerFromJson(o: JSONObject): Customer = Customer(
+        id = o.optString("id", newId()), name = o.optString("name"),
+        phone = o.optString("phone"), address = o.optString("address"),
+        note = o.optString("note"), updatedAt = o.optLong("updatedAt"),
+        deleted = o.optBoolean("deleted")
+    )
+
+    fun rentalToJson(r: Rental): JSONObject = JSONObject().apply {
+        put("id", r.id); put("code", r.code); put("customerId", r.customerId)
+        put("customerName", r.customerName); put("phone", r.phone); put("address", r.address)
+        put("startDay", r.startDay); put("endDay", r.endDay)
+        put("startMinute", r.startMinute); put("endMinute", r.endMinute)
+        put("lines", JSONArray().apply {
+            for (l in r.lines) put(JSONObject().apply {
+                put("itemId", l.itemId); put("itemName", l.itemName); put("qty", l.qty)
+                put("pricePerDay", l.pricePerDay); put("returnedQty", l.returnedQty)
+            })
+        })
+        put("method", r.method.name); put("ongkos", r.ongkos); put("discount", r.discount)
+        put("dpPaid", r.dpPaid); put("dpAmount", r.dpAmount); put("paidAmount", r.paidAmount)
+        put("guarantee", r.guarantee.name); put("guaranteeNote", r.guaranteeNote)
+        put("depositAmount", r.depositAmount); put("status", r.status.name)
+        put("extensionFee", r.extensionFee); put("lateFee", r.lateFee); put("damageFee", r.damageFee); put("note", r.note)
+        put("extensions", JSONArray().apply {
+            for (e in r.extensions) put(JSONObject().apply {
+                put("at", e.at); put("addedDays", e.addedDays)
+                put("oldEndDay", e.oldEndDay); put("newEndDay", e.newEndDay)
+                put("addedCost", e.addedCost)
+            })
+        })
+        put("createdAt", r.createdAt); put("updatedAt", r.updatedAt); put("deleted", r.deleted)
+    }
+
+    fun rentalFromJson(o: JSONObject): Rental {
+        val lines = mutableListOf<RentalLine>()
+        val arr = o.optJSONArray("lines") ?: JSONArray()
+        for (i in 0 until arr.length()) {
+            val l = arr.optJSONObject(i) ?: continue
+            lines.add(
+                RentalLine(
+                    itemId = l.optString("itemId"), itemName = l.optString("itemName"),
+                    qty = l.optInt("qty", 1), pricePerDay = l.optLong("pricePerDay"),
+                    returnedQty = l.optInt("returnedQty")
+                )
+            )
+        }
+        return Rental(
+            id = o.optString("id", newId()), code = o.optString("code"),
+            customerId = o.optString("customerId"), customerName = o.optString("customerName"),
+            phone = o.optString("phone"), address = o.optString("address"),
+            startDay = o.optLong("startDay", today().toEpochDay()),
+            endDay = o.optLong("endDay", today().plusDays(1).toEpochDay()),
+            startMinute = o.optInt("startMinute", 540), endMinute = o.optInt("endMinute", 540),
+            lines = lines,
+            method = runCatching { Method.valueOf(o.optString("method")) }.getOrDefault(Method.AMBIL),
+            ongkos = o.optLong("ongkos"), discount = o.optLong("discount"),
+            dpPaid = o.optBoolean("dpPaid"), dpAmount = o.optLong("dpAmount"),
+            paidAmount = o.optLong("paidAmount"),
+            guarantee = runCatching { Guarantee.valueOf(o.optString("guarantee")) }.getOrDefault(Guarantee.NONE),
+            guaranteeNote = o.optString("guaranteeNote"), depositAmount = o.optLong("depositAmount"),
+            status = runCatching { RentalStatus.valueOf(o.optString("status")) }.getOrDefault(RentalStatus.BOOKING),
+            extensionFee = o.optLong("extensionFee"), lateFee = o.optLong("lateFee"), damageFee = o.optLong("damageFee"),
+            note = o.optString("note"),
+            extensions = run {
+                val arr = o.optJSONArray("extensions") ?: JSONArray()
+                val out = mutableListOf<Extension>()
+                for (i in 0 until arr.length()) {
+                    val e = arr.optJSONObject(i) ?: continue
+                    out.add(
+                        Extension(
+                            at = e.optLong("at"), addedDays = e.optInt("addedDays", 1),
+                            oldEndDay = e.optLong("oldEndDay"), newEndDay = e.optLong("newEndDay"),
+                            addedCost = e.optLong("addedCost")
+                        )
+                    )
+                }
+                out
+            },
+            createdAt = o.optLong("createdAt"),
+            updatedAt = o.optLong("updatedAt"), deleted = o.optBoolean("deleted")
+        )
+    }
+
+    fun dataToJson(d: AppData): JSONObject = JSONObject().apply {
+        put("settings", settingsToJson(d.settings))
+        put("items", JSONArray().apply { d.items.forEach { put(itemToJson(it)) } })
+        put("customers", JSONArray().apply { d.customers.forEach { put(customerToJson(it)) } })
+        put("rentals", JSONArray().apply { d.rentals.forEach { put(rentalToJson(it)) } })
+    }
+
+    fun dataFromJson(o: JSONObject): AppData {
+        fun <T> list(key: String, parse: (JSONObject) -> T): List<T> {
+            val arr = o.optJSONArray(key) ?: return emptyList()
+            val out = mutableListOf<T>()
+            for (i in 0 until arr.length()) arr.optJSONObject(i)?.let { out.add(parse(it)) }
+            return out
+        }
+        return AppData(
+            settings = o.optJSONObject("settings")?.let { settingsFromJson(it) } ?: Settings(),
+            items = list("items", ::itemFromJson),
+            customers = list("customers", ::customerFromJson),
+            rentals = list("rentals", ::rentalFromJson)
+        )
+    }
+}
+
+class AppState(private val context: Context) {
+    private val file = File(context.filesDir, "sewatrack-data.json")
+    var data: AppData by mutableStateOf(load())
+        private set
+    var syncing: Boolean by mutableStateOf(false)
+    var syncMessage: String by mutableStateOf("")
+
+    private fun load(): AppData = try {
+        if (file.exists()) Json.dataFromJson(JSONObject(file.readText())) else AppData()
+    } catch (e: Exception) {
+        AppData()
+    }
+
+    fun update(transform: (AppData) -> AppData) {
+        data = transform(data)
+        persist()
+    }
+
+    fun replace(newData: AppData) {
+        data = newData
+        persist()
+    }
+
+    private fun persist() {
+        try {
+            val tmp = File(context.filesDir, "sewatrack-data.tmp")
+            tmp.writeText(Json.dataToJson(data).toString())
+            tmp.renameTo(file)
+        } catch (e: Exception) {
+            // Local write failure must not crash the UI; next change retries.
+        }
+        Reminders.reschedule(context, data)
+    }
+
+    fun upsertItem(item: Item) = update { d ->
+        val stamped = item.copy(updatedAt = nowMs())
+        d.copy(items = if (d.items.any { it.id == item.id })
+            d.items.map { if (it.id == item.id) stamped else it }
+        else d.items + stamped)
+    }
+
+    fun upsertCustomer(customer: Customer) = update { d ->
+        val stamped = customer.copy(updatedAt = nowMs())
+        d.copy(customers = if (d.customers.any { it.id == customer.id })
+            d.customers.map { if (it.id == customer.id) stamped else it }
+        else d.customers + stamped)
+    }
+
+    fun upsertRental(rental: Rental) = update { d ->
+        val stamped = rental.copy(updatedAt = nowMs())
+        d.copy(rentals = if (d.rentals.any { it.id == rental.id })
+            d.rentals.map { if (it.id == rental.id) stamped else it }
+        else d.rentals + stamped)
+    }
+
+    fun nextRentalCode(): String {
+        val n = data.rentals.size + 1
+        val d = today()
+        return "SW-%02d%02d-%03d".format(d.monthValue, d.dayOfMonth, n)
+    }
+}

@@ -1,0 +1,974 @@
+package com.avapage.sewatrack
+
+import android.content.Intent
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.CalendarMonth
+import androidx.compose.material.icons.filled.Chat
+import androidx.compose.material.icons.filled.ChevronLeft
+import androidx.compose.material.icons.filled.ChevronRight
+import androidx.compose.material.icons.filled.ContentCopy
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.Inventory2
+import androidx.compose.material.icons.filled.People
+import androidx.compose.material.icons.filled.Sync
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import org.json.JSONObject
+import java.time.LocalDate
+import java.time.YearMonth
+
+@Composable
+fun RentalRow(rental: Rental, onClick: () -> Unit) {
+    val (pillText, pillColors) = rentalPill(rental)
+    val accent = when {
+        rental.isOverdue() -> Palette.Red
+        rental.status == RentalStatus.KELUAR && rental.endDay == today().toEpochDay() -> Palette.Gold
+        rental.status == RentalStatus.BOOKING && rental.startDay == today().toEpochDay() -> Palette.Blue
+        rental.status == RentalStatus.SELESAI -> Palette.Green
+        else -> Palette.Line
+    }
+    LedgerCard(onClick = onClick) {
+        Row {
+            AccentBar(accent)
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(rental.customerName, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+                    StatusPill(pillText, pillColors.first, pillColors.second)
+                }
+                Spacer(Modifier.height(3.dp))
+                Text(rental.itemsSummary(), style = MaterialTheme.typography.bodyMedium, color = Palette.Ink)
+                Spacer(Modifier.height(3.dp))
+                Text(
+                    "${fmtDateShort(rental.startDay)} ${fmtMinute(rental.startMinute)} sampai ${fmtDateShort(rental.endDay)} ${fmtMinute(rental.endMinute)} • ${rental.days} hari • ${rental.method.label}" +
+                        if (rental.ongkos > 0) " ${fmtRpShort(rental.ongkos)}" else "",
+                    style = MaterialTheme.typography.bodySmall, color = Palette.Muted
+                )
+                Row(Modifier.padding(top = 5.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        when {
+                            rental.lunas -> "Lunas ${fmtRp(rental.total)}"
+                            rental.dpPaid -> "DP masuk ${fmtRpShort(rental.dpAmount)} • sisa ${fmtRp(rental.sisa)}"
+                            else -> "Sisa ${fmtRp(rental.sisa)} dari ${fmtRp(rental.total)}"
+                        },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = if (rental.lunas) Palette.Green else Palette.Red,
+                        fontFamily = Tabular, modifier = Modifier.weight(1f)
+                    )
+                    if (rental.guarantee != Guarantee.NONE) {
+                        Text(
+                            "Jaminan ${rental.guarantee.label}",
+                            style = MaterialTheme.typography.bodySmall, color = Palette.Amber
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun StatTile(label: String, value: String, sub: String, color: Color, modifier: Modifier = Modifier) {
+    Box(
+        modifier.clip(RoundedCornerShape(14.dp)).background(Palette.Card)
+            .border(1.dp, Palette.Line, RoundedCornerShape(14.dp)).padding(12.dp)
+    ) {
+        Column {
+            Text(label.uppercase(), style = MaterialTheme.typography.labelSmall, color = Palette.Muted)
+            Spacer(Modifier.height(4.dp))
+            Text(value, style = MaterialTheme.typography.titleLarge, color = color, fontFamily = Tabular)
+            Text(sub, style = MaterialTheme.typography.bodySmall, color = Palette.Muted)
+        }
+    }
+}
+
+@Composable
+fun HariIniScreen(
+    state: AppState, onOpenRental: (String) -> Unit, onNewRental: () -> Unit, onAddItem: () -> Unit
+) {
+    val context = LocalContext.current
+    val data = state.data
+    val t = today().toEpochDay()
+    val overdue = data.liveRentals.filter { it.isOverdue() }.sortedBy { it.endDay }
+    val dueToday = data.liveRentals.filter {
+        it.status == RentalStatus.KELUAR && it.endDay == t && !it.isOverdue()
+    }.sortedBy { it.endMinute }
+    val outToday = data.liveRentals.filter {
+        it.status == RentalStatus.BOOKING && it.startDay == t
+    }.sortedBy { it.startMinute }
+    val tomorrow = data.liveRentals.filter {
+        (it.status == RentalStatus.BOOKING && it.startDay == t + 1) ||
+            (it.status == RentalStatus.KELUAR && it.endDay == t + 1)
+    }.sortedBy { it.startMinute }
+    val active = data.liveRentals.filter { it.status == RentalStatus.KELUAR }
+    val unpaid = data.liveRentals.filter {
+        it.status != RentalStatus.BATAL && it.sisa > 0
+    }
+    val critical = data.liveItems.map { it to data.availableOn(it, today()) }
+        .filter { it.second <= 1 }.sortedBy { it.second }
+
+    LazyColumn(Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
+        item {
+            Spacer(Modifier.height(14.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        data.settings.businessName.ifBlank { "SewaTrack" },
+                        style = MaterialTheme.typography.headlineMedium
+                    )
+                    Text(fmtDate(t), style = MaterialTheme.typography.bodyMedium, color = Palette.Muted)
+                }
+                Box(
+                    Modifier.size(46.dp).clip(CircleShape).background(Palette.Green),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        data.settings.businessName.firstOrNull()?.uppercase() ?: "S",
+                        style = MaterialTheme.typography.titleLarge, color = Color.White
+                    )
+                }
+            }
+            Spacer(Modifier.height(14.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                StatTile("Keluar hari ini", outToday.size.toString(), "antar / COD / ambil", Palette.Blue, Modifier.weight(1f))
+                StatTile("Kembali hari ini", dueToday.size.toString(), "cek jaminan", Palette.Amber, Modifier.weight(1f))
+            }
+            Spacer(Modifier.height(10.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                StatTile("Telat", overdue.size.toString(), "harus ditagih", if (overdue.isEmpty()) Palette.Green else Palette.Red, Modifier.weight(1f))
+                StatTile("Sisa tagihan", fmtRpShort(unpaid.sumOf { it.sisa }), "${unpaid.size} transaksi", if (unpaid.isEmpty()) Palette.Green else Palette.Red, Modifier.weight(1f))
+            }
+            Spacer(Modifier.height(10.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                StatTile("Sedang keluar", active.sumOf { it.totalQty - it.returnedQty }.toString(), "unit di customer", Palette.Ink, Modifier.weight(1f))
+                StatTile("Stok kritis", critical.size.toString(), "sisa 0 sampai 1 hari ini", if (critical.isEmpty()) Palette.Green else Palette.Amber, Modifier.weight(1f))
+            }
+        }
+
+        if (data.liveItems.isEmpty()) {
+            item {
+                EmptyState(
+                    "Mulai dari inventory",
+                    "Tambah barang dulu, harga per hari dan qty-nya. Setelah itu transaksi sewa bisa dibuat dan stok per tanggal dihitung otomatis.",
+                    "Tambah barang", onAddItem
+                )
+            }
+        } else if (overdue.isEmpty() && dueToday.isEmpty() && outToday.isEmpty()) {
+            item {
+                EmptyState(
+                    "Hari ini bersih",
+                    "Tidak ada yang harus keluar, kembali, atau telat. Booking berikutnya tampil di bawah dan di Jadwal.",
+                    "Buat sewa baru", onNewRental
+                )
+            }
+        }
+
+        if (overdue.isNotEmpty()) {
+            item { SectionTitle("Telat kembali", "${overdue.size} transaksi") }
+            items(overdue) { r ->
+                RentalRow(r) { onOpenRental(r.id) }
+                Spacer(Modifier.height(10.dp))
+            }
+        }
+        if (outToday.isNotEmpty()) {
+            item { SectionTitle("Keluar hari ini", "urut jam") }
+            items(outToday) { r ->
+                RentalRow(r) { onOpenRental(r.id) }
+                Spacer(Modifier.height(10.dp))
+            }
+        }
+        if (dueToday.isNotEmpty()) {
+            item { SectionTitle("Kembali hari ini", "urut jam") }
+            items(dueToday) { r ->
+                RentalRow(r) { onOpenRental(r.id) }
+                Spacer(Modifier.height(10.dp))
+            }
+        }
+        if (critical.isNotEmpty()) {
+            item { SectionTitle("Stok kritis hari ini") }
+            item {
+                LedgerCard {
+                    Column {
+                        critical.take(8).forEach { (item, avail) ->
+                            Row(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
+                                Text(item.name, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+                                Text(
+                                    "sisa $avail dari ${item.totalQty}",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = if (avail <= 0) Palette.Red else Palette.Amber,
+                                    fontFamily = Tabular
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        if (tomorrow.isNotEmpty()) {
+            item { SectionTitle("Besok", "${tomorrow.size} agenda") }
+            items(tomorrow) { r ->
+                RentalRow(r) { onOpenRental(r.id) }
+                Spacer(Modifier.height(10.dp))
+            }
+        }
+        item {
+            if (data.settings.ownerWa.isNotBlank() &&
+                (overdue.isNotEmpty() || dueToday.isNotEmpty() || outToday.isNotEmpty())
+            ) {
+                Spacer(Modifier.height(18.dp))
+                Button(
+                    onClick = {
+                        val text = buildString {
+                            append("Agenda ${data.settings.businessName} ${fmtDate(t)}\n")
+                            if (overdue.isNotEmpty()) {
+                                append("\nTELAT:\n")
+                                overdue.forEach { append("- ${it.customerName}: ${it.itemsSummary()}, kembali ${fmtDate(it.endDay)}, sisa ${fmtRp(it.sisa)}\n") }
+                            }
+                            if (outToday.isNotEmpty()) {
+                                append("\nKELUAR HARI INI:\n")
+                                outToday.forEach { append("- ${fmtMinute(it.startMinute)} ${it.customerName}: ${it.itemsSummary()}, ${it.method.label}, sisa ${fmtRp(it.sisa)}\n") }
+                            }
+                            if (dueToday.isNotEmpty()) {
+                                append("\nKEMBALI HARI INI:\n")
+                                dueToday.forEach { append("- ${fmtMinute(it.endMinute)} ${it.customerName}: ${it.itemsSummary()}, jaminan ${it.guarantee.label}, sisa ${fmtRp(it.sisa)}\n") }
+                            }
+                        }
+                        context.startActivity(Reminders.waIntent(data.settings.ownerWa, text))
+                    },
+                    modifier = Modifier.fillMaxWidth().height(50.dp),
+                    shape = RoundedCornerShape(14.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = Palette.Green)
+                ) {
+                    Icon(Icons.Filled.Chat, contentDescription = null)
+                    Spacer(Modifier.width(8.dp))
+                    Text("Kirim agenda hari ini ke WA saya", style = MaterialTheme.typography.labelLarge)
+                }
+            }
+            Spacer(Modifier.height(96.dp))
+        }
+    }
+}
+
+@Composable
+fun JadwalScreen(state: AppState, onOpenRental: (String) -> Unit) {
+    val data = state.data
+    var month by remember { mutableStateOf(YearMonth.now()) }
+    var selected by remember { mutableStateOf(today()) }
+    val first = month.atDay(1)
+    val startOffset = (first.dayOfWeek.value - 1) // Monday first
+    val cells = (0 until 42).map { i -> first.plusDays((i - startOffset).toLong()) }
+    val dayRentals = data.liveRentals.filter { r ->
+        (r.status == RentalStatus.BOOKING && r.startDay == selected.toEpochDay()) ||
+            (r.status == RentalStatus.KELUAR && r.endDay == selected.toEpochDay()) ||
+            r.occupies(selected)
+    }.distinctBy { it.id }.sortedBy { it.startMinute }
+
+    LazyColumn(Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
+        item {
+            TopBar("Jadwal dan stok", "Ketuk tanggal untuk lihat sisa barang")
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                IconButton(onClick = { month = month.minusMonths(1) }) {
+                    Icon(Icons.Filled.ChevronLeft, contentDescription = "Bulan sebelumnya")
+                }
+                Text(fmtMonth(month.atDay(1)), style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+                GhostButton("Hari ini") { month = YearMonth.now(); selected = today() }
+                IconButton(onClick = { month = month.plusMonths(1) }) {
+                    Icon(Icons.Filled.ChevronRight, contentDescription = "Bulan berikutnya")
+                }
+            }
+            Row(Modifier.fillMaxWidth()) {
+                listOf("Sen", "Sel", "Rab", "Kam", "Jum", "Sab", "Min").forEach {
+                    Text(
+                        it, style = MaterialTheme.typography.labelSmall, color = Palette.Muted,
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+            }
+            Spacer(Modifier.height(6.dp))
+            cells.chunked(7).forEach { week ->
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                    week.forEach { date ->
+                        val inMonth = YearMonth.from(date) == month
+                        val agenda = data.liveRentals.count { r ->
+                            (r.status == RentalStatus.BOOKING && r.startDay == date.toEpochDay()) ||
+                                (r.status == RentalStatus.KELUAR && r.endDay == date.toEpochDay())
+                        }
+                        val minAvail = data.liveItems.minOfOrNull { data.availableOn(it, date) }
+                        val bg = when {
+                            date == selected -> Palette.Green
+                            date == today() -> Palette.AmberSoft
+                            minAvail != null && minAvail <= 0 && data.liveItems.isNotEmpty() -> Palette.RedSoft
+                            else -> Palette.Card
+                        }
+                        Box(
+                            Modifier.weight(1f).height(52.dp).clip(RoundedCornerShape(10.dp))
+                                .background(bg)
+                                .border(1.dp, if (date == today()) Palette.Gold else Palette.Line, RoundedCornerShape(10.dp))
+                                .clickable { selected = date; month = YearMonth.from(date) }
+                                .padding(5.dp)
+                        ) {
+                            Column {
+                                Text(
+                                    date.dayOfMonth.toString(),
+                                    style = MaterialTheme.typography.labelLarge,
+                                    color = when {
+                                        date == selected -> Color.White
+                                        !inMonth -> Palette.Muted
+                                        else -> Palette.Ink
+                                    },
+                                    fontFamily = Tabular
+                                )
+                                if (agenda > 0) {
+                                    Text(
+                                        "$agenda agenda",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = if (date == selected) Color.White else Palette.Blue
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+                Spacer(Modifier.height(5.dp))
+            }
+            Text(
+                "Merah muda: ada barang yang habis di tanggal itu. Kuning: hari ini.",
+                style = MaterialTheme.typography.bodySmall, color = Palette.Muted
+            )
+            SectionTitle("Sisa stok ${fmtDate(selected.toEpochDay())}")
+            if (data.liveItems.isEmpty()) {
+                Text("Belum ada barang.", color = Palette.Muted, style = MaterialTheme.typography.bodyMedium)
+            } else {
+                LedgerCard {
+                    Column {
+                        data.liveItems.forEach { item ->
+                            val avail = data.availableOn(item, selected)
+                            Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Column(Modifier.weight(1f)) {
+                                    Text(item.name, style = MaterialTheme.typography.bodyMedium)
+                                    Text(
+                                        "${fmtRp(item.pricePerDay)}/hari • total ${item.totalQty}" +
+                                            if (item.maintenanceQty > 0) " • perawatan ${item.maintenanceQty}" else "",
+                                        style = MaterialTheme.typography.bodySmall, color = Palette.Muted
+                                    )
+                                }
+                                StatusPill(
+                                    "sisa $avail",
+                                    when { avail <= 0 -> Palette.Red; avail <= 2 -> Palette.Amber; else -> Palette.Green },
+                                    when { avail <= 0 -> Palette.RedSoft; avail <= 2 -> Palette.AmberSoft; else -> Palette.GreenSoft }
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+            SectionTitle("Transaksi di tanggal ini", "${dayRentals.size}")
+        }
+        if (dayRentals.isEmpty()) {
+            item { Text("Tidak ada transaksi yang menyentuh tanggal ini.", color = Palette.Muted, style = MaterialTheme.typography.bodyMedium) }
+        }
+        items(dayRentals) { r ->
+            RentalRow(r) { onOpenRental(r.id) }
+            Spacer(Modifier.height(10.dp))
+        }
+        item { Spacer(Modifier.height(96.dp)) }
+    }
+}
+
+@Composable
+fun SewaListScreen(state: AppState, onOpenRental: (String) -> Unit, onNewRental: () -> Unit) {
+    val data = state.data
+    var query by remember { mutableStateOf("") }
+    var filter by remember { mutableStateOf(0) }
+    val filters = listOf("Semua", "Booking", "Disewa", "Telat", "Belum lunas", "Selesai")
+    val rentals = data.liveRentals.filter { r ->
+        val matchFilter = when (filter) {
+            1 -> r.status == RentalStatus.BOOKING
+            2 -> r.status == RentalStatus.KELUAR
+            3 -> r.isOverdue()
+            4 -> r.sisa > 0 && r.status != RentalStatus.BATAL
+            5 -> r.status == RentalStatus.SELESAI
+            else -> true
+        }
+        val matchQuery = query.isBlank() ||
+            r.customerName.contains(query, true) || r.code.contains(query, true) ||
+            r.itemsSummary().contains(query, true) || r.phone.contains(query)
+        matchFilter && matchQuery
+    }.sortedWith(compareByDescending<Rental> { it.isOverdue() }.thenBy { it.startDay }.thenBy { it.startMinute })
+
+    LazyColumn(Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
+        item {
+            TopBar("Transaksi sewa", "${data.liveRentals.size} transaksi")
+            TextFieldS("Cari customer, barang, kode, nomor WA", query, { query = it })
+            Spacer(Modifier.height(12.dp))
+            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                items(filters.indices.toList()) { i ->
+                    val active = filter == i
+                    Box(
+                        Modifier.clip(RoundedCornerShape(50))
+                            .background(if (active) Palette.Green else Palette.Card)
+                            .border(1.dp, Palette.Line, RoundedCornerShape(50))
+                            .clickable { filter = i }.padding(horizontal = 14.dp, vertical = 9.dp)
+                    ) {
+                        Text(filters[i], style = MaterialTheme.typography.labelLarge, color = if (active) Color.White else Palette.Ink)
+                    }
+                }
+            }
+            Spacer(Modifier.height(14.dp))
+        }
+        if (rentals.isEmpty()) {
+            item {
+                EmptyState(
+                    "Tidak ada transaksi di filter ini",
+                    "Coba filter lain, atau buat sewa baru. Stok dan tanggalnya dicek otomatis.",
+                    "Buat sewa baru", onNewRental
+                )
+            }
+        }
+        items(rentals) { r ->
+            RentalRow(r) { onOpenRental(r.id) }
+            Spacer(Modifier.height(10.dp))
+        }
+        item { Spacer(Modifier.height(96.dp)) }
+    }
+}
+
+@Composable
+fun BarangScreen(state: AppState, onAddItem: () -> Unit, onEditItem: (String) -> Unit) {
+    val data = state.data
+    var query by remember { mutableStateOf("") }
+    val itemsList = data.liveItems.filter {
+        query.isBlank() || it.name.contains(query, true) || it.category.contains(query, true)
+    }
+    LazyColumn(Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
+        item {
+            TopBar("Inventory barang", "${data.liveItems.size} jenis barang")
+            TextFieldS("Cari barang atau kategori", query, { query = it })
+            Spacer(Modifier.height(12.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                StatTile("Total unit", data.liveItems.sumOf { it.totalQty }.toString(), "semua barang", Palette.Ink, Modifier.weight(1f))
+                StatTile("Sedang keluar", data.liveItems.sumOf { data.outToday(it) }.toString(), "di customer", Palette.Blue, Modifier.weight(1f))
+                StatTile("Perawatan", data.liveItems.sumOf { it.maintenanceQty }.toString(), "tidak disewakan", Palette.Amber, Modifier.weight(1f))
+            }
+            Spacer(Modifier.height(14.dp))
+        }
+        if (itemsList.isEmpty()) {
+            item {
+                EmptyState(
+                    "Inventory masih kosong",
+                    "Tambah barang pertama dengan harga per hari dan qty. Sisa per tanggal akan dihitung dari transaksi.",
+                    "Tambah barang", onAddItem
+                )
+            }
+        }
+        items(itemsList) { item ->
+            val availToday = data.availableOn(item, today())
+            val out = data.outToday(item)
+            LedgerCard(onClick = { onEditItem(item.id) }) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(
+                        Modifier.size(46.dp).clip(RoundedCornerShape(12.dp)).background(Palette.GreenSoft),
+                        contentAlignment = Alignment.Center
+                    ) { Icon(Icons.Filled.Inventory2, contentDescription = null, tint = Palette.Green) }
+                    Spacer(Modifier.width(12.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text(item.name, style = MaterialTheme.typography.titleMedium)
+                        Text(
+                            (if (item.category.isNotBlank()) item.category + " • " else "") +
+                                "${fmtRp(item.pricePerDay)}/hari",
+                            style = MaterialTheme.typography.bodySmall, color = Palette.Muted
+                        )
+                        Text(
+                            "Total ${item.totalQty} • keluar $out" +
+                                if (item.maintenanceQty > 0) " • perawatan ${item.maintenanceQty}" else "",
+                            style = MaterialTheme.typography.bodySmall, color = Palette.Muted
+                        )
+                    }
+                    StatusPill(
+                        "sisa hari ini $availToday",
+                        when { availToday <= 0 -> Palette.Red; availToday <= 2 -> Palette.Amber; else -> Palette.Green },
+                        when { availToday <= 0 -> Palette.RedSoft; availToday <= 2 -> Palette.AmberSoft; else -> Palette.GreenSoft }
+                    )
+                }
+            }
+            Spacer(Modifier.height(10.dp))
+        }
+        item { Spacer(Modifier.height(96.dp)) }
+    }
+}
+
+@Composable
+fun CustomerScreen(
+    state: AppState, onAddCustomer: () -> Unit, onEditCustomer: (String) -> Unit,
+    onOpenRental: (String) -> Unit
+) {
+    val context = LocalContext.current
+    val data = state.data
+    var query by remember { mutableStateOf("") }
+    var expandedId by remember { mutableStateOf<String?>(null) }
+    val customers = data.liveCustomers.filter {
+        query.isBlank() || it.name.contains(query, true) || it.phone.contains(query)
+    }
+    LazyColumn(Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
+        item {
+            TopBar("Customer", "${data.liveCustomers.size} customer")
+            TextFieldS("Cari nama atau nomor WA", query, { query = it })
+            Spacer(Modifier.height(14.dp))
+        }
+        if (customers.isEmpty()) {
+            item {
+                EmptyState(
+                    "Belum ada customer",
+                    "Customer juga otomatis tersimpan saat kamu membuat transaksi sewa pertama.",
+                    "Tambah customer", onAddCustomer
+                )
+            }
+        }
+        items(customers) { c ->
+            val history = data.liveRentals.filter { it.customerId == c.id || it.customerName.equals(c.name, true) }
+                .sortedByDescending { it.startDay }
+            val unpaid = history.filter { it.sisa > 0 && it.status != RentalStatus.BATAL }.sumOf { it.sisa }
+            val lateCount = history.count { it.isOverdue() }
+            LedgerCard(onClick = { expandedId = if (expandedId == c.id) null else c.id }) {
+                Column {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Box(
+                            Modifier.size(46.dp).clip(CircleShape).background(Palette.BlueSoft),
+                            contentAlignment = Alignment.Center
+                        ) { Icon(Icons.Filled.People, contentDescription = null, tint = Palette.Blue) }
+                        Spacer(Modifier.width(12.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text(c.name, style = MaterialTheme.typography.titleMedium)
+                            Text(
+                                listOf(c.phone, c.address).filter { it.isNotBlank() }.joinToString(" • "),
+                                style = MaterialTheme.typography.bodySmall, color = Palette.Muted
+                            )
+                            Text(
+                                "${history.size} kali sewa • total ${fmtRpShort(history.sumOf { it.total })}" +
+                                    if (lateCount > 0) " • $lateCount telat sekarang" else "",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = if (lateCount > 0) Palette.Red else Palette.Muted
+                            )
+                        }
+                        if (unpaid > 0) StatusPill("sisa ${fmtRpShort(unpaid)}", Palette.Red, Palette.RedSoft)
+                    }
+                    if (expandedId == c.id) {
+                        Spacer(Modifier.height(12.dp))
+                        if (c.note.isNotBlank()) {
+                            Text(c.note, style = MaterialTheme.typography.bodySmall, color = Palette.Amber)
+                            Spacer(Modifier.height(8.dp))
+                        }
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            if (c.phone.isNotBlank()) {
+                                ActionChip("WA", Icons.Filled.Chat, Modifier.weight(1f)) {
+                                    context.startActivity(Reminders.waIntent(c.phone, "Halo ${c.name}, ini ${data.settings.businessName}."))
+                                }
+                            }
+                            ActionChip("Edit", Icons.Filled.Edit, Modifier.weight(1f)) { onEditCustomer(c.id) }
+                        }
+                        history.take(5).forEach { r ->
+                            Spacer(Modifier.height(10.dp))
+                            RentalRow(r) { onOpenRental(r.id) }
+                        }
+                    }
+                }
+            }
+            Spacer(Modifier.height(10.dp))
+        }
+        item { Spacer(Modifier.height(96.dp)) }
+    }
+}
+
+@Composable
+fun LaporanScreen(state: AppState, onOpenRental: (String) -> Unit) {
+    val context = LocalContext.current
+    val data = state.data
+    var period by remember { mutableStateOf(1) } // 0 minggu, 1 bulan, 2 semua
+    var exportChoice by remember { mutableStateOf(false) }
+    val t = today()
+    val (label, fromDay) = when (period) {
+        0 -> "7 hari terakhir" to t.minusDays(6).toEpochDay()
+        1 -> fmtMonth(t) to t.withDayOfMonth(1).toEpochDay()
+        else -> "Semua transaksi" to Long.MIN_VALUE
+    }
+    val rentals = data.liveRentals
+        .filter { it.status != RentalStatus.BATAL && it.startDay >= fromDay }
+        .sortedByDescending { it.startDay }
+    val total = rentals.sumOf { it.total }
+    val paid = rentals.sumOf { it.paidAmount }
+    val sisa = rentals.sumOf { it.sisa }
+    val ongkos = rentals.sumOf { it.ongkos }
+    val dpIn = rentals.filter { it.dpPaid }.sumOf { it.dpAmount }
+    val byMethod = Method.entries.map { m -> m to rentals.filter { it.method == m } }
+    val topItems = rentals.flatMap { it.lines }
+        .groupBy { it.itemName }
+        .map { (name, lines) -> name to lines.sumOf { it.qty } }
+        .sortedByDescending { it.second }.take(5)
+    val unpaidList = rentals.filter { it.sisa > 0 }.sortedByDescending { it.sisa }
+
+    LazyColumn(Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
+        item {
+            TopBar("Laporan keuangan", label)
+            ChoiceChips(listOf("7 hari", "Bulan ini", "Semua"), period) { period = it }
+            Spacer(Modifier.height(14.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                StatTile("Nilai sewa", fmtRpShort(total), "${rentals.size} transaksi", Palette.Ink, Modifier.weight(1f))
+                StatTile("Sudah masuk", fmtRpShort(paid), "termasuk DP", Palette.Green, Modifier.weight(1f))
+            }
+            Spacer(Modifier.height(10.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                StatTile("Sisa tagihan", fmtRpShort(sisa), "${unpaidList.size} belum lunas", if (sisa > 0) Palette.Red else Palette.Green, Modifier.weight(1f))
+                StatTile("Ongkos terkumpul", fmtRpShort(ongkos), "antar dan COD", Palette.Blue, Modifier.weight(1f))
+            }
+            Spacer(Modifier.height(10.dp))
+            LedgerCard {
+                Column {
+                    KvRow("DP yang sudah dibayarkan", fmtRp(dpIn))
+                    KvRow("Subtotal sewa barang", fmtRp(rentals.sumOf { it.subtotal + it.extensionFee }))
+                    KvRow("Diskon diberikan", fmtRp(rentals.sumOf { it.discount }))
+                    KvRow("Denda dan biaya rusak", fmtRp(rentals.sumOf { it.lateFee + it.damageFee }))
+                    KvRow(
+                        "Deposit sedang dipegang",
+                        fmtRp(data.liveRentals.filter { it.status == RentalStatus.KELUAR }.sumOf { it.depositAmount })
+                    )
+                    Text(
+                        "Deposit tidak dihitung pemasukan karena harus dikembalikan.",
+                        style = MaterialTheme.typography.bodySmall, color = Palette.Muted
+                    )
+                }
+            }
+            SectionTitle("Per metode")
+            LedgerCard {
+                Column {
+                    byMethod.forEach { (method, list) ->
+                        KvRow(
+                            "${method.label} (${list.size} transaksi)",
+                            "${fmtRp(list.sumOf { it.total })} • ongkos ${fmtRp(list.sumOf { it.ongkos })}"
+                        )
+                    }
+                }
+            }
+            if (topItems.isNotEmpty()) {
+                SectionTitle("Barang paling sering keluar")
+                LedgerCard {
+                    Column {
+                        topItems.forEach { (name, qty) -> KvRow(name, "$qty unit") }
+                    }
+                }
+            }
+            Spacer(Modifier.height(18.dp))
+            PrimaryButton("Export laporan") { exportChoice = true }
+            Text(
+                "Pilih Excel untuk diolah lagi, PDF untuk dikirim atau dicetak.",
+                style = MaterialTheme.typography.bodySmall, color = Palette.Muted,
+                modifier = Modifier.padding(top = 8.dp)
+            )
+            if (unpaidList.isNotEmpty()) {
+                SectionTitle("Belum lunas", fmtRp(sisa))
+            }
+        }
+        items(unpaidList) { r ->
+            RentalRow(r) { onOpenRental(r.id) }
+            Spacer(Modifier.height(10.dp))
+        }
+        item { Spacer(Modifier.height(96.dp)) }
+    }
+
+    if (exportChoice) {
+        AlertDialog(
+            onDismissRequest = { exportChoice = false },
+            title = { Text("Export laporan $label") },
+            text = { Text("${rentals.size} transaksi, total ${fmtRp(total)}, sisa ${fmtRp(sisa)}. Mau format apa?") },
+            confirmButton = {
+                TextButton(onClick = {
+                    exportChoice = false
+                    val file = Export.writeExcel(context, data.settings.businessName, label, rentals)
+                    Export.shareFile(
+                        context, file,
+                        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                        "Laporan keuangan Excel"
+                    )
+                }) { Text("Excel (.xlsx)") }
+            },
+            dismissButton = {
+                Row {
+                    TextButton(onClick = {
+                        exportChoice = false
+                        val file = Export.writePdf(context, data.settings.businessName, label, rentals)
+                        Export.shareFile(context, file, "application/pdf", "Laporan keuangan PDF")
+                    }) { Text("PDF") }
+                    TextButton(onClick = { exportChoice = false }) { Text("Batal") }
+                }
+            }
+        )
+    }
+}
+
+@Composable
+fun SettingsScreen(state: AppState, onBack: (() -> Unit)? = null) {
+    val context = LocalContext.current
+    val clipboard = LocalClipboardManager.current
+    val scope = rememberCoroutineScope()
+    val data = state.data
+    var businessName by remember(data.settings.businessName) { mutableStateOf(data.settings.businessName) }
+    var ownerWa by remember(data.settings.ownerWa) { mutableStateOf(data.settings.ownerWa) }
+    var reminderHour by remember(data.settings.reminderHour) { mutableStateOf(data.settings.reminderHour) }
+    var joinText by remember { mutableStateOf("") }
+    var message by remember { mutableStateOf("") }
+    var busy by remember { mutableStateOf(false) }
+
+    val restoreLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri != null) {
+            try {
+                val text = context.contentResolver.openInputStream(uri)?.bufferedReader()?.readText()
+                    ?: throw IllegalStateException("File kosong")
+                val restored = Json.dataFromJson(JSONObject(text))
+                // Keep this phone's sync credentials if the backup has none.
+                val merged = restored.copy(
+                    settings = restored.settings.copy(
+                        workspaceCode = restored.settings.workspaceCode.ifBlank { data.settings.workspaceCode },
+                        syncKey = restored.settings.syncKey.ifBlank { data.settings.syncKey }
+                    )
+                )
+                state.replace(merged)
+                message = "Backup dipulihkan: ${merged.liveItems.size} barang, ${merged.liveRentals.size} transaksi."
+            } catch (e: Exception) {
+                message = "Gagal memulihkan: ${e.message}"
+            }
+        }
+    }
+
+    fun saveSettings() {
+        state.update { d ->
+            d.copy(
+                settings = d.settings.copy(
+                    businessName = businessName.trim(), ownerWa = ownerWa.trim(),
+                    reminderHour = reminderHour, updatedAt = nowMs()
+                )
+            )
+        }
+        message = "Pengaturan disimpan."
+    }
+
+    LazyColumn(Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
+        item {
+            TopBar("Pengaturan", "Usaha, reminder, dan sinkron multi HP", onBack)
+            Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                SectionTitle("Usaha")
+                TextFieldS("Nama usaha", businessName, { businessName = it }, helper = "Tampil di layar utama, laporan, dan pesan WA")
+                TextFieldS(
+                    "Nomor WA saya sendiri", ownerWa, { ownerWa = it },
+                    keyboard = KeyboardType.Phone,
+                    helper = "Reminder WA dikirim ke nomor ini, bukan ke customer"
+                )
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text("Jam reminder pagi", style = MaterialTheme.typography.bodyMedium)
+                        Text("Untuk agenda hari ini dan telat. H-1 dikirim jam 19.00.", style = MaterialTheme.typography.bodySmall, color = Palette.Muted)
+                    }
+                    QtyStepper(reminderHour, { reminderHour = it }, min = 0, max = 23)
+                }
+                PrimaryButton("Simpan pengaturan") { saveSettings() }
+
+                SectionTitle("Sinkron multi HP")
+                if (data.settings.workspaceCode.isBlank()) {
+                    Text(
+                        "Buat kode usaha di HP utama, lalu HP lain gabung pakai kode yang sama. Data tetap bisa dipakai offline dan tersinkron saat ada internet.",
+                        style = MaterialTheme.typography.bodyMedium, color = Palette.Muted
+                    )
+                    PrimaryButton(if (busy) "Membuat kode..." else "Buat kode usaha baru", enabled = !busy) {
+                        busy = true
+                        scope.launch {
+                            try {
+                                val (code, key) = withContext(Dispatchers.IO) {
+                                    Sync.createWorkspace(businessName.trim().ifBlank { "Usaha saya" })
+                                }
+                                state.update { d ->
+                                    d.copy(
+                                        settings = d.settings.copy(
+                                            businessName = businessName.trim(), ownerWa = ownerWa.trim(),
+                                            workspaceCode = code, syncKey = key, updatedAt = nowMs()
+                                        )
+                                    )
+                                }
+                                message = "Kode usaha dibuat. Salin kode gabung di bawah ke HP lain, jangan disebar ke orang asing."
+                                val result = withContext(Dispatchers.IO) { Sync.syncNow(state) }
+                                message = "Kode usaha dibuat. $result"
+                            } catch (e: Exception) {
+                                message = "Gagal membuat kode: ${e.message}"
+                            } finally { busy = false }
+                        }
+                    }
+                    TextFieldS(
+                        "Gabung dari HP utama: tempel kode gabung", joinText, { joinText = it },
+                        helper = "Formatnya KODE:KUNCI dari HP utama"
+                    )
+                    Button(
+                        onClick = {
+                            val parts = joinText.trim().split(":", limit = 2)
+                            if (parts.size != 2) {
+                                message = "Format kode gabung salah. Harusnya KODE:KUNCI."
+                                return@Button
+                            }
+                            busy = true
+                            scope.launch {
+                                try {
+                                    val name = withContext(Dispatchers.IO) { Sync.join(parts[0], parts[1]) }
+                                    state.update { d ->
+                                        d.copy(
+                                            settings = d.settings.copy(
+                                                businessName = name.ifBlank { businessName.trim() },
+                                                ownerWa = ownerWa.trim(),
+                                                workspaceCode = parts[0].trim().uppercase(),
+                                                syncKey = parts[1].trim()
+                                            )
+                                        )
+                                    }
+                                    val result = withContext(Dispatchers.IO) { Sync.syncNow(state) }
+                                    message = "Terhubung ke $name. $result"
+                                } catch (e: Exception) {
+                                    message = "Gagal gabung: ${e.message}"
+                                } finally { busy = false }
+                            }
+                        },
+                        enabled = !busy && joinText.isNotBlank(),
+                        modifier = Modifier.fillMaxWidth().height(50.dp),
+                        shape = RoundedCornerShape(14.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = Palette.Blue)
+                    ) { Text("Gabung ke usaha itu", style = MaterialTheme.typography.labelLarge) }
+                } else {
+                    LedgerCard {
+                        Column {
+                            KvRow("Kode usaha", data.settings.workspaceCode, bold = true)
+                            KvRow(
+                                "Sinkron terakhir",
+                                if (data.settings.lastSyncAt == 0L) "Belum pernah"
+                                else java.text.SimpleDateFormat("d MMM HH.mm", java.util.Locale("in", "ID"))
+                                    .format(java.util.Date(data.settings.lastSyncAt))
+                            )
+                            Text(
+                                "Kode gabung untuk HP lain berisi kunci rahasia. Simpan baik baik, siapa pun yang punya kode ini bisa melihat dan mengubah data usaha.",
+                                style = MaterialTheme.typography.bodySmall, color = Palette.Amber
+                            )
+                        }
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Button(
+                            onClick = {
+                                clipboard.setText(
+                                    AnnotatedString("${data.settings.workspaceCode}:${data.settings.syncKey}")
+                                )
+                                message = "Kode gabung disalin. Tempel di HP lain di menu Pengaturan."
+                            },
+                            modifier = Modifier.weight(1f).height(50.dp),
+                            shape = RoundedCornerShape(14.dp),
+                            colors = ButtonDefaults.buttonColors(containerColor = Palette.Card, contentColor = Palette.Ink)
+                        ) {
+                            Icon(Icons.Filled.ContentCopy, contentDescription = null)
+                            Spacer(Modifier.width(8.dp))
+                            Text("Salin kode gabung", style = MaterialTheme.typography.labelLarge)
+                        }
+                        Button(
+                            onClick = {
+                                busy = true
+                                scope.launch {
+                                    try {
+                                        message = withContext(Dispatchers.IO) { Sync.syncNow(state) }
+                                    } catch (e: Exception) {
+                                        message = "Sinkron gagal: ${e.message}. Data lokal tetap aman."
+                                    } finally { busy = false }
+                                }
+                            },
+                            enabled = !busy,
+                            modifier = Modifier.weight(1f).height(50.dp),
+                            shape = RoundedCornerShape(14.dp),
+                            colors = ButtonDefaults.buttonColors(containerColor = Palette.Green)
+                        ) {
+                            Icon(Icons.Filled.Sync, contentDescription = null)
+                            Spacer(Modifier.width(8.dp))
+                            Text(if (busy) "Menyinkron..." else "Sinkron sekarang", style = MaterialTheme.typography.labelLarge)
+                        }
+                    }
+                }
+                if (message.isNotBlank()) {
+                    Text(message, style = MaterialTheme.typography.bodyMedium, color = Palette.Green)
+                }
+
+                SectionTitle("Backup")
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Button(
+                        onClick = {
+                            val file = Export.writeBackup(context, state.data)
+                            Export.shareFile(context, file, "application/json", "Backup SewaTrack")
+                        },
+                        modifier = Modifier.weight(1f).height(50.dp),
+                        shape = RoundedCornerShape(14.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = Palette.Card, contentColor = Palette.Ink)
+                    ) { Text("Export backup", style = MaterialTheme.typography.labelLarge) }
+                    Button(
+                        onClick = { restoreLauncher.launch(arrayOf("application/json", "text/plain", "*/*")) },
+                        modifier = Modifier.weight(1f).height(50.dp),
+                        shape = RoundedCornerShape(14.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = Palette.Card, contentColor = Palette.Ink)
+                    ) { Text("Pulihkan backup", style = MaterialTheme.typography.labelLarge) }
+                }
+                Text(
+                    "SewaTrack versi 1.0.0. Data utama tersimpan di HP ini, salinan sinkron tersimpan di server usaha kamu.",
+                    style = MaterialTheme.typography.bodySmall, color = Palette.Muted
+                )
+                Spacer(Modifier.height(96.dp))
+            }
+        }
+    }
+}

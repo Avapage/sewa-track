@@ -1,0 +1,311 @@
+package com.avapage.sewatrack
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.Typography
+import androidx.compose.material3.lightColorScheme
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+
+object Palette {
+    val Paper = Color(0xFFF6F1E7)
+    val Card = Color(0xFFFFFBF2)
+    val Ink = Color(0xFF1C2420)
+    val Muted = Color(0xFF5A665E)
+    val Line = Color(0xFFD8CFBB)
+    val Green = Color(0xFF0E5B45)
+    val GreenSoft = Color(0xFFDCEDE3)
+    val Amber = Color(0xFFB96A00)
+    val AmberSoft = Color(0xFFF7E3C2)
+    val Red = Color(0xFFB3261E)
+    val RedSoft = Color(0xFFF6D9D5)
+    val Blue = Color(0xFF1D4E89)
+    val BlueSoft = Color(0xFFD8E4F2)
+    val Gold = Color(0xFFE8A13A)
+}
+
+@Composable
+fun SewaTrackTheme(content: @Composable () -> Unit) {
+    val colors = lightColorScheme(
+        primary = Palette.Green,
+        onPrimary = Color.White,
+        primaryContainer = Palette.GreenSoft,
+        onPrimaryContainer = Palette.Green,
+        background = Palette.Paper,
+        onBackground = Palette.Ink,
+        surface = Palette.Card,
+        onSurface = Palette.Ink,
+        surfaceVariant = Color(0xFFEEE5D2),
+        onSurfaceVariant = Palette.Muted,
+        outline = Palette.Line,
+        error = Palette.Red
+    )
+    val type = Typography(
+        headlineMedium = TextStyle(fontWeight = FontWeight.Bold, fontSize = 26.sp, lineHeight = 30.sp),
+        titleLarge = TextStyle(fontWeight = FontWeight.Bold, fontSize = 20.sp, lineHeight = 24.sp),
+        titleMedium = TextStyle(fontWeight = FontWeight.SemiBold, fontSize = 16.sp, lineHeight = 20.sp),
+        bodyLarge = TextStyle(fontSize = 16.sp, lineHeight = 22.sp),
+        bodyMedium = TextStyle(fontSize = 14.sp, lineHeight = 19.sp),
+        bodySmall = TextStyle(fontSize = 12.5.sp, lineHeight = 17.sp),
+        labelLarge = TextStyle(fontWeight = FontWeight.SemiBold, fontSize = 14.sp),
+        labelMedium = TextStyle(fontWeight = FontWeight.SemiBold, fontSize = 12.sp),
+        labelSmall = TextStyle(fontWeight = FontWeight.Bold, fontSize = 10.5.sp, letterSpacing = 0.8.sp)
+    )
+    MaterialTheme(colorScheme = colors, typography = type, content = content)
+}
+
+val Tabular = FontFamily.Monospace
+
+@Composable
+fun StatusPill(text: String, fg: Color, bg: Color) {
+    Box(
+        Modifier.clip(RoundedCornerShape(50)).background(bg)
+            .padding(horizontal = 8.dp, vertical = 3.dp)
+    ) {
+        Text(text.uppercase(), style = MaterialTheme.typography.labelSmall, color = fg)
+    }
+}
+
+fun rentalPill(r: Rental): Pair<String, Pair<Color, Color>> = when {
+    r.status == RentalStatus.BATAL -> "Batal" to (Palette.Muted to Color(0xFFE7DFCE))
+    r.status == RentalStatus.SELESAI -> "Selesai" to (Palette.Green to Palette.GreenSoft)
+    r.isOverdue() -> "Telat" to (Palette.Red to Palette.RedSoft)
+    r.status == RentalStatus.KELUAR && r.endDay == today().toEpochDay() ->
+        "Kembali hari ini" to (Palette.Amber to Palette.AmberSoft)
+    r.status == RentalStatus.KELUAR -> "Sedang disewa" to (Palette.Blue to Palette.BlueSoft)
+    r.startDay == today().toEpochDay() -> when (r.method) {
+        Method.ANTAR -> "Antar hari ini" to (Palette.Blue to Palette.BlueSoft)
+        Method.COD -> "COD hari ini" to (Palette.Blue to Palette.BlueSoft)
+        Method.AMBIL -> "Diambil hari ini" to (Palette.Blue to Palette.BlueSoft)
+    }
+    else -> "Booking" to (Palette.Muted to Color(0xFFE7DFCE))
+}
+
+@Composable
+fun SectionTitle(text: String, trailing: String? = null) {
+    Row(
+        Modifier.fillMaxWidth().padding(top = 18.dp, bottom = 8.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Box(Modifier.size(8.dp).clip(CircleShape).background(Palette.Gold))
+        Spacer(Modifier.width(8.dp))
+        Text(text, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+        if (trailing != null) Text(trailing, style = MaterialTheme.typography.bodySmall, color = Palette.Muted)
+    }
+}
+
+@Composable
+fun LedgerCard(
+    modifier: Modifier = Modifier,
+    accent: Color? = null,
+    onClick: (() -> Unit)? = null,
+    content: @Composable () -> Unit
+) {
+    Surface(
+        modifier = modifier.fillMaxWidth()
+            .then(if (onClick != null) Modifier.clickable { onClick() } else Modifier),
+        shape = RoundedCornerShape(14.dp),
+        color = Palette.Card,
+        border = androidx.compose.foundation.BorderStroke(1.dp, Palette.Line)
+    ) {
+        Row {
+            if (accent != null) Box(Modifier.width(5.dp).height(1.dp))
+            Box(
+                Modifier.weight(1f)
+                    .then(
+                        if (accent != null) Modifier.border(
+                            width = 0.dp, color = Color.Transparent
+                        ) else Modifier
+                    )
+                    .padding(14.dp)
+            ) { content() }
+        }
+        // Accent bar is drawn by caller rows; kept simple and flat.
+    }
+}
+
+@Composable
+fun AccentBar(color: Color) {
+    Box(
+        Modifier.width(5.dp).height(46.dp)
+            .clip(RoundedCornerShape(3.dp)).background(color)
+    )
+}
+
+@Composable
+fun MoneyField(
+    label: String, value: Long, onValue: (Long) -> Unit,
+    modifier: Modifier = Modifier, helper: String? = null
+) {
+    OutlinedTextField(
+        value = if (value == 0L) "" else value.toString(),
+        onValueChange = { onValue(parseRupiah(it)) },
+        label = { Text(label) },
+        prefix = { Text("Rp") },
+        singleLine = true,
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+        supportingText = helper?.let { { Text(it) } },
+        modifier = modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(12.dp),
+        colors = OutlinedTextFieldDefaults.colors(
+            focusedBorderColor = Palette.Green, unfocusedBorderColor = Palette.Line,
+            focusedContainerColor = Palette.Card, unfocusedContainerColor = Palette.Card
+        )
+    )
+}
+
+@Composable
+fun TextFieldS(
+    label: String, value: String, onValue: (String) -> Unit,
+    modifier: Modifier = Modifier, keyboard: KeyboardType = KeyboardType.Text,
+    singleLine: Boolean = true, helper: String? = null
+) {
+    OutlinedTextField(
+        value = value, onValueChange = onValue,
+        label = { Text(label) }, singleLine = singleLine,
+        keyboardOptions = KeyboardOptions(keyboardType = keyboard),
+        supportingText = helper?.let { { Text(it) } },
+        modifier = modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(12.dp),
+        colors = OutlinedTextFieldDefaults.colors(
+            focusedBorderColor = Palette.Green, unfocusedBorderColor = Palette.Line,
+            focusedContainerColor = Palette.Card, unfocusedContainerColor = Palette.Card
+        )
+    )
+}
+
+@Composable
+fun ChoiceChips(
+    options: List<String>, selected: Int, onSelect: (Int) -> Unit
+) {
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+        options.forEachIndexed { i, label ->
+            val active = i == selected
+            Box(
+                Modifier.weight(1f).clip(RoundedCornerShape(12.dp))
+                    .background(if (active) Palette.Green else Palette.Card)
+                    .border(1.dp, if (active) Palette.Green else Palette.Line, RoundedCornerShape(12.dp))
+                    .clickable { onSelect(i) }
+                    .padding(vertical = 11.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    label, style = MaterialTheme.typography.labelLarge,
+                    color = if (active) Color.White else Palette.Ink
+                )
+            }
+        }
+    }
+}
+
+@Composable
+fun WrapChips(
+    options: List<String>, selected: Int, onSelect: (Int) -> Unit
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        options.chunked(3).forEachIndexed { rowIndex, row ->
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                row.forEachIndexed { colIndex, label ->
+                    val i = rowIndex * 3 + colIndex
+                    val active = i == selected
+                    Box(
+                        Modifier.weight(1f).clip(RoundedCornerShape(12.dp))
+                            .background(if (active) Palette.Green else Palette.Card)
+                            .border(1.dp, if (active) Palette.Green else Palette.Line, RoundedCornerShape(12.dp))
+                            .clickable { onSelect(i) }
+                            .padding(vertical = 10.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            label, style = MaterialTheme.typography.labelLarge,
+                            color = if (active) Color.White else Palette.Ink
+                        )
+                    }
+                }
+                repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
+            }
+        }
+    }
+}
+
+@Composable
+fun PrimaryButton(text: String, enabled: Boolean = true, onClick: () -> Unit) {
+    Button(
+        onClick = onClick, enabled = enabled,
+        modifier = Modifier.fillMaxWidth().height(52.dp),
+        shape = RoundedCornerShape(14.dp),
+        colors = ButtonDefaults.buttonColors(containerColor = Palette.Green)
+    ) { Text(text, style = MaterialTheme.typography.labelLarge) }
+}
+
+@Composable
+fun GhostButton(text: String, color: Color = Palette.Green, onClick: () -> Unit) {
+    TextButton(onClick = onClick) { Text(text, color = color, style = MaterialTheme.typography.labelLarge) }
+}
+
+@Composable
+fun EmptyState(title: String, body: String, action: String? = null, onAction: (() -> Unit)? = null) {
+    Column(
+        Modifier.fillMaxWidth().padding(vertical = 36.dp, horizontal = 24.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Box(
+            Modifier.size(54.dp).clip(CircleShape).background(Palette.GreenSoft),
+            contentAlignment = Alignment.Center
+        ) { Text("S", style = MaterialTheme.typography.titleLarge, color = Palette.Green) }
+        Spacer(Modifier.height(14.dp))
+        Text(title, style = MaterialTheme.typography.titleMedium)
+        Spacer(Modifier.height(6.dp))
+        Text(body, style = MaterialTheme.typography.bodyMedium, color = Palette.Muted)
+        if (action != null && onAction != null) {
+            Spacer(Modifier.height(14.dp))
+            Button(
+                onClick = onAction, shape = RoundedCornerShape(12.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = Palette.Green)
+            ) { Text(action) }
+        }
+    }
+}
+
+@Composable
+fun KvRow(label: String, value: String, bold: Boolean = false, valueColor: Color = Palette.Ink) {
+    Row(Modifier.fillMaxWidth().padding(vertical = 3.dp)) {
+        Text(label, style = MaterialTheme.typography.bodyMedium, color = Palette.Muted, modifier = Modifier.weight(1f))
+        Text(
+            value,
+            style = if (bold) MaterialTheme.typography.titleMedium else MaterialTheme.typography.bodyMedium,
+            color = valueColor, fontFamily = Tabular
+        )
+    }
+}
