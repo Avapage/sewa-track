@@ -474,8 +474,19 @@ fun SewaListScreen(state: AppState, onOpenRental: (String) -> Unit, onNewRental:
     val data = state.data
     var query by remember { mutableStateOf("") }
     var filter by remember { mutableStateOf(0) }
+    val filterCounts = remember(data) {
+        listOf(
+            data.liveRentals.size,
+            data.liveRentals.count { it.status == RentalStatus.BOOKING },
+            data.liveRentals.count { it.status == RentalStatus.KELUAR },
+            data.liveRentals.count { it.isOverdue() },
+            data.liveRentals.count { it.sisa > 0 && it.status != RentalStatus.BATAL },
+            data.liveRentals.count { it.status == RentalStatus.SELESAI }
+        )
+    }
     val filters = listOf("Semua", "Booking", "Disewa", "Telat", "Belum lunas", "Selesai")
-    val rentals = data.liveRentals.filter { r ->
+        .mapIndexed { i, label -> "$label ${filterCounts[i]}" }
+    val rentals = remember(data, query, filter) { data.liveRentals.filter { r ->
         val matchFilter = when (filter) {
             1 -> r.status == RentalStatus.BOOKING
             2 -> r.status == RentalStatus.KELUAR
@@ -488,7 +499,7 @@ fun SewaListScreen(state: AppState, onOpenRental: (String) -> Unit, onNewRental:
             r.customerName.contains(query, true) || r.code.contains(query, true) ||
             r.itemsSummary().contains(query, true) || r.phone.contains(query)
         matchFilter && matchQuery
-    }.sortedWith(compareByDescending<Rental> { it.isOverdue() }.thenBy { it.startDay }.thenBy { it.startMinute })
+    }.sortedWith(compareByDescending<Rental> { it.isOverdue() }.thenBy { it.startDay }.thenBy { it.startMinute }) }
 
     LazyColumn(Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
         item {
@@ -531,8 +542,10 @@ fun SewaListScreen(state: AppState, onOpenRental: (String) -> Unit, onNewRental:
 fun BarangScreen(state: AppState, onAddItem: () -> Unit, onEditItem: (String) -> Unit) {
     val data = state.data
     var query by remember { mutableStateOf("") }
-    val itemsList = data.liveItems.filter {
-        query.isBlank() || it.name.contains(query, true) || it.category.contains(query, true)
+    val itemsList = remember(data, query) {
+        data.liveItems.filter {
+            query.isBlank() || it.name.contains(query, true) || it.category.contains(query, true)
+        }
     }
     LazyColumn(Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
         item {
@@ -611,8 +624,10 @@ fun CustomerScreen(
     val data = state.data
     var query by remember { mutableStateOf("") }
     var expandedId by remember { mutableStateOf<String?>(null) }
-    val customers = data.liveCustomers.filter {
-        query.isBlank() || it.name.contains(query, true) || it.phone.contains(query)
+    val customers = remember(data, query) {
+        data.liveCustomers.filter {
+            query.isBlank() || it.name.contains(query, true) || it.phone.contains(query)
+        }
     }
     LazyColumn(Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
         item {

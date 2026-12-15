@@ -8,6 +8,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.Crossfade
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -239,7 +240,8 @@ fun AppRoot(state: AppState) {
         }
     ) { padding ->
         Box(Modifier.fillMaxSize().padding(padding).background(Palette.Paper)) {
-            when (val r = route) {
+          Crossfade(targetState = route, label = "route") { currentRoute ->
+            when (val r = currentRoute) {
                 Route.HariIni -> HariIniScreen(
                     state,
                     onOpenRental = { route = Route.RentalDetail(it) },
@@ -300,6 +302,7 @@ fun AppRoot(state: AppState) {
                     onBack = { route = Route.Customer }
                 )
             }
+          }
             val update = availableUpdate
             if (update != null && !updateDismissed) {
                 Box(
