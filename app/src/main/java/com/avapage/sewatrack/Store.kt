@@ -29,10 +29,28 @@ object Json {
         updatedAt = o.optLong("updatedAt")
     )
 
+
+    fun componentsToJson(list: List<ItemComponent>): JSONArray = JSONArray().apply {
+        for (c in list) put(JSONObject().apply {
+            put("itemId", c.itemId); put("itemName", c.itemName); put("qtyPerUnit", c.qtyPerUnit)
+        })
+    }
+
+    fun componentsFromJson(o: JSONObject): List<ItemComponent> {
+        val arr = o.optJSONArray("components") ?: return emptyList()
+        val out = mutableListOf<ItemComponent>()
+        for (i in 0 until arr.length()) {
+            val c = arr.optJSONObject(i) ?: continue
+            out.add(ItemComponent(c.optString("itemId"), c.optString("itemName"), c.optInt("qtyPerUnit", 1)))
+        }
+        return out
+    }
+
     fun itemToJson(i: Item): JSONObject = JSONObject().apply {
         put("id", i.id); put("name", i.name); put("category", i.category)
         put("pricePerDay", i.pricePerDay); put("totalQty", i.totalQty)
         put("maintenanceQty", i.maintenanceQty); put("note", i.note)
+        put("kind", i.kind.name); put("components", componentsToJson(i.components))
         put("updatedAt", i.updatedAt); put("deleted", i.deleted)
     }
 
@@ -40,7 +58,10 @@ object Json {
         id = o.optString("id", newId()), name = o.optString("name"),
         category = o.optString("category"), pricePerDay = o.optLong("pricePerDay"),
         totalQty = o.optInt("totalQty"), maintenanceQty = o.optInt("maintenanceQty"),
-        note = o.optString("note"), updatedAt = o.optLong("updatedAt"),
+        note = o.optString("note"),
+        kind = runCatching { ItemKind.valueOf(o.optString("kind")) }.getOrDefault(ItemKind.SATUAN),
+        components = componentsFromJson(o),
+        updatedAt = o.optLong("updatedAt"),
         deleted = o.optBoolean("deleted")
     )
 
@@ -66,6 +87,7 @@ object Json {
             for (l in r.lines) put(JSONObject().apply {
                 put("itemId", l.itemId); put("itemName", l.itemName); put("qty", l.qty)
                 put("pricePerDay", l.pricePerDay); put("returnedQty", l.returnedQty)
+                put("isPaket", l.isPaket); put("components", componentsToJson(l.components))
             })
         })
         put("method", r.method.name); put("ongkos", r.ongkos); put("discount", r.discount)
@@ -92,7 +114,9 @@ object Json {
                 RentalLine(
                     itemId = l.optString("itemId"), itemName = l.optString("itemName"),
                     qty = l.optInt("qty", 1), pricePerDay = l.optLong("pricePerDay"),
-                    returnedQty = l.optInt("returnedQty")
+                    returnedQty = l.optInt("returnedQty"),
+                    isPaket = l.optBoolean("isPaket"),
+                    components = componentsFromJson(l)
                 )
             )
         }

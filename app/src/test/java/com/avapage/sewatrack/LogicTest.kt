@@ -1,0 +1,115 @@
+package com.avapage.sewatrack
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.time.LocalDate
+
+class LogicTest {
+    private val tenda = Item(id = "tenda", name = "Tenda", pricePerDay = 200_000, totalQty = 4)
+    private val kursi = Item(id = "kursi", name = "Kursi", pricePerDay = 5_000, totalQty = 100)
+    private val paket = Item(
+        id = "paket", name = "Paket Hajatan", pricePerDay = 500_000,
+        kind = ItemKind.PAKET,
+        components = listOf(
+            ItemComponent("tenda", "Tenda", 1),
+            ItemComponent("kursi", "Kursi", 50)
+        )
+    )
+    private val day = LocalDate.of(2026, 12, 20)
+
+    private fun rental(
+        lines: List<RentalLine>, status: RentalStatus = RentalStatus.BOOKING,
+        start: LocalDate = day, end: LocalDate = day.plusDays(1)
+    ) = Rental(
+        id = "r" + lines.hashCode() + status + start,
+        customerName = "Budi", startDay = start.toEpochDay(), endDay = end.toEpochDay(),
+        lines = lines, status = status
+    )
+
+    @Test
+    fun paketAvailabilityDerivedFromComponents() {
+        val data = AppData(items = listOf(tenda, kursi, paket))
+        // Kursi limits: 100 / 50 = 2 paket, tenda allows 4.
+        assertEquals(2, data.availableOn(paket, day))
+    }
+
+    @Test
+    fun rentingPaketBlocksSatuanAndViceVersa() {
+        val paketLine = RentalLine(
+            "paket", "Paket Hajatan", 2, 500_000,
+            isPaket = true, components = paket.components
+        )
+        val data = AppData(
+            items = listOf(tenda, kursi, paket),
+            rentals = listOf(rental(listOf(paketLine)))
+        )
+        assertEquals(2, data.availableOn(tenda, day)) // 4 - 2 paket x 1
+        assertEquals(0, data.availableOn(kursi, day)) // 100 - 2 x 50
+        assertEquals(0, data.availableOn(paket, day))
+
+        val satuanLine = RentalLine("kursi", "Kursi", 60, 5_000)
+        val data2 = AppData(
+            items = listOf(tenda, kursi, paket),
+            rentals = listOf(rental(listOf(satuanLine)))
+        )
+        assertEquals(40, data2.availableOn(kursi, day))
+        assertEquals(0, data2.availableOn(paket, day)) // 40 kursi cannot form a paket
+    }
+
+    @Test
+    fun returnDateFreesStock() {
+        val line = RentalLine("tenda", "Tenda", 4, 200_000)
+        val data = AppData(
+            items = listOf(tenda),
+            rentals = listOf(rental(listOf(line), start = day, end = day.plusDays(2)))
+        )
+        assertEquals(0, data.availableOn(tenda, day))
+        assertEquals(0, data.availableOn(tenda, day.plusDays(1)))
+        assertEquals(4, data.availableOn(tenda, day.plusDays(2)))
+    }
+
+    @Test
+    fun totalDpSisaAndExtensionStayConnected() {
+        val r = Rental(
+            customerName = "Budi",
+            startDay = day.toEpochDay(), endDay = day.plusDays(2).toEpochDay(),
+            lines = listOf(RentalLine("paket", "Paket Hajatan", 1, 500_000, isPaket = true, components = paket.components)),
+            method = Method.ANTAR, ongkos = 50_000, discount = 25_000,
+            dpPaid = true, dpAmount = 200_000, paidAmount = 200_000,
+            extensionFee = 500_000,
+            guarantee = Guarantee.DEPOSIT, depositAmount = 300_000
+        )
+        assertEquals(2L, r.days)
+        assertEquals(1_000_000L, r.subtotal)
+        // Deposit is held money, never part of the total.
+        assertEquals(1_000_000L + 500_000L + 50_000L - 25_000L, r.total)
+        assertEquals(r.total - 200_000L, r.sisa)
+        assertFalse(r.lunas)
+    }
+
+    @Test
+    fun overdueAndPartialReturn() {
+        val line = RentalLine(
+            "paket", "Paket Hajatan", 2, 500_000, returnedQty = 1,
+            isPaket = true, components = paket.components
+        )
+        val r = rental(listOf(line), status = RentalStatus.KELUAR, start = day.minusDays(3), end = day.minusDays(1))
+        assertTrue(r.isOverdue(now = day))
+        assertFalse(r.allReturned)
+        val data = AppData(items = listOf(tenda, kursi, paket), rentals = listOf(r))
+        // One paket still out: 1 tenda and 50 kursi still at the customer.
+        assertEquals(1, data.outToday(tenda))
+        assertEquals(50, data.outToday(kursi))
+        assertEquals(1, data.outToday(paket))
+    }
+
+    @Test
+    fun maintenanceReducesAvailability() {
+        val broken = tenda.copy(maintenanceQty = 3)
+        val data = AppData(items = listOf(broken, kursi, paket))
+        assertEquals(1, data.availableOn(broken, day))
+        assertEquals(1, data.availableOn(paket, day))
+    }
+}

@@ -189,7 +189,7 @@ fun HariIniScreen(
             }
             Spacer(Modifier.height(10.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                StatTile("Sedang keluar", active.sumOf { it.totalQty - it.returnedQty }.toString(), "unit di customer", Palette.Ink, Modifier.weight(1f))
+                StatTile("Sedang keluar", data.liveItems.filter { !it.isPaket }.sumOf { data.outToday(it) }.toString(), "unit di customer", Palette.Ink, Modifier.weight(1f))
                 StatTile("Stok kritis", critical.size.toString(), "sisa 0 sampai 1 hari ini", if (critical.isEmpty()) Palette.Green else Palette.Amber, Modifier.weight(1f))
             }
         }
@@ -396,13 +396,16 @@ fun JadwalScreen(state: AppState, onOpenRental: (String) -> Unit) {
                                 Column(Modifier.weight(1f)) {
                                     Text(item.name, style = MaterialTheme.typography.bodyMedium)
                                     Text(
-                                        "${fmtRp(item.pricePerDay)}/hari • total ${item.totalQty}" +
-                                            if (item.maintenanceQty > 0) " • perawatan ${item.maintenanceQty}" else "",
+                                        if (item.isPaket)
+                                            "Paket ${fmtRp(item.pricePerDay)}/hari • isi ${item.compositionSummary()}"
+                                        else
+                                            "${fmtRp(item.pricePerDay)}/hari • total ${item.totalQty}" +
+                                                if (item.maintenanceQty > 0) " • perawatan ${item.maintenanceQty}" else "",
                                         style = MaterialTheme.typography.bodySmall, color = Palette.Muted
                                     )
                                 }
                                 StatusPill(
-                                    "sisa $avail",
+                                    if (item.isPaket) "bisa $avail paket" else "sisa $avail",
                                     when { avail <= 0 -> Palette.Red; avail <= 2 -> Palette.Amber; else -> Palette.Green },
                                     when { avail <= 0 -> Palette.RedSoft; avail <= 2 -> Palette.AmberSoft; else -> Palette.GreenSoft }
                                 )
@@ -495,8 +498,8 @@ fun BarangScreen(state: AppState, onAddItem: () -> Unit, onEditItem: (String) ->
             TextFieldS("Cari barang atau kategori", query, { query = it })
             Spacer(Modifier.height(12.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                StatTile("Total unit", data.liveItems.sumOf { it.totalQty }.toString(), "semua barang", Palette.Ink, Modifier.weight(1f))
-                StatTile("Sedang keluar", data.liveItems.sumOf { data.outToday(it) }.toString(), "di customer", Palette.Blue, Modifier.weight(1f))
+                StatTile("Total unit", data.liveItems.filter { !it.isPaket }.sumOf { it.totalQty }.toString(), "barang satuan", Palette.Ink, Modifier.weight(1f))
+                StatTile("Sedang keluar", data.liveItems.filter { !it.isPaket }.sumOf { data.outToday(it) }.toString(), "unit di customer", Palette.Blue, Modifier.weight(1f))
                 StatTile("Perawatan", data.liveItems.sumOf { it.maintenanceQty }.toString(), "tidak disewakan", Palette.Amber, Modifier.weight(1f))
             }
             Spacer(Modifier.height(14.dp))
@@ -521,20 +524,31 @@ fun BarangScreen(state: AppState, onAddItem: () -> Unit, onEditItem: (String) ->
                     ) { Icon(Icons.Filled.Inventory2, contentDescription = null, tint = Palette.Green) }
                     Spacer(Modifier.width(12.dp))
                     Column(Modifier.weight(1f)) {
-                        Text(item.name, style = MaterialTheme.typography.titleMedium)
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(item.name, style = MaterialTheme.typography.titleMedium)
+                            Spacer(Modifier.width(8.dp))
+                            StatusPill(
+                                item.kind.label,
+                                if (item.isPaket) Palette.Amber else Palette.Green,
+                                if (item.isPaket) Palette.AmberSoft else Palette.GreenSoft
+                            )
+                        }
                         Text(
                             (if (item.category.isNotBlank()) item.category + " • " else "") +
-                                "${fmtRp(item.pricePerDay)}/hari",
+                                if (item.isPaket) "${fmtRp(item.pricePerDay)}/paket/hari" else "${fmtRp(item.pricePerDay)}/hari",
                             style = MaterialTheme.typography.bodySmall, color = Palette.Muted
                         )
                         Text(
-                            "Total ${item.totalQty} • keluar $out" +
-                                if (item.maintenanceQty > 0) " • perawatan ${item.maintenanceQty}" else "",
+                            if (item.isPaket)
+                                "Isi: ${item.compositionSummary()} • keluar $out paket"
+                            else
+                                "Total ${item.totalQty} • keluar $out" +
+                                    if (item.maintenanceQty > 0) " • perawatan ${item.maintenanceQty}" else "",
                             style = MaterialTheme.typography.bodySmall, color = Palette.Muted
                         )
                     }
                     StatusPill(
-                        "sisa hari ini $availToday",
+                        if (item.isPaket) "bisa $availToday paket" else "sisa hari ini $availToday",
                         when { availToday <= 0 -> Palette.Red; availToday <= 2 -> Palette.Amber; else -> Palette.Green },
                         when { availToday <= 0 -> Palette.RedSoft; availToday <= 2 -> Palette.AmberSoft; else -> Palette.GreenSoft }
                     )
@@ -964,7 +978,7 @@ fun SettingsScreen(state: AppState, onBack: (() -> Unit)? = null) {
                     ) { Text("Pulihkan backup", style = MaterialTheme.typography.labelLarge) }
                 }
                 Text(
-                    "SewaTrack versi 1.0.0. Data utama tersimpan di HP ini, salinan sinkron tersimpan di server usaha kamu.",
+                    "SewaTrack versi 1.1.0. Data utama tersimpan di HP ini, salinan sinkron tersimpan di server usaha kamu.",
                     style = MaterialTheme.typography.bodySmall, color = Palette.Muted
                 )
                 Spacer(Modifier.height(96.dp))

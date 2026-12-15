@@ -145,28 +145,105 @@ fun ItemForm(state: AppState, existing: Item?, onBack: () -> Unit) {
     var qty by remember { mutableStateOf(existing?.totalQty ?: 1) }
     var maintenance by remember { mutableStateOf(existing?.maintenanceQty ?: 0) }
     var note by remember { mutableStateOf(existing?.note ?: "") }
+    var kind by remember { mutableStateOf(existing?.kind ?: ItemKind.SATUAN) }
+    var compQty by remember {
+        mutableStateOf<Map<String, Int>>(
+            existing?.components?.associate { it.itemId to it.qtyPerUnit } ?: emptyMap()
+        )
+    }
     var confirmDelete by remember { mutableStateOf(false) }
+    val satuanItems = state.data.liveItems.filter { !it.isPaket && it.id != existing?.id }
+    val chosenComponents = satuanItems.filter { (compQty[it.id] ?: 0) > 0 }.map {
+        ItemComponent(it.id, it.name, compQty[it.id] ?: 0)
+    }
+    val paketPreview = if (kind == ItemKind.PAKET && chosenComponents.isNotEmpty()) {
+        state.data.availableOn(
+            Item(name = name, kind = ItemKind.PAKET, components = chosenComponents), today()
+        )
+    } else null
 
     LazyColumn(Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
-        item { TopBar(if (existing == null) "Tambah barang" else "Edit barang", "Harga sewa per hari", onBack) }
+        item { TopBar(if (existing == null) "Tambah barang" else "Edit barang", "Satuan atau paket, harga per hari", onBack) }
         item {
             Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                TextFieldS("Nama barang", name, { name = it })
+                ChoiceChips(ItemKind.entries.map { it.label }, kind.ordinal) { kind = ItemKind.entries[it] }
+                Text(
+                    if (kind == ItemKind.SATUAN)
+                        "Barang fisik dengan stok sendiri. Disewa per unit."
+                    else
+                        "Bundel dari barang satuan. Stok paket dihitung dari komponennya, jadi menyewa paket otomatis memblokir unit komponennya, dan sebaliknya.",
+                    style = MaterialTheme.typography.bodySmall, color = Palette.Muted
+                )
+                TextFieldS(
+                    if (kind == ItemKind.PAKET) "Nama paket" else "Nama barang", name, { name = it },
+                    helper = if (kind == ItemKind.PAKET) "Contoh: Paket Tenda Lengkap, Paket Sound Hajatan" else null
+                )
                 TextFieldS("Kategori (opsional)", category, { category = it }, helper = "Contoh: Tenda, Sound, Kursi, Kamera")
-                MoneyField("Harga sewa per hari", price, { price = it })
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
-                        Text("Total qty dimiliki", style = MaterialTheme.typography.bodyMedium)
-                        Text("Semua unit yang ada", style = MaterialTheme.typography.bodySmall, color = Palette.Muted)
+                MoneyField(
+                    if (kind == ItemKind.PAKET) "Harga paket per hari" else "Harga sewa per hari",
+                    price, { price = it }
+                )
+                if (kind == ItemKind.SATUAN) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text("Total qty dimiliki", style = MaterialTheme.typography.bodyMedium)
+                            Text("Semua unit yang ada", style = MaterialTheme.typography.bodySmall, color = Palette.Muted)
+                        }
+                        QtyStepper(qty, { qty = it }, min = 0)
                     }
-                    QtyStepper(qty, { qty = it }, min = 0)
-                }
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
-                        Text("Rusak / perawatan", style = MaterialTheme.typography.bodyMedium)
-                        Text("Tidak bisa disewakan", style = MaterialTheme.typography.bodySmall, color = Palette.Muted)
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text("Rusak / perawatan", style = MaterialTheme.typography.bodyMedium)
+                            Text("Tidak bisa disewakan", style = MaterialTheme.typography.bodySmall, color = Palette.Muted)
+                        }
+                        QtyStepper(maintenance, { maintenance = it }, min = 0, max = qty)
                     }
-                    QtyStepper(maintenance, { maintenance = it }, min = 0, max = qty)
+                } else {
+                    SectionTitle("Isi 1 paket")
+                    if (satuanItems.isEmpty()) {
+                        Text(
+                            "Belum ada barang satuan. Tambah barang satuan dulu, baru paket bisa dibentuk dari komponennya.",
+                            color = Palette.Amber, style = MaterialTheme.typography.bodyMedium
+                        )
+                    }
+                    satuanItems.forEach { comp ->
+                        val cq = compQty[comp.id] ?: 0
+                        val avail = state.data.availableOn(comp, today())
+                        LedgerCard {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Column(Modifier.weight(1f)) {
+                                    Text(comp.name, style = MaterialTheme.typography.bodyMedium)
+                                    Text(
+                                        "sisa hari ini $avail dari ${comp.totalQty} • satuan ${fmtRp(comp.pricePerDay)}/hari",
+                                        style = MaterialTheme.typography.bodySmall, color = Palette.Muted
+                                    )
+                                }
+                                QtyStepper(cq, { q -> compQty = compQty + (comp.id to q) }, min = 0, max = 999)
+                            }
+                        }
+                        Spacer(Modifier.height(8.dp))
+                    }
+                    if (chosenComponents.isNotEmpty()) {
+                        LedgerCard {
+                            Column {
+                                KvRow("1 paket berisi", chosenComponents.joinToString(", ") { "${it.itemName} x${it.qtyPerUnit}" })
+                                KvRow(
+                                    "Harga satuan kalau dipisah",
+                                    fmtRp(chosenComponents.sumOf { c ->
+                                        (satuanItems.firstOrNull { it.id == c.itemId }?.pricePerDay ?: 0L) * c.qtyPerUnit
+                                    })
+                                )
+                                KvRow("Harga paket kamu", fmtRp(price), bold = true)
+                                if (paketPreview != null) {
+                                    KvRow(
+                                        "Paket bisa dibuat hari ini", "$paketPreview paket",
+                                        bold = true,
+                                        valueColor = if (paketPreview <= 0) Palette.Red else Palette.Green
+                                    )
+                                }
+                            }
+                        }
+                    }
                 }
                 TextFieldS("Catatan kondisi", note, { note = it }, singleLine = false)
                 if (existing != null) {
@@ -176,7 +253,7 @@ fun ItemForm(state: AppState, existing: Item?, onBack: () -> Unit) {
                         Column {
                             for (offset in 0..13) {
                                 val date = today().plusDays(offset.toLong())
-                                val avail = data.availableOn(existing.copy(totalQty = qty, maintenanceQty = maintenance), date)
+                                val avail = data.availableOn(existing.copy(totalQty = qty, maintenanceQty = maintenance, kind = kind, components = chosenComponents), date)
                                 Row(Modifier.fillMaxWidth().padding(vertical = 3.dp)) {
                                     Text(fmtDate(date.toEpochDay()), style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
                                     Text(
@@ -190,14 +267,23 @@ fun ItemForm(state: AppState, existing: Item?, onBack: () -> Unit) {
                         }
                     }
                 }
-                PrimaryButton("Simpan barang", enabled = name.isNotBlank()) {
+                PrimaryButton(
+                    if (kind == ItemKind.PAKET) "Simpan paket" else "Simpan barang",
+                    enabled = name.isNotBlank() && (kind == ItemKind.SATUAN || chosenComponents.isNotEmpty())
+                ) {
                     state.upsertItem(
                         (existing ?: Item()).copy(
                             name = name.trim(), category = category.trim(), pricePerDay = price,
-                            totalQty = qty, maintenanceQty = maintenance.coerceAtMost(qty), note = note.trim()
+                            totalQty = if (kind == ItemKind.PAKET) 0 else qty,
+                            maintenanceQty = if (kind == ItemKind.PAKET) 0 else maintenance.coerceAtMost(qty),
+                            note = note.trim(), kind = kind,
+                            components = if (kind == ItemKind.PAKET) chosenComponents else emptyList()
                         )
                     )
                     onBack()
+                }
+                if (kind == ItemKind.PAKET && chosenComponents.isEmpty()) {
+                    Text("Pilih minimal satu komponen isi paket.", color = Palette.Amber, style = MaterialTheme.typography.bodySmall)
                 }
                 if (existing != null) {
                     GhostButton("Hapus barang", Palette.Red) { confirmDelete = true }
@@ -298,7 +384,9 @@ fun RentalForm(state: AppState, existing: Rental?, onBack: () -> Unit, onSaved: 
         RentalLine(
             itemId = item.id, itemName = item.name, qty = qtyByItem[item.id] ?: 0,
             pricePerDay = oldPrice ?: item.pricePerDay,
-            returnedQty = existing?.lines?.firstOrNull { it.itemId == item.id }?.returnedQty ?: 0
+            returnedQty = existing?.lines?.firstOrNull { it.itemId == item.id }?.returnedQty ?: 0,
+            isPaket = item.isPaket,
+            components = if (item.isPaket) item.components else emptyList()
         )
     }
     val subtotal = selectedLines.sumOf { it.qty * it.pricePerDay * days }
@@ -391,14 +479,34 @@ fun RentalForm(state: AppState, existing: Rental?, onBack: () -> Unit, onSaved: 
                     LedgerCard {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Column(Modifier.weight(1f)) {
-                                Text(item.name, style = MaterialTheme.typography.titleMedium)
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Text(item.name, style = MaterialTheme.typography.titleMedium)
+                                    Spacer(Modifier.width(8.dp))
+                                    StatusPill(
+                                        item.kind.label,
+                                        if (item.isPaket) Palette.Amber else Palette.Green,
+                                        if (item.isPaket) Palette.AmberSoft else Palette.GreenSoft
+                                    )
+                                }
                                 Text(
-                                    "${fmtRp(item.pricePerDay)}/hari • sisa di tanggal ini: $avail dari ${item.totalQty}",
+                                    if (item.isPaket)
+                                        "${fmtRp(item.pricePerDay)}/paket/hari • sisa paket di tanggal ini: $avail"
+                                    else
+                                        "${fmtRp(item.pricePerDay)}/hari • sisa di tanggal ini: $avail dari ${item.totalQty}",
                                     style = MaterialTheme.typography.bodySmall,
                                     color = when { avail <= 0 -> Palette.Red; avail <= 2 -> Palette.Amber; else -> Palette.Muted }
                                 )
+                                if (item.isPaket) {
+                                    Text(
+                                        "Isi: ${item.compositionSummary()}",
+                                        style = MaterialTheme.typography.bodySmall, color = Palette.Muted
+                                    )
+                                }
                             }
-                            QtyStepper(qty, { q -> qtyByItem = qtyByItem + (item.id to q) }, min = 0, max = item.totalQty)
+                            QtyStepper(
+                                qty, { q -> qtyByItem = qtyByItem + (item.id to q) },
+                                min = 0, max = if (item.isPaket) 999 else item.totalQty
+                            )
                         }
                     }
                 }
@@ -542,10 +650,16 @@ fun RentalDetail(
                                 Column(Modifier.weight(1f)) {
                                     Text("${line.itemName} x${line.qty}", style = MaterialTheme.typography.bodyMedium)
                                     Text(
-                                        "${fmtRp(line.pricePerDay)}/hari" +
+                                        (if (line.isPaket) "${fmtRp(line.pricePerDay)}/paket/hari" else "${fmtRp(line.pricePerDay)}/hari") +
                                             if (line.returnedQty > 0) " • sudah kembali ${line.returnedQty}" else "",
                                         style = MaterialTheme.typography.bodySmall, color = Palette.Muted
                                     )
+                                    if (line.components.isNotEmpty()) {
+                                        Text(
+                                            "Isi: ${line.compositionSummary()}",
+                                            style = MaterialTheme.typography.bodySmall, color = Palette.Amber
+                                        )
+                                    }
                                 }
                                 Text(fmtRp(line.qty * line.pricePerDay * rental.days), fontFamily = Tabular, style = MaterialTheme.typography.bodyMedium)
                             }

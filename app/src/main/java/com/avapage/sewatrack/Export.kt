@@ -60,7 +60,7 @@ object Export {
         )
         val rows = rentals.map { r ->
             listOf<Any>(
-                r.code, r.customerName, r.phone, r.itemsSummary(),
+                r.code, r.customerName, r.phone, r.itemsDetailSummary(),
                 fmtDate(r.startDay), fmtDate(r.endDay), r.days,
                 r.method.label, r.ongkos, r.subtotal, r.discount,
                 r.lateFee + r.damageFee, r.total,
@@ -208,7 +208,7 @@ object Export {
                 header()
             }
             val cells = listOf(
-                r.code, r.customerName, r.itemsSummary(), fmtDateShort(r.startDay),
+                r.code, r.customerName, r.itemsDetailSummary(), fmtDateShort(r.startDay),
                 fmtDateShort(r.endDay), r.method.label, fmtRp(r.total),
                 fmtRp(r.paidAmount), fmtRp(r.sisa), r.status.label
             )

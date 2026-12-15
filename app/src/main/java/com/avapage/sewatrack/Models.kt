@@ -18,6 +18,16 @@ enum class Guarantee(val label: String) {
     DEPOSIT("Deposit"), LAINNYA("Lainnya")
 }
 
+enum class ItemKind(val label: String) {
+    SATUAN("Satuan"), PAKET("Paket")
+}
+
+data class ItemComponent(
+    val itemId: String = "",
+    val itemName: String = "",
+    val qtyPerUnit: Int = 1
+)
+
 enum class RentalStatus(val label: String) {
     BOOKING("Booking"), KELUAR("Sedang disewa"), SELESAI("Selesai"), BATAL("Batal")
 }
@@ -40,9 +50,15 @@ data class Item(
     val totalQty: Int = 0,
     val maintenanceQty: Int = 0,
     val note: String = "",
+    val kind: ItemKind = ItemKind.SATUAN,
+    val components: List<ItemComponent> = emptyList(),
     val updatedAt: Long = nowMs(),
     val deleted: Boolean = false
-)
+) {
+    val isPaket: Boolean get() = kind == ItemKind.PAKET
+    fun compositionSummary(): String =
+        components.joinToString(", ") { "${it.itemName} x${it.qtyPerUnit}" }
+}
 
 data class Customer(
     val id: String = newId(),
@@ -59,8 +75,28 @@ data class RentalLine(
     val itemName: String = "",
     val qty: Int = 1,
     val pricePerDay: Long = 0L,
-    val returnedQty: Int = 0
-)
+    val returnedQty: Int = 0,
+    val isPaket: Boolean = false,
+    val components: List<ItemComponent> = emptyList()
+) {
+    /** Physical units this line takes from [itemId], package components included. */
+    fun unitsOf(itemId: String): Int =
+        if (components.isEmpty()) {
+            if (this.itemId == itemId) qty else 0
+        } else {
+            components.filter { it.itemId == itemId }.sumOf { it.qtyPerUnit * qty }
+        }
+
+    fun returnedUnitsOf(itemId: String): Int =
+        if (components.isEmpty()) {
+            if (this.itemId == itemId) returnedQty else 0
+        } else {
+            components.filter { it.itemId == itemId }.sumOf { it.qtyPerUnit * returnedQty }
+        }
+
+    fun compositionSummary(): String =
+        components.joinToString(", ") { "${it.itemName} x${it.qtyPerUnit * qty}" }
+}
 
 data class Extension(
     val at: Long = nowMs(),
@@ -124,6 +160,11 @@ data class Rental(
 
     fun itemsSummary(): String =
         lines.joinToString(", ") { "${it.itemName} x${it.qty}" }
+
+    fun itemsDetailSummary(): String = lines.joinToString("; ") { line ->
+        if (line.components.isEmpty()) "${line.itemName} x${line.qty}"
+        else "${line.itemName} x${line.qty} (${line.compositionSummary()})"
+    }
 }
 
 fun minuteNow(): Int {
@@ -141,15 +182,34 @@ data class AppData(
     val liveCustomers: List<Customer> get() = customers.filter { !it.deleted }.sortedBy { it.name.lowercase() }
     val liveRentals: List<Rental> get() = rentals.filter { !it.deleted }
 
-    /** Units of [item] that can still be rented on [date]. */
-    fun availableOn(item: Item, date: LocalDate, excludeRentalId: String? = null): Int {
+    /** Physical units of a satuan item taken by bookings on [date], packages included. */
+    fun usedOn(itemId: String, date: LocalDate, excludeRentalId: String? = null): Int {
         var used = 0
         for (r in liveRentals) {
             if (r.id == excludeRentalId) continue
             if (!r.occupies(date)) continue
-            for (line in r.lines) if (line.itemId == item.id) used += line.qty
+            for (line in r.lines) used += line.unitsOf(itemId)
         }
-        return item.totalQty - item.maintenanceQty - used
+        return used
+    }
+
+    /**
+     * Units of [item] that can still be rented on [date]. For a paket this is
+     * derived from its components: how many whole packages the remaining
+     * component stock can still form. Renting a paket therefore blocks the
+     * same physical units as renting them satuan, and vice versa.
+     */
+    fun availableOn(item: Item, date: LocalDate, excludeRentalId: String? = null): Int {
+        if (item.isPaket) {
+            if (item.components.isEmpty()) return 0
+            return item.components.minOf { comp ->
+                val component = liveItems.firstOrNull { it.id == comp.itemId }
+                    ?: return@minOf 0
+                val avail = availableOn(component, date, excludeRentalId)
+                if (comp.qtyPerUnit <= 0) 0 else avail / comp.qtyPerUnit
+            }
+        }
+        return item.totalQty - item.maintenanceQty - usedOn(item.id, date, excludeRentalId)
     }
 
     /** Lowest availability across the occupied range of a prospective rental. */
@@ -163,7 +223,13 @@ data class AppData(
         var out = 0
         for (r in liveRentals) {
             if (r.status != RentalStatus.KELUAR) continue
-            for (line in r.lines) if (line.itemId == item.id) out += (line.qty - line.returnedQty)
+            for (line in r.lines) {
+                out += if (item.isPaket) {
+                    if (line.itemId == item.id) line.qty - line.returnedQty else 0
+                } else {
+                    line.unitsOf(item.id) - line.returnedUnitsOf(item.id)
+                }
+            }
         }
         return out
     }

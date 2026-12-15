@@ -58,7 +58,7 @@ jobs:
           SEWATRACK_KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
           SEWATRACK_KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
           SEWATRACK_KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
-        run: ./gradlew :app:assembleRelease --stacktrace
+        run: ./gradlew :app:testReleaseUnitTest :app:assembleRelease --stacktrace
 
       - name: Verify APK signature
         run: |

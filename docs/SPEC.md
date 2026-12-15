@@ -48,6 +48,12 @@ note, createdAt, updatedAt, deleted.
 - dpPaid=true means dpAmount is already inside paidAmount.
 - Overdue is derived: status KELUAR and today > endDay, or today == endDay and
   now past endMinute. Never stored.
+- Paket dan satuan (user, 2026-12-15): an item is SATUAN (physical stock) or
+  PAKET (bundle of satuan components, qty per package). Package availability
+  is derived from component stock, renting a package blocks its component
+  units and renting units can make a package unformable. Rental lines snapshot
+  the composition, so editing a package later never rewrites old rentals.
+  Logic is covered by unit tests (LogicTest) run in CI before every build.
 - Tambah hari (user, 2026-12-15): from rental detail, extend by N days in one
   action. Shows new return date, added cost, new total and sisa before saving,
   checks stock on the added dates excluding itself, and records an extension
