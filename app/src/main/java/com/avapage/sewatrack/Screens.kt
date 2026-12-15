@@ -54,6 +54,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalClipboardManager
@@ -756,6 +757,7 @@ fun LaporanScreen(state: AppState, onOpenRental: (String) -> Unit) {
     val data = state.data
     var period by remember { mutableStateOf(1) }
     var exportChoice by remember { mutableStateOf(false) }
+    var previewFile by remember { mutableStateOf<java.io.File?>(null) }
     val t = today()
     val (label, fromDay) = when (period) {
         0 -> "7 hari terakhir" to t.minusDays(6).toEpochDay()
@@ -936,9 +938,20 @@ fun LaporanScreen(state: AppState, onOpenRental: (String) -> Unit) {
             }
 
             Spacer(Modifier.height(18.dp))
-            PrimaryButton("Export laporan") { exportChoice = true }
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Box(Modifier.weight(1f)) {
+                    GhostButton("Preview PDF") {
+                        previewFile = Export.writePdf(
+                            context, data.settings.businessName, label, rentals, companyPercent
+                        )
+                    }
+                }
+                Box(Modifier.weight(1f)) {
+                    PrimaryButton("Export laporan") { exportChoice = true }
+                }
+            }
             Text(
-                "Excel berisi sheet Ringkasan formal dan sheet Transaksi. PDF portrait formal siap kirim atau cetak.",
+                "Preview untuk melihat laporan dulu tanpa mengirim. Excel berisi sheet Ringkasan formal dan sheet Transaksi, PDF portrait formal siap kirim atau cetak.",
                 style = MaterialTheme.typography.bodySmall, color = Palette.Muted,
                 modifier = Modifier.padding(top = 8.dp)
             )
@@ -957,7 +970,23 @@ fun LaporanScreen(state: AppState, onOpenRental: (String) -> Unit) {
         AlertDialog(
             onDismissRequest = { exportChoice = false },
             title = { Text("Export laporan $label") },
-            text = { Text("${rentals.size} transaksi, total ${fmtRp(total)}, sisa ${fmtRp(sisa)}. Mau format apa?") },
+            text = {
+                Column {
+                    Text("${rentals.size} transaksi, total ${fmtRp(total)}, sisa ${fmtRp(sisa)}. Mau format apa?")
+                    Spacer(Modifier.height(12.dp))
+                    PrimaryButton("Preview PDF dulu") {
+                        exportChoice = false
+                        previewFile = Export.writePdf(
+                            context, data.settings.businessName, label, rentals, companyPercent
+                        )
+                    }
+                    Text(
+                        "Lihat tampilannya dulu di aplikasi, kirim belakangan kalau sudah pas.",
+                        style = MaterialTheme.typography.bodySmall, color = Palette.Muted,
+                        modifier = Modifier.padding(top = 8.dp)
+                    )
+                }
+            },
             confirmButton = {
                 TextButton(onClick = {
                     exportChoice = false
@@ -980,6 +1009,111 @@ fun LaporanScreen(state: AppState, onOpenRental: (String) -> Unit) {
                 }
             }
         )
+    }
+
+    previewFile?.let { file ->
+        PdfPreviewDialog(
+            file = file,
+            title = "Preview laporan $label",
+            onDismiss = { previewFile = null },
+            onShare = {
+                Export.shareFile(context, file, "application/pdf", "Laporan keuangan PDF")
+            }
+        )
+    }
+}
+
+@Composable
+fun PdfPreviewDialog(
+    file: java.io.File, title: String, onDismiss: () -> Unit, onShare: () -> Unit
+) {
+    val pages = remember(file) {
+        val bitmaps = mutableListOf<android.graphics.Bitmap>()
+        try {
+            val fd = android.os.ParcelFileDescriptor.open(
+                file, android.os.ParcelFileDescriptor.MODE_READ_ONLY
+            )
+            val renderer = android.graphics.pdf.PdfRenderer(fd)
+            for (i in 0 until renderer.pageCount) {
+                val page = renderer.openPage(i)
+                val width = 1080
+                val height = (width.toFloat() * page.height / page.width).toInt()
+                val bitmap = android.graphics.Bitmap.createBitmap(
+                    width, height, android.graphics.Bitmap.Config.ARGB_8888
+                )
+                bitmap.eraseColor(android.graphics.Color.WHITE)
+                page.render(bitmap, null, null, android.graphics.pdf.PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
+                bitmaps.add(bitmap)
+                page.close()
+            }
+            renderer.close()
+            fd.close()
+        } catch (e: Exception) {
+            // Empty list shows the fallback message below.
+        }
+        bitmaps
+    }
+    androidx.compose.ui.window.Dialog(
+        onDismissRequest = onDismiss,
+        properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)
+    ) {
+        Surface(color = Palette.Paper, modifier = Modifier.fillMaxSize()) {
+            Column(Modifier.fillMaxSize()) {
+                Row(
+                    Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(Modifier.weight(1f)) {
+                        Text(title, style = MaterialTheme.typography.titleMedium)
+                        Text(
+                            "${pages.size} halaman • belum terkirim ke mana pun",
+                            style = MaterialTheme.typography.bodySmall, color = Palette.Muted
+                        )
+                    }
+                    GhostButton("Tutup") { onDismiss() }
+                }
+                if (pages.isEmpty()) {
+                    EmptyState(
+                        "Preview tidak bisa dibuka",
+                        "File PDF tetap bisa dikirim langsung dari tombol Export laporan."
+                    )
+                } else {
+                    LazyColumn(
+                        Modifier.weight(1f).padding(horizontal = 16.dp),
+                        verticalArrangement = Arrangement.spacedBy(14.dp)
+                    ) {
+                        items(pages.size) { i ->
+                            Box(
+                                Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp))
+                                    .background(Color.White)
+                                    .border(1.dp, Palette.Line, RoundedCornerShape(8.dp))
+                            ) {
+                                androidx.compose.foundation.Image(
+                                    bitmap = pages[i].asImageBitmap(),
+                                    contentDescription = "Halaman ${i + 1} laporan keuangan",
+                                    modifier = Modifier.fillMaxWidth(),
+                                    contentScale = androidx.compose.ui.layout.ContentScale.FillWidth
+                                )
+                            }
+                        }
+                        item { Spacer(Modifier.height(8.dp)) }
+                    }
+                }
+                Surface(color = Palette.Card, shadowElevation = 8.dp) {
+                    Row(
+                        Modifier.fillMaxWidth().padding(16.dp),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Box(Modifier.weight(1f)) {
+                            GhostButton("Kembali") { onDismiss() }
+                        }
+                        Box(Modifier.weight(1f)) {
+                            PrimaryButton("Kirim PDF") { onShare() }
+                        }
+                    }
+                }
+            }
+        }
     }
 }
 
