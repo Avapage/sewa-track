@@ -240,20 +240,28 @@ object Export {
         val doc = PdfDocument()
         val pageWidth = 595
         val pageHeight = 842
-        val left = 48f
-        val right = pageWidth - 48f
-        val ink = Paint().apply { color = 0xFF1C2420.toInt(); textSize = 11f; isAntiAlias = true }
-        val bold = Paint(ink).apply { isFakeBoldText = true }
-        val title = Paint(ink).apply { textSize = 17f; isFakeBoldText = true; textAlign = Paint.Align.CENTER }
-        val subtitle = Paint(ink).apply {
-            textSize = 13f; isFakeBoldText = true; textAlign = Paint.Align.CENTER
-            color = 0xFF14532D.toInt()
+        val left = 64f
+        val right = pageWidth - 64f
+        // Formal report: all black, Times New Roman 12pt body.
+        // Android maps the "times new roman" family name to its Times serif;
+        // SERIF is the fallback face. Headings bold, business name 14pt.
+        val times = android.graphics.Typeface.create("times new roman", android.graphics.Typeface.NORMAL)
+        val timesBold = android.graphics.Typeface.create("times new roman", android.graphics.Typeface.BOLD)
+        val ink = Paint().apply {
+            color = android.graphics.Color.BLACK; textSize = 12f; isAntiAlias = true; typeface = times
         }
-        val center = Paint(ink).apply { textSize = 10f; textAlign = Paint.Align.CENTER; color = 0xFF5A665E.toInt() }
-        val small = Paint(ink).apply { textSize = 9f; color = 0xFF5A665E.toInt() }
-        val sectionPaint = Paint(ink).apply { isFakeBoldText = true; color = 0xFF14532D.toInt(); textSize = 11f }
-        val linePaint = Paint().apply { color = 0xFFD8CFBB.toInt(); strokeWidth = 1f }
-        val rulePaint = Paint().apply { color = 0xFF1C2420.toInt(); strokeWidth = 1.4f }
+        val bold = Paint(ink).apply { typeface = timesBold }
+        val title = Paint(ink).apply {
+            textSize = 14f; typeface = timesBold; textAlign = Paint.Align.CENTER
+        }
+        val subtitle = Paint(ink).apply {
+            textSize = 12f; typeface = timesBold; textAlign = Paint.Align.CENTER
+        }
+        val center = Paint(ink).apply { textAlign = Paint.Align.CENTER }
+        val small = Paint(ink)
+        val sectionPaint = Paint(ink).apply { typeface = timesBold }
+        val linePaint = Paint().apply { color = android.graphics.Color.BLACK; strokeWidth = 0.7f }
+        val rulePaint = Paint().apply { color = android.graphics.Color.BLACK; strokeWidth = 1.4f }
         val amountPaint = Paint(ink).apply { textAlign = Paint.Align.RIGHT }
         val amountBold = Paint(bold).apply { textAlign = Paint.Align.RIGHT }
 
@@ -282,7 +290,7 @@ object Export {
             var x = labelEnd
             while (x < right - 130f) { canvas.drawCircle(x, y - 3f, 0.8f, linePaint); x += 7f }
             canvas.drawText(amount, right, y, if (isBold) amountBold else amountPaint)
-            y += 19f
+            y += 21f
         }
         fun section(number: String, name: String) {
             ensure(40f)
