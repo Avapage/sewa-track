@@ -20,6 +20,11 @@ function ensureSchema(env) {
           "business_name TEXT NOT NULL, created_at INTEGER NOT NULL)"
       ),
       env.DB.prepare(
+        "CREATE TABLE IF NOT EXISTS wa_jobs (" +
+          "id TEXT PRIMARY KEY, code TEXT NOT NULL, owner_wa TEXT NOT NULL, " +
+          "at_ms INTEGER NOT NULL, text TEXT NOT NULL, sent_at INTEGER NOT NULL DEFAULT 0)"
+      ),
+      env.DB.prepare(
         "CREATE TABLE IF NOT EXISTS records (" +
           "code TEXT NOT NULL, kind TEXT NOT NULL, id TEXT NOT NULL, " +
           "updated_at INTEGER NOT NULL, deleted INTEGER NOT NULL, " +
@@ -273,6 +278,75 @@ async function join(env, body) {
   return json({ ok: true, businessName: workspace.business_name });
 }
 
+
+async function waSchedule(env, body) {
+  const workspace = await authenticate(env, body.code, body.syncKey);
+  if (!workspace) return fail(401, "invalid code or syncKey");
+  const ownerWa = String(body.ownerWa || "").replace(/[^0-9]/g, "");
+  const jobs = Array.isArray(body.jobs) ? body.jobs.slice(0, 200) : [];
+  const now = Date.now();
+  // Replace this workspace's unsent future jobs with the fresh plan.
+  await env.DB.prepare(
+    "DELETE FROM wa_jobs WHERE code = ? AND sent_at = 0 AND at_ms > ?"
+  ).bind(workspace.code, now - 60000).run();
+  let inserted = 0;
+  for (const job of jobs) {
+    const atMs = Number(job.atMs);
+    const text = String(job.text || "").slice(0, 2000);
+    if (!Number.isFinite(atMs) || atMs <= now || !text || ownerWa.length < 9) continue;
+    const id = await sha256Hex(workspace.code + "|" + atMs + "|" + text);
+    await env.DB.prepare(
+      "INSERT OR IGNORE INTO wa_jobs (id, code, owner_wa, at_ms, text) VALUES (?, ?, ?, ?, ?)"
+    ).bind(id, workspace.code, ownerWa, Math.floor(atMs), text).run();
+    inserted++;
+  }
+  return json({ ok: true, scheduled: inserted });
+}
+
+async function waTest(env, body) {
+  const workspace = await authenticate(env, body.code, body.syncKey);
+  if (!workspace) return fail(401, "invalid code or syncKey");
+  const ownerWa = String(body.ownerWa || "").replace(/[^0-9]/g, "");
+  if (ownerWa.length < 9) return fail(400, "ownerWa required");
+  const text = String(body.text || "Tes reminder SewaTrack").slice(0, 2000);
+  const id = await sha256Hex(workspace.code + "|test|" + Date.now() + "|" + text);
+  await env.DB.prepare(
+    "INSERT INTO wa_jobs (id, code, owner_wa, at_ms, text) VALUES (?, ?, ?, ?, ?)"
+  ).bind(id, workspace.code, ownerWa, Date.now(), text).run();
+  return json({ ok: true, queued: true });
+}
+
+async function gatewayAuthorized(request, env) {
+  const provided = request.headers.get("X-Publish-Secret") || "";
+  if (!env.PUBLISH_SECRET) return false;
+  const [a, b] = await Promise.all([sha256Hex(provided), sha256Hex(env.PUBLISH_SECRET)]);
+  return timingSafeEqual(a, b);
+}
+
+async function waDue(request, env) {
+  if (!(await gatewayAuthorized(request, env))) return fail(401, "invalid publish secret");
+  await ensureSchema(env);
+  const now = Date.now();
+  // Jobs older than 12 hours are stale; expire them instead of flooding.
+  await env.DB.prepare(
+    "UPDATE wa_jobs SET sent_at = -1 WHERE sent_at = 0 AND at_ms < ?"
+  ).bind(now - 12 * 3600 * 1000).run();
+  const { results } = await env.DB.prepare(
+    "SELECT id, owner_wa, at_ms, text FROM wa_jobs WHERE sent_at = 0 AND at_ms <= ? ORDER BY at_ms ASC LIMIT 20"
+  ).bind(now).all();
+  return json({ ok: true, jobs: results });
+}
+
+async function waAck(env, body, request) {
+  if (!(await gatewayAuthorized(request, env))) return fail(401, "invalid publish secret");
+  const ids = Array.isArray(body.ids) ? body.ids.slice(0, 50) : [];
+  for (const id of ids) {
+    await env.DB.prepare("UPDATE wa_jobs SET sent_at = ? WHERE id = ?")
+      .bind(Date.now(), String(id)).run();
+  }
+  return json({ ok: true, acked: ids.length });
+}
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
@@ -291,10 +365,16 @@ export default {
       if (url.pathname === "/v1/app/publish" && request.method === "POST") {
         return await appPublish(request, env, url);
       }
+      if (url.pathname === "/v1/wa/due" && request.method === "GET") {
+        return await waDue(request, env);
+      }
       const routes = {
         "/v1/workspaces": createWorkspace,
         "/v1/sync": sync,
         "/v1/join": join,
+        "/v1/wa/schedule": waSchedule,
+        "/v1/wa/test": waTest,
+        "/v1/wa/ack": waAck,
       };
       const handler = routes[url.pathname];
       if (!handler) return fail(404, "not found");
@@ -302,7 +382,7 @@ export default {
       await ensureSchema(env);
       const { value, error } = await readJsonBody(request);
       if (error) return fail(400, error);
-      return await handler(env, value);
+      return await handler(env, value, request);
     } catch (err) {
       console.error("sewa-track-sync error", err);
       return fail(500, "internal error");

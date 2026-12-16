@@ -1,0 +1,12 @@
+{
+  "name": "sewatrack-wa-gateway",
+  "private": true,
+  "version": "1.0.0",
+  "type": "commonjs",
+  "dependencies": {
+    "@whiskeysockets/baileys": "^6.7.18",
+    "https-proxy-agent": "^7.0.6",
+    "pino": "^9.6.0",
+    "qrcode": "^1.5.4"
+  }
+}

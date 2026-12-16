@@ -1218,29 +1218,13 @@ fun SettingsScreen(state: AppState, onBack: (() -> Unit)? = null) {
                 }
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
-                        Text("Kirim WA reminder otomatis, gratis", style = MaterialTheme.typography.bodyMedium)
+                        Text("Kirim WA reminder otomatis dari server", style = MaterialTheme.typography.bodyMedium)
                         Text(
-                            if (WaAutoSend.serviceEnabled(context))
-                                "Layanan otomatis aktif. Saat reminder bunyi, WhatsApp dibuka dan pesan terkirim sendiri, tanpa API berbayar."
-                            else
-                                "Butuh izin Aksesibilitas sekali: layanan SewaTrack menekan tombol kirim WhatsApp untuk reminder. HP harus tidak terkunci saat reminder bunyi.",
+                            "Reminder dikirim server lewat WhatsApp yang tertaut, tetap terkirim walau HP terkunci atau mati. Jadwal reminder diperbarui tiap sinkron. Butuh kode usaha dan nomor WA di atas.",
                             style = MaterialTheme.typography.bodySmall, color = Palette.Muted
                         )
                     }
                     Switch(checked = autoWa, onCheckedChange = { autoWa = it })
-                }
-                if (autoWa && !WaAutoSend.serviceEnabled(context)) {
-                    GhostButton("Aktifkan layanan otomatis") {
-                        saveSettings()
-                        try {
-                            context.startActivity(
-                                android.content.Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS)
-                            )
-                            message = "Di halaman Aksesibilitas, cari SewaTrack kirim WA otomatis, lalu nyalakan. Balik ke sini dan tes."
-                        } catch (e: Exception) {
-                            message = "Halaman Aksesibilitas tidak bisa dibuka otomatis, buka manual dari Pengaturan HP."
-                        }
-                    }
                 }
                 PrimaryButton("Simpan pengaturan") { saveSettings() }
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -1266,15 +1250,35 @@ fun SettingsScreen(state: AppState, onBack: (() -> Unit)? = null) {
                                     "- Telat: $telat transaksi\n\n" +
                                     "Kalau pesan ini sampai, reminder WA sudah benar. " +
                                     "Reminder pagi dikirim jam ${fmtMinute(reminderHour * 60)}, H-1 jam 19.00."
-                                try {
-                                    if (autoWa && WaAutoSend.serviceEnabled(context)) WaAutoSend.arm()
-                                    context.startActivity(Reminders.waIntent(ownerWa, text))
-                                    message = if (autoWa && WaAutoSend.serviceEnabled(context))
-                                        "WhatsApp dibuka, pesan tes terkirim otomatis."
-                                    else
-                                        "WhatsApp dibuka dengan pesan tes. Ketuk kirim di WhatsApp untuk menyelesaikan tes."
-                                } catch (e: Exception) {
-                                    message = "WhatsApp tidak bisa dibuka di HP ini."
+                                if (autoWa) {
+                                    if (data.settings.workspaceCode.isBlank()) {
+                                        message = "Buat kode usaha dulu di bawah, supaya server bisa mengirim reminder."
+                                    } else {
+                                        message = "Mengantrekan pesan tes ke server..."
+                                        scope.launch {
+                                            message = try {
+                                                val fresh = data.copy(
+                                                    settings = data.settings.copy(
+                                                        businessName = businessName.trim(),
+                                                        ownerWa = ownerWa.trim(),
+                                                        reminderHour = reminderHour,
+                                                        autoWa = true
+                                                    )
+                                                )
+                                                withContext(Dispatchers.IO) { Sync.waTest(fresh, text) }
+                                                "Pesan tes masuk antrean server. Harusnya sampai ke WhatsApp kamu dalam waktu sekitar semenit."
+                                            } catch (e: Exception) {
+                                                "Gagal mengantrekan tes: ${e.message}"
+                                            }
+                                        }
+                                    }
+                                } else {
+                                    try {
+                                        context.startActivity(Reminders.waIntent(ownerWa, text))
+                                        message = "WhatsApp dibuka dengan pesan tes. Ketuk kirim di WhatsApp untuk menyelesaikan tes."
+                                    } catch (e: Exception) {
+                                        message = "WhatsApp tidak bisa dibuka di HP ini."
+                                    }
                                 }
                             }
                         }
@@ -1293,7 +1297,7 @@ fun SettingsScreen(state: AppState, onBack: (() -> Unit)? = null) {
                     }
                 }
                 Text(
-                    "Tes memakai nomor dan jam yang sedang tampil di atas, sekalian disimpan. Dengan otomatis aktif, pesan terkirim sendiri. Tanpa otomatis, WhatsApp perlu satu ketuk kirim.",
+                    "Tes memakai nomor dan jam yang sedang tampil di atas, sekalian disimpan. Dengan otomatis aktif, tes dikirim server. Tanpa otomatis, WhatsApp dibuka dan perlu satu ketuk kirim.",
                     style = MaterialTheme.typography.bodySmall, color = Palette.Muted
                 )
 
