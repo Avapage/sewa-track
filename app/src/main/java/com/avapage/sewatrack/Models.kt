@@ -54,8 +54,7 @@ data class Item(
     val kind: ItemKind = ItemKind.SATUAN,
     val components: List<ItemComponent> = emptyList(),
     val updatedAt: Long = nowMs(),
-    val deleted: Boolean = false,
-    val stockOverride: Boolean = false
+    val deleted: Boolean = false
 ) {
     val isPaket: Boolean get() = kind == ItemKind.PAKET
     fun compositionSummary(): String =
@@ -137,7 +136,8 @@ data class Rental(
     val extensionFee: Long = 0L,
     val createdAt: Long = nowMs(),
     val updatedAt: Long = nowMs(),
-    val deleted: Boolean = false
+    val deleted: Boolean = false,
+    val stockOverride: Boolean = false
 ) {
     val days: Long get() = maxOf(1L, endDay - startDay)
     val subtotal: Long get() = lines.sumOf { it.qty * it.pricePerDay * days }
