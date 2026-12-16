@@ -71,9 +71,10 @@ import java.time.LocalDate
 import java.time.YearMonth
 
 @Composable
-fun RentalRow(rental: Rental, onDelete: (() -> Unit)? = null, onClick: () -> Unit) {
+fun RentalRow(rental: Rental, stockWarning: Boolean = false, onDelete: (() -> Unit)? = null, onClick: () -> Unit) {
     val (pillText, pillColors) = rentalPill(rental)
     val accent = when {
+        stockWarning -> Palette.Red
         rental.isOverdue() -> Palette.Red
         rental.status == RentalStatus.KELUAR && rental.endDay == today().toEpochDay() -> Palette.Gold
         rental.status == RentalStatus.BOOKING && rental.startDay == today().toEpochDay() -> Palette.Blue
@@ -116,6 +117,17 @@ fun RentalRow(rental: Rental, onDelete: (() -> Unit)? = null, onClick: () -> Uni
                 }
                 Spacer(Modifier.height(3.dp))
                 Text(rental.itemsSummary(), style = MaterialTheme.typography.bodyMedium, color = Palette.Ink)
+                if (stockWarning) {
+                    Spacer(Modifier.height(4.dp))
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        StatusPill("⚠ Stok kurang", Palette.Red, Palette.RedSoft)
+                        Spacer(Modifier.width(8.dp))
+                        Text(
+                            "ditambahkan dengan peringatan, cek detail",
+                            style = MaterialTheme.typography.bodySmall, color = Palette.Red
+                        )
+                    }
+                }
                 Spacer(Modifier.height(3.dp))
                 Text(
                     "${fmtDateShort(rental.startDay)} ${fmtMinute(rental.startMinute)} sampai ${fmtDateShort(rental.endDay)} ${fmtMinute(rental.endMinute)} • ${rental.days} hari • ${rental.method.label}" +
@@ -247,21 +259,21 @@ fun HariIniScreen(
         if (overdue.isNotEmpty()) {
             item { SectionTitle("Telat kembali", "${overdue.size} transaksi") }
             items(overdue, key = { it.id }) { r ->
-                RentalRow(r) { onOpenRental(r.id) }
+                RentalRow(r, stockWarning = data.hasStockConflict(r)) { onOpenRental(r.id) }
                 Spacer(Modifier.height(10.dp))
             }
         }
         if (outToday.isNotEmpty()) {
             item { SectionTitle("Keluar hari ini", "urut jam") }
             items(outToday, key = { it.id }) { r ->
-                RentalRow(r) { onOpenRental(r.id) }
+                RentalRow(r, stockWarning = data.hasStockConflict(r)) { onOpenRental(r.id) }
                 Spacer(Modifier.height(10.dp))
             }
         }
         if (dueToday.isNotEmpty()) {
             item { SectionTitle("Kembali hari ini", "urut jam") }
             items(dueToday, key = { it.id }) { r ->
-                RentalRow(r) { onOpenRental(r.id) }
+                RentalRow(r, stockWarning = data.hasStockConflict(r)) { onOpenRental(r.id) }
                 Spacer(Modifier.height(10.dp))
             }
         }
@@ -288,7 +300,7 @@ fun HariIniScreen(
         if (tomorrow.isNotEmpty()) {
             item { SectionTitle("Besok", "${tomorrow.size} agenda") }
             items(tomorrow, key = { it.id }) { r ->
-                RentalRow(r) { onOpenRental(r.id) }
+                RentalRow(r, stockWarning = data.hasStockConflict(r)) { onOpenRental(r.id) }
                 Spacer(Modifier.height(10.dp))
             }
         }
@@ -479,7 +491,7 @@ fun JadwalScreen(state: AppState, onOpenRental: (String) -> Unit) {
             item { Text("Tidak ada transaksi yang menyentuh tanggal ini.", color = Palette.Muted, style = MaterialTheme.typography.bodyMedium) }
         }
         items(dayRentals, key = { it.id }) { r ->
-            RentalRow(r) { onOpenRental(r.id) }
+            RentalRow(r, stockWarning = data.hasStockConflict(r)) { onOpenRental(r.id) }
             Spacer(Modifier.height(10.dp))
         }
         item { Spacer(Modifier.height(96.dp)) }
@@ -562,7 +574,7 @@ fun SewaListScreen(state: AppState, onOpenRental: (String) -> Unit, onNewRental:
             }
         }
         items(rentals, key = { it.id }) { r ->
-            RentalRow(r, onDelete = { deleteTarget = r }) { onOpenRental(r.id) }
+            RentalRow(r, stockWarning = data.hasStockConflict(r), onDelete = { deleteTarget = r }) { onOpenRental(r.id) }
             Spacer(Modifier.height(10.dp))
         }
         item { Spacer(Modifier.height(96.dp)) }
@@ -751,7 +763,7 @@ fun CustomerScreen(
                         }
                         history.take(5).forEach { r ->
                             Spacer(Modifier.height(10.dp))
-                            RentalRow(r) { onOpenRental(r.id) }
+                            RentalRow(r, stockWarning = data.hasStockConflict(r)) { onOpenRental(r.id) }
                         }
                     }
                 }
@@ -943,7 +955,7 @@ fun LaporanScreen(state: AppState, onOpenRental: (String) -> Unit) {
             }
         }
         items(unpaidList, key = { it.id }) { r ->
-            RentalRow(r) { onOpenRental(r.id) }
+            RentalRow(r, stockWarning = data.hasStockConflict(r)) { onOpenRental(r.id) }
             Spacer(Modifier.height(10.dp))
         }
         item { Spacer(Modifier.height(96.dp)) }

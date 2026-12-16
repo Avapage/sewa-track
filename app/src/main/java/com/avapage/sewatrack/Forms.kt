@@ -378,6 +378,7 @@ fun RentalForm(state: AppState, existing: Rental?, onBack: () -> Unit, onSaved: 
         mutableStateOf<Map<String, Int>>(existing?.lines?.associate { it.itemId to it.qty } ?: emptyMap())
     }
     var itemSearch by remember { mutableStateOf("") }
+    var showOverride by remember { mutableStateOf(false) }
 
     val days = maxOf(1L, endDay - startDay)
     val selectedLines = data.liveItems.filter { (qtyByItem[it.id] ?: 0) > 0 }.map { item ->
@@ -401,10 +402,11 @@ fun RentalForm(state: AppState, existing: Rental?, onBack: () -> Unit, onSaved: 
         val avail = data.minAvailable(item, startDay, endDay, existing?.id)
         if (line.qty > avail) "${item.name}: minta ${line.qty}, sisa di rentang tanggal itu $avail" else null
     }
-    val canSave = customerName.isNotBlank() && selectedLines.isNotEmpty() &&
-        endDay >= startDay && conflicts.isEmpty()
+    val canSaveBasic = customerName.isNotBlank() && selectedLines.isNotEmpty() &&
+        endDay >= startDay
+    val canSave = canSaveBasic && conflicts.isEmpty()
 
-    val saveRental: () -> Unit = {
+    val saveRental: (Boolean) -> Unit = { override ->
                 val matched = data.liveCustomers.firstOrNull {
                     it.name.equals(customerName.trim(), ignoreCase = true) ||
                         (phone.isNotBlank() && normalizeWa(it.phone) == normalizeWa(phone))
@@ -428,7 +430,8 @@ fun RentalForm(state: AppState, existing: Rental?, onBack: () -> Unit, onSaved: 
                     paidAmount = effectivePaid, guarantee = guarantee,
                     guaranteeNote = guaranteeNote.trim(),
                     depositAmount = if (guarantee == Guarantee.DEPOSIT) deposit else 0L,
-                    note = note.trim()
+                    note = note.trim(),
+                    stockOverride = override
                 )
                 state.upsertRental(rental)
                 onSaved(rental.id)
@@ -613,7 +616,7 @@ fun RentalForm(state: AppState, existing: Rental?, onBack: () -> Unit, onSaved: 
                         when {
                             customerName.isBlank() -> "Isi nama customer dulu."
                             selectedLines.isEmpty() -> "Pilih minimal satu barang."
-                            conflicts.isNotEmpty() -> "Stok tidak cukup di rentang tanggal itu."
+                            conflicts.isNotEmpty() -> "Stok tidak cukup di rentang tanggal itu. Bisa tetap disimpan dengan peringatan lewat tombol Tetap simpan."
                             else -> "Periksa tanggalnya."
                         },
                         color = Palette.Amber, style = MaterialTheme.typography.bodySmall
@@ -640,15 +643,65 @@ fun RentalForm(state: AppState, existing: Rental?, onBack: () -> Unit, onSaved: 
                 )
             }
             Button(
-                onClick = saveRental, enabled = canSave,
+                onClick = {
+                    if (conflicts.isNotEmpty()) showOverride = true else saveRental(false)
+                },
+                enabled = canSaveBasic,
                 shape = RoundedCornerShape(14.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = Palette.Green),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = if (conflicts.isNotEmpty()) Palette.Amber else Palette.Green
+                ),
                 modifier = Modifier.height(50.dp)
             ) {
-                Text(if (existing == null) "Simpan sewa" else "Simpan", style = MaterialTheme.typography.labelLarge)
+                Text(
+                    when {
+                        conflicts.isNotEmpty() -> "Tetap simpan"
+                        existing == null -> "Simpan sewa"
+                        else -> "Simpan"
+                    },
+                    style = MaterialTheme.typography.labelLarge
+                )
             }
         }
     }
+    }
+    if (showOverride) {
+        AlertDialog(
+            onDismissRequest = { showOverride = false },
+            title = { Text("Stok tidak cukup, tetap tambahkan?") },
+            text = {
+                Column {
+                    Text("Di rentang tanggal ini stoknya kurang:")
+                    Spacer(Modifier.height(8.dp))
+                    conflicts.forEach { Text("• $it", color = Palette.Red) }
+                    selectedLines.forEach { line ->
+                        val item = data.liveItems.firstOrNull { it.id == line.itemId }
+                        if (item != null && item.isPaket) {
+                            data.packageShortagesInRange(
+                                item, startDay, endDay, line.qty, existing?.id
+                            ).forEach {
+                                Text("  • " + it.describe(), color = Palette.Red)
+                            }
+                        }
+                    }
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        "Transaksi tetap disimpan dan diberi tanda peringatan stok kurang " +
+                            "di daftar sewa dan detailnya, supaya tidak lupa. " +
+                            "Pastikan barangnya memang bisa disiapkan sebelum tanggalnya."
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    showOverride = false
+                    saveRental(true)
+                }) { Text("Ya, tetap tambahkan", color = Palette.Amber) }
+            },
+            dismissButton = {
+                TextButton(onClick = { showOverride = false }) { Text("Batal") }
+            }
+        )
     }
 }
 
@@ -677,6 +730,32 @@ fun RentalDetail(
         item { TopBar(rental.customerName, rental.code, onBack) }
         item {
             Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                val stockConflicts = data.stockConflicts(rental)
+                if (stockConflicts.isNotEmpty()) {
+                    Column(
+                        Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp))
+                            .background(Palette.RedSoft)
+                            .border(1.dp, Palette.Red, RoundedCornerShape(14.dp))
+                            .padding(14.dp)
+                    ) {
+                        Text(
+                            "⚠ Peringatan: stok kurang di rentang tanggal ini",
+                            style = MaterialTheme.typography.titleMedium, color = Palette.Red
+                        )
+                        Spacer(Modifier.height(6.dp))
+                        stockConflicts.forEach {
+                            Text("• $it", style = MaterialTheme.typography.bodyMedium, color = Palette.Red)
+                        }
+                        Spacer(Modifier.height(6.dp))
+                        Text(
+                            if (rental.stockOverride)
+                                "Transaksi ini tetap ditambahkan dengan peringatan. Pastikan barangnya bisa disiapkan, atau ubah tanggal/jumlahnya."
+                            else
+                                "Stok jadi kurang karena transaksi lain. Pastikan barangnya bisa disiapkan, atau ubah tanggal/jumlahnya.",
+                            style = MaterialTheme.typography.bodySmall, color = Palette.Red
+                        )
+                    }
+                }
                 LedgerCard {
                     Column {
                         Row(verticalAlignment = Alignment.CenterVertically) {

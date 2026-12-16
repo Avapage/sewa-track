@@ -54,7 +54,8 @@ data class Item(
     val kind: ItemKind = ItemKind.SATUAN,
     val components: List<ItemComponent> = emptyList(),
     val updatedAt: Long = nowMs(),
-    val deleted: Boolean = false
+    val deleted: Boolean = false,
+    val stockOverride: Boolean = false
 ) {
     val isPaket: Boolean get() = kind == ItemKind.PAKET
     fun compositionSummary(): String =
@@ -255,6 +256,31 @@ data class AppData(
         val tightest = dates.minByOrNull { availableOn(item, it, excludeRentalId) } ?: dates.first()
         return packageShortages(item, tightest, desiredQty, excludeRentalId)
     }
+
+    /**
+     * Human-readable stock conflicts for a saved rental, recomputed live and
+     * excluding the rental itself. Used for the override warning in the list
+     * and detail: it clears by itself if stock later frees up.
+     */
+    fun stockConflicts(rental: Rental): List<String> {
+        if (rental.status == RentalStatus.BATAL || rental.status == RentalStatus.SELESAI) {
+            return emptyList()
+        }
+        return rental.lines.flatMap { line ->
+            val item = liveItems.firstOrNull { it.id == line.itemId }
+                ?: return@flatMap listOf("${line.itemName}: barang sudah dihapus")
+            val avail = minAvailable(item, rental.startDay, rental.endDay, rental.id)
+            if (line.qty <= avail) return@flatMap emptyList()
+            val head = "${item.name}: minta ${line.qty}, sisa $avail, kurang ${line.qty - avail}"
+            if (item.isPaket) {
+                listOf(head) + packageShortagesInRange(
+                    item, rental.startDay, rental.endDay, line.qty, rental.id
+                ).map { "  " + it.describe() }
+            } else listOf(head)
+        }
+    }
+
+    fun hasStockConflict(rental: Rental): Boolean = stockConflicts(rental).isNotEmpty()
 
     /** Lowest availability across the occupied range of a prospective rental. */
     fun minAvailable(item: Item, startDay: Long, endDay: Long, excludeRentalId: String? = null): Int {
