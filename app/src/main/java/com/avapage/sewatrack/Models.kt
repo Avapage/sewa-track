@@ -213,6 +213,49 @@ data class AppData(
         return item.totalQty - item.maintenanceQty - usedOn(item.id, date, excludeRentalId)
     }
 
+    data class Shortage(
+        val componentName: String,
+        val need: Int,
+        val available: Int,
+        val missing: Int
+    ) {
+        fun describe(): String =
+            "$componentName: butuh $need, sisa $available, kurang $missing"
+    }
+
+    /**
+     * Why a paket cannot be formed on [date]: every component whose remaining
+     * stock is below what [desiredQty] packages need, with the exact shortfall.
+     * Empty when the package can be formed, or when the item is not a paket.
+     */
+    fun packageShortages(
+        item: Item, date: LocalDate, desiredQty: Int = 1, excludeRentalId: String? = null
+    ): List<Shortage> {
+        if (!item.isPaket) return emptyList()
+        if (item.components.isEmpty()) {
+            return listOf(Shortage("Komponen paket", 1, 0, 1))
+        }
+        return item.components.mapNotNull { comp ->
+            val component = liveItems.firstOrNull { it.id == comp.itemId }
+            val need = comp.qtyPerUnit * desiredQty.coerceAtLeast(1)
+            val avail = if (component == null) 0
+                else availableOn(component, date, excludeRentalId)
+            if (avail >= need) null
+            else Shortage(component?.name ?: "Komponen terhapus", need, avail, need - avail)
+        }
+    }
+
+    /** Shortages on the tightest date of a rental range, for the booking form. */
+    fun packageShortagesInRange(
+        item: Item, startDay: Long, endDay: Long,
+        desiredQty: Int = 1, excludeRentalId: String? = null
+    ): List<Shortage> {
+        val dates = occupiedDates(startDay, endDay)
+        if (dates.isEmpty()) return packageShortages(item, today(), desiredQty, excludeRentalId)
+        val tightest = dates.minByOrNull { availableOn(item, it, excludeRentalId) } ?: dates.first()
+        return packageShortages(item, tightest, desiredQty, excludeRentalId)
+    }
+
     /** Lowest availability across the occupied range of a prospective rental. */
     fun minAvailable(item: Item, startDay: Long, endDay: Long, excludeRentalId: String? = null): Int {
         val dates = occupiedDates(startDay, endDay)

@@ -509,6 +509,7 @@ fun RentalForm(state: AppState, existing: Rental?, onBack: () -> Unit, onSaved: 
                     val qty = qtyByItem[item.id] ?: 0
                     val avail = data.minAvailable(item, startDay, endDay, existing?.id)
                     LedgerCard {
+                      Column {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Column(Modifier.weight(1f)) {
                                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -540,6 +541,15 @@ fun RentalForm(state: AppState, existing: Rental?, onBack: () -> Unit, onSaved: 
                                 min = 0, max = if (item.isPaket) 999 else item.totalQty
                             )
                         }
+                        if (item.isPaket && avail < maxOf(1, qty)) {
+                            ShortageLines(
+                                data.packageShortagesInRange(
+                                    item, startDay, endDay, maxOf(1, qty), existing?.id
+                                ),
+                                desiredQty = maxOf(1, qty)
+                            )
+                        }
+                      }
                     }
                 }
                 conflicts.forEach {

@@ -377,3 +377,25 @@ fun ReportTotalRule() {
     Spacer(Modifier.height(2.dp))
     Box(Modifier.fillMaxWidth().height(2.dp).background(Palette.Ink))
 }
+
+
+@Composable
+fun ShortageLines(shortages: List<AppData.Shortage>, desiredQty: Int = 1) {
+    if (shortages.isEmpty()) return
+    Column(
+        Modifier.fillMaxWidth().padding(top = 6.dp)
+            .clip(RoundedCornerShape(10.dp)).background(Palette.RedSoft)
+            .padding(horizontal = 10.dp, vertical = 8.dp)
+    ) {
+        Text(
+            if (desiredQty > 1) "Kurang untuk $desiredQty paket:" else "Paket belum bisa dibentuk, kurang:",
+            style = MaterialTheme.typography.labelLarge, color = Palette.Red
+        )
+        shortages.forEach { shortage ->
+            Text(
+                "• " + shortage.describe(),
+                style = MaterialTheme.typography.bodySmall, color = Palette.Red
+            )
+        }
+    }
+}

@@ -446,7 +446,8 @@ fun JadwalScreen(state: AppState, onOpenRental: (String) -> Unit) {
                     Column {
                         data.liveItems.forEach { item ->
                             val avail = data.availableOn(item, selected)
-                            Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Column(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
+                            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                                 Column(Modifier.weight(1f)) {
                                     Text(item.name, style = MaterialTheme.typography.bodyMedium)
                                     Text(
@@ -463,6 +464,10 @@ fun JadwalScreen(state: AppState, onOpenRental: (String) -> Unit) {
                                     when { avail <= 0 -> Palette.Red; avail <= 2 -> Palette.Amber; else -> Palette.Green },
                                     when { avail <= 0 -> Palette.RedSoft; avail <= 2 -> Palette.AmberSoft; else -> Palette.GreenSoft }
                                 )
+                            }
+                            if (item.isPaket && avail <= 0) {
+                                ShortageLines(data.packageShortages(item, selected))
+                            }
                             }
                         }
                     }
@@ -625,6 +630,7 @@ fun BarangScreen(state: AppState, onAddItem: () -> Unit, onEditItem: (String) ->
             val availToday = data.availableOn(item, today())
             val out = data.outToday(item)
             LedgerCard(onClick = { onEditItem(item.id) }) {
+              Column {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Box(
                         Modifier.size(46.dp).clip(RoundedCornerShape(12.dp)).background(Palette.GreenSoft),
@@ -661,6 +667,10 @@ fun BarangScreen(state: AppState, onAddItem: () -> Unit, onEditItem: (String) ->
                         when { availToday <= 0 -> Palette.RedSoft; availToday <= 2 -> Palette.AmberSoft; else -> Palette.GreenSoft }
                     )
                 }
+                if (item.isPaket && availToday <= 0) {
+                    ShortageLines(data.packageShortages(item, today()))
+                }
+              }
             }
             Spacer(Modifier.height(10.dp))
         }
