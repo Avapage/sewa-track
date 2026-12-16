@@ -1216,6 +1216,55 @@ fun SettingsScreen(state: AppState, onBack: (() -> Unit)? = null) {
                     QtyStepper(reminderHour, { reminderHour = it }, min = 0, max = 23)
                 }
                 PrimaryButton("Simpan pengaturan") { saveSettings() }
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Box(Modifier.weight(1f)) {
+                        GhostButton("Tes kirim WA reminder") {
+                            if (ownerWa.isBlank()) {
+                                message = "Isi nomor WA saya sendiri dulu, lalu tes lagi."
+                            } else {
+                                saveSettings()
+                                val t = today()
+                                val keluar = data.liveRentals.count {
+                                    it.status == RentalStatus.BOOKING && it.startDay == t.toEpochDay()
+                                }
+                                val kembali = data.liveRentals.count {
+                                    it.status == RentalStatus.KELUAR && it.endDay == t.toEpochDay()
+                                }
+                                val telat = data.liveRentals.count { it.isOverdue() }
+                                val text = "Tes reminder ${businessName.trim().ifBlank { "SewaTrack" }}\n" +
+                                    "${fmtTimestamp(nowMs())}\n\n" +
+                                    "Agenda hari ini:\n" +
+                                    "- Keluar: $keluar transaksi\n" +
+                                    "- Kembali: $kembali transaksi\n" +
+                                    "- Telat: $telat transaksi\n\n" +
+                                    "Kalau pesan ini sampai, reminder WA sudah benar. " +
+                                    "Reminder pagi dikirim jam ${fmtMinute(reminderHour * 60)}, H-1 jam 19.00."
+                                try {
+                                    context.startActivity(Reminders.waIntent(ownerWa, text))
+                                    message = "WhatsApp dibuka dengan pesan tes. Ketuk kirim di WhatsApp untuk menyelesaikan tes."
+                                } catch (e: Exception) {
+                                    message = "WhatsApp tidak bisa dibuka di HP ini."
+                                }
+                            }
+                        }
+                    }
+                    Box(Modifier.weight(1f)) {
+                        GhostButton("Tes notifikasi") {
+                            saveSettings()
+                            Reminders.notify(
+                                context, 999,
+                                "Tes reminder SewaTrack",
+                                "Notifikasi reminder bekerja. Ketuk Kirim ke WA saya untuk tes pesan WhatsApp.",
+                                "Tes reminder ${businessName.trim().ifBlank { "SewaTrack" }} ${fmtTimestamp(nowMs())}"
+                            )
+                            message = "Notifikasi tes dikirim. Cek panel notifikasi HP."
+                        }
+                    }
+                }
+                Text(
+                    "Tes memakai nomor dan jam yang sedang tampil di atas, sekalian disimpan. WhatsApp tetap perlu satu ketuk kirim di aplikasi WhatsApp.",
+                    style = MaterialTheme.typography.bodySmall, color = Palette.Muted
+                )
 
                 SectionTitle("Sinkron multi HP")
                 if (data.settings.workspaceCode.isBlank()) {
