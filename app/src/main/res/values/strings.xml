@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">SewaTrack</string>
+    <string name="wa_auto_send_desc">Menekan tombol kirim WhatsApp untuk reminder SewaTrack yang dibuka otomatis, supaya pesan reminder terkirim tanpa ketuk manual.</string>
+</resources>

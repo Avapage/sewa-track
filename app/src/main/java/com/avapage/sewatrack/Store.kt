@@ -15,6 +15,7 @@ object Json {
         put("businessName", s.businessName)
         put("ownerWa", s.ownerWa)
         put("reminderHour", s.reminderHour)
+        put("autoWa", s.autoWa)
         put("ongkosCompanyPercent", s.ongkosCompanyPercent)
         put("workspaceCode", s.workspaceCode)
         put("syncKey", s.syncKey)
@@ -26,6 +27,7 @@ object Json {
         businessName = o.optString("businessName"),
         ownerWa = o.optString("ownerWa"),
         reminderHour = o.optInt("reminderHour", 7),
+        autoWa = o.optBoolean("autoWa", false),
         ongkosCompanyPercent = o.optInt("ongkosCompanyPercent", 50),
         workspaceCode = o.optString("workspaceCode"),
         syncKey = o.optString("syncKey"),

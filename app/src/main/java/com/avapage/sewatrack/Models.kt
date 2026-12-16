@@ -36,6 +36,7 @@ data class Settings(
     val businessName: String = "",
     val ownerWa: String = "",
     val reminderHour: Int = 7,
+    val autoWa: Boolean = false,
     val ongkosCompanyPercent: Int = 50,
     val workspaceCode: String = "",
     val syncKey: String = "",

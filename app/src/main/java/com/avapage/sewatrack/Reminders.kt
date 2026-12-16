@@ -182,13 +182,34 @@ object Reminders {
 
 class ReminderReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
+        val waText = intent.getStringExtra("wa") ?: ""
         Reminders.notify(
             context,
             intent.getIntExtra("id", 0),
             intent.getStringExtra("title") ?: "Reminder persewaan",
             intent.getStringExtra("body") ?: "",
-            intent.getStringExtra("wa") ?: ""
+            waText
         )
+        // Free automation: open WhatsApp prefilled and let the accessibility
+        // service tap send, when the owner enabled it on this phone.
+        try {
+            val f = File(context.filesDir, "sewatrack-data.json")
+            if (f.exists() && waText.isNotBlank()) {
+                val settings = JSONObject(f.readText()).optJSONObject("settings")
+                val autoWa = settings?.optBoolean("autoWa", false) ?: false
+                val ownerWa = settings?.optString("ownerWa") ?: ""
+                if (autoWa && ownerWa.isNotBlank() && WaAutoSend.serviceEnabled(context)) {
+                    WaAutoSend.arm()
+                    context.startActivity(
+                        Reminders.waIntent(ownerWa, waText).apply {
+                            flags = Intent.FLAG_ACTIVITY_NEW_TASK
+                        }
+                    )
+                }
+            }
+        } catch (e: Exception) {
+            // Notification above is the fallback.
+        }
     }
 }
 
