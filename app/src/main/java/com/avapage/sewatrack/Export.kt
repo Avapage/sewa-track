@@ -298,6 +298,31 @@ object Export {
             canvas.drawText("$number.  $name", left, y, sectionPaint); y += 7f
             canvas.drawLine(left, y, right, y, linePaint); y += 18f
         }
+        // Word wrap like a word processor table cell: text flows to the next
+        // line inside its column instead of being cut or overlapping neighbours.
+        fun wrap(text: String, paint: Paint, maxWidth: Float): List<String> {
+            val lines = mutableListOf<String>()
+            var current = ""
+            for (word in text.split(" ")) {
+                var w = word
+                while (paint.measureText(w) > maxWidth && w.length > 1) {
+                    var cut = w.length - 1
+                    while (cut > 1 && paint.measureText(w.substring(0, cut)) > maxWidth) cut--
+                    if (current.isNotEmpty()) { lines.add(current); current = "" }
+                    lines.add(w.substring(0, cut))
+                    w = w.substring(cut)
+                }
+                val candidate = if (current.isEmpty()) w else "$current $w"
+                if (paint.measureText(candidate) <= maxWidth) {
+                    current = candidate
+                } else {
+                    if (current.isNotEmpty()) lines.add(current)
+                    current = w
+                }
+            }
+            if (current.isNotEmpty()) lines.add(current)
+            return lines.ifEmpty { listOf("") }
+        }
         fun clip(text: String, paint: Paint, maxWidth: Float): String {
             var t = text
             while (t.isNotEmpty() && paint.measureText(t) > maxWidth) t = t.dropLast(1)
@@ -374,49 +399,80 @@ object Export {
         ); y += 13f
         canvas.drawText("karena wajib dikembalikan saat barang kembali.", left, y, small); y += 24f
 
-        ensure(90f)
-        canvas.drawText("Dibuat oleh,", right - 150f, y, ink); y += 52f
-        canvas.drawLine(right - 150f, y, right, y, linePaint); y += 15f
-        canvas.drawText(business.ifBlank { "SewaTrack" }, right - 150f, y, small)
-
         // Appendix: transaction detail, still portrait and aligned.
+        // The signature block closes the report after the appendix totals,
+        // so no near-blank page is created between summary and appendix.
         newPage()
         canvas.drawText("LAMPIRAN: RINCIAN TRANSAKSI", pageWidth / 2f, y, subtitle); y += 18f
         canvas.drawText("Periode: $periodLabel", pageWidth / 2f, y, center); y += 16f
         canvas.drawLine(left, y, right, y, rulePaint); y += 20f
-        val cKode = left
-        val cCustomer = left + 78f
-        val cBarang = left + 178f
-        val cTotal = left + 392f
+        // Fixed table columns that exactly fill the text width, Word style:
+        // every cell wraps inside its own column, amounts right aligned.
+        val colWidths = listOf(78f, 84f, 145f, 80f, 80f)
+        val colX = mutableListOf<Float>()
+        var acc = left
+        for (w in colWidths) { colX.add(acc); acc += w }
+        val cellPad = 4f
+        val lineHeight = 15f
         fun tableHeader() {
-            canvas.drawText("Kode", cKode, y, bold)
-            canvas.drawText("Customer", cCustomer, y, bold)
-            canvas.drawText("Barang", cBarang, y, bold)
-            canvas.drawText("Total", cTotal, y, amountBold)
-            canvas.drawText("Sisa", right, y, amountBold)
-            y += 7f
-            canvas.drawLine(left, y, right, y, linePaint); y += 17f
+            val top = y - 14f
+            val headers = listOf("Kode", "Customer", "Barang", "Total", "Sisa")
+            headers.forEachIndexed { i, h ->
+                if (i >= 3) {
+                    canvas.drawText(h, colX[i] + colWidths[i] - cellPad, y, amountBold)
+                } else {
+                    canvas.drawText(h, colX[i] + cellPad, y, bold)
+                }
+            }
+            y += 6f
+            canvas.drawLine(left, y, right, y, rulePaint)
+            for (x in colX) canvas.drawLine(x, top, x, y, linePaint)
+            canvas.drawLine(right, top, right, y, linePaint)
+            canvas.drawLine(left, top, right, top, linePaint)
+            y += 17f
         }
         tableHeader()
         for (r in rentals) {
-            if (y > pageHeight - 70f) { newPage(); tableHeader() }
-            canvas.drawText(clip(r.code, ink, 72f), cKode, y, ink)
-            canvas.drawText(clip(r.customerName, ink, 94f), cCustomer, y, ink)
-            canvas.drawText(clip(r.itemsDetailSummary(), ink, 200f), cBarang, y, ink)
-            canvas.drawText(fmtRpShort(r.total), cTotal, y, amountPaint)
-            canvas.drawText(fmtRpShort(r.sisa), right, y, amountPaint)
-            y += 16f
-            canvas.drawText(
-                "${fmtDateShort(r.startDay)} sampai ${fmtDateShort(r.endDay)}  •  ${r.method.label}  •  ${r.status.label}",
-                cCustomer, y, small
-            )
-            y += 15f
+            val kodeLines = wrap(r.code, ink, colWidths[0] - cellPad * 2)
+            val customerLines = wrap(r.customerName, ink, colWidths[1] - cellPad * 2) +
+                wrap(
+                    "${fmtDateShort(r.startDay)} sampai ${fmtDateShort(r.endDay)}",
+                    ink, colWidths[1] - cellPad * 2
+                ) +
+                wrap("${r.method.label} • ${r.status.label}", ink, colWidths[1] - cellPad * 2)
+            val barangLines = wrap(r.itemsDetailSummary(), ink, colWidths[2] - cellPad * 2)
+            val rowLines = maxOf(kodeLines.size, customerLines.size, barangLines.size)
+            val rowHeight = rowLines * lineHeight + 8f
+            if (y + rowHeight > pageHeight - 56f) { newPage(); tableHeader() }
+            val rowTop = y - 12f
+            kodeLines.forEachIndexed { i, line ->
+                canvas.drawText(line, colX[0] + cellPad, y + i * lineHeight, ink)
+            }
+            customerLines.forEachIndexed { i, line ->
+                canvas.drawText(line, colX[1] + cellPad, y + i * lineHeight, ink)
+            }
+            barangLines.forEachIndexed { i, line ->
+                canvas.drawText(line, colX[2] + cellPad, y + i * lineHeight, ink)
+            }
+            canvas.drawText(fmtRp(r.total), colX[3] + colWidths[3] - cellPad, y, amountPaint)
+            canvas.drawText(fmtRp(r.sisa), right - cellPad, y, amountPaint)
+            y += rowHeight
+            val rowBottom = y - 4f
+            canvas.drawLine(left, rowBottom, right, rowBottom, linePaint)
+            for (x in colX) canvas.drawLine(x, rowTop, x, rowBottom, linePaint)
+            canvas.drawLine(right, rowTop, right, rowBottom, linePaint)
+            y += 13f
         }
-        y += 6f
-        canvas.drawLine(left, y, right, y, rulePaint); y += 20f
+        y += 4f
         row("Total nilai sewa", fmtRp(total), isBold = true)
         row("Sudah diterima", fmtRp(paid))
         row("Sisa tagihan", fmtRp(sisa), isBold = true)
+
+        ensure(96f)
+        y += 18f
+        canvas.drawText("Dibuat oleh,", right - 170f, y, ink); y += 56f
+        canvas.drawLine(right - 170f, y, right, y, linePaint); y += 17f
+        canvas.drawText(business.ifBlank { "SewaTrack" }, right - 170f, y, ink); y += 6f
 
         footer()
         doc.finishPage(page)
