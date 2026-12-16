@@ -826,7 +826,7 @@ fun LaporanScreen(state: AppState, onOpenRental: (String) -> Unit) {
 
     LazyColumn(Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
         item {
-            TopBar("Laporan keuangan", label)
+            TopBar("Laporan keuangan", "$label • ${fmtTimestamp(nowMs())}")
             ChoiceChips(listOf("7 hari", "Bulan ini", "Semua"), period) { period = it }
             Spacer(Modifier.height(14.dp))
 

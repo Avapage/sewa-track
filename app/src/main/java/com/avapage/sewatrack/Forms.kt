@@ -802,6 +802,10 @@ fun RentalDetail(
                         )
                         if (rental.address.isNotBlank()) KvRow("Alamat", rental.address)
                         if (rental.note.isNotBlank()) KvRow("Catatan", rental.note)
+                        KvRow("Transaksi dibuat", fmtTimestamp(rental.createdAt))
+                        if (rental.updatedAt > rental.createdAt) {
+                            KvRow("Terakhir diubah", fmtTimestamp(rental.updatedAt))
+                        }
                     }
                 }
 

@@ -323,6 +323,16 @@ fun fmtDateShort(day: Long): String = LocalDate.ofEpochDay(day).format(dateShort
 fun fmtMonth(date: LocalDate): String = date.format(monthFmt)
 fun fmtMinute(minute: Int): String = String.format(Locale.US, "%02d.%02d", minute / 60, minute % 60)
 
+private val timestampFmt = java.time.format.DateTimeFormatter.ofPattern(
+    "d MMM yyyy HH.mm.ss", Locale("id", "ID")
+)
+
+/** Full timestamp with seconds, in the phone timezone, e.g. 17 Des 2026 00.19.45. */
+fun fmtTimestamp(ms: Long): String =
+    java.time.Instant.ofEpochMilli(ms)
+        .atZone(java.time.ZoneId.systemDefault())
+        .format(timestampFmt)
+
 fun fmtRp(value: Long): String {
     val neg = value < 0
     val digits = kotlin.math.abs(value).toString()

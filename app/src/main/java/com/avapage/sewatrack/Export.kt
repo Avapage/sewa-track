@@ -137,6 +137,7 @@ object Export {
         sRowXml(listOf(business.ifBlank { "SewaTrack" }.uppercase()), bold = true)
         sRowXml(listOf("LAPORAN KEUANGAN"), bold = true)
         sRowXml(listOf("Periode: $periodLabel"))
+        sRowXml(listOf("Dibuat", fmtTimestamp(System.currentTimeMillis())))
         sRowXml(listOf("Jumlah transaksi", rentals.size))
         sRowXml(listOf(""))
         sRowXml(listOf("I. RINGKASAN"), bold = true)
@@ -341,7 +342,7 @@ object Export {
         canvas.drawText(business.ifBlank { "SewaTrack" }.uppercase(), pageWidth / 2f, y, title); y += 22f
         canvas.drawText("LAPORAN KEUANGAN", pageWidth / 2f, y, subtitle); y += 18f
         canvas.drawText("Periode: $periodLabel  •  ${rentals.size} transaksi", pageWidth / 2f, y, center); y += 15f
-        canvas.drawText("Dibuat ${fmtDate(LocalDate.now().toEpochDay())}", pageWidth / 2f, y, center); y += 16f
+        canvas.drawText("Dibuat ${fmtTimestamp(System.currentTimeMillis())}", pageWidth / 2f, y, center); y += 16f
         canvas.drawLine(left, y, right, y, rulePaint); y += 3f
         canvas.drawLine(left, y, right, y, linePaint); y += 8f
 
