@@ -781,7 +781,12 @@ fun RentalDetail(
                                         )
                                     }
                                 }
-                                Text(fmtRp(line.qty * line.pricePerDay * rental.days), fontFamily = Tabular, style = MaterialTheme.typography.bodyMedium)
+                                Spacer(Modifier.width(12.dp))
+                                Text(
+                                    fmtRp(line.qty * line.pricePerDay * rental.days),
+                                    fontFamily = Tabular, style = MaterialTheme.typography.bodyMedium,
+                                    textAlign = androidx.compose.ui.text.style.TextAlign.End
+                                )
                             }
                         }
                         HorizontalDivider(color = Palette.Line, modifier = Modifier.padding(vertical = 8.dp))

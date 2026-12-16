@@ -146,9 +146,11 @@ fun RentalRow(rental: Rental, stockWarning: Boolean = false, onDelete: (() -> Un
                         fontFamily = Tabular, modifier = Modifier.weight(1f)
                     )
                     if (rental.guarantee != Guarantee.NONE) {
+                        Spacer(Modifier.width(12.dp))
                         Text(
                             "Jaminan ${rental.guarantee.label}",
-                            style = MaterialTheme.typography.bodySmall, color = Palette.Amber
+                            style = MaterialTheme.typography.bodySmall, color = Palette.Amber,
+                            textAlign = androidx.compose.ui.text.style.TextAlign.End
                         )
                     }
                 }
@@ -471,6 +473,7 @@ fun JadwalScreen(state: AppState, onOpenRental: (String) -> Unit) {
                                         style = MaterialTheme.typography.bodySmall, color = Palette.Muted
                                     )
                                 }
+                                Spacer(Modifier.width(10.dp))
                                 StatusPill(
                                     if (item.isPaket) "bisa $avail paket" else "sisa $avail",
                                     when { avail <= 0 -> Palette.Red; avail <= 2 -> Palette.Amber; else -> Palette.Green },
@@ -673,6 +676,7 @@ fun BarangScreen(state: AppState, onAddItem: () -> Unit, onEditItem: (String) ->
                             style = MaterialTheme.typography.bodySmall, color = Palette.Muted
                         )
                     }
+                    Spacer(Modifier.width(10.dp))
                     StatusPill(
                         if (item.isPaket) "bisa $availToday paket" else "sisa hari ini $availToday",
                         when { availToday <= 0 -> Palette.Red; availToday <= 2 -> Palette.Amber; else -> Palette.Green },
@@ -908,18 +912,48 @@ fun LaporanScreen(state: AppState, onOpenRental: (String) -> Unit) {
             SectionTitle("Per metode")
             LedgerCard {
                 Column {
+                    // Fixed columns so every number lines up: Metode | Trx | Nilai | Ongkos
+                    Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text("Metode", style = MaterialTheme.typography.labelLarge, color = Palette.Muted, modifier = Modifier.weight(1f))
+                        Text("Trx", style = MaterialTheme.typography.labelLarge, color = Palette.Muted,
+                            textAlign = androidx.compose.ui.text.style.TextAlign.Center, modifier = Modifier.width(36.dp))
+                        Text("Nilai", style = MaterialTheme.typography.labelLarge, color = Palette.Muted,
+                            textAlign = androidx.compose.ui.text.style.TextAlign.End, modifier = Modifier.width(96.dp))
+                        Text("Ongkos", style = MaterialTheme.typography.labelLarge, color = Palette.Muted,
+                            textAlign = androidx.compose.ui.text.style.TextAlign.End, modifier = Modifier.width(96.dp))
+                    }
+                    HorizontalDivider(color = Palette.Line)
                     byMethod.forEach { (method, list) ->
                         val methodOngkos = list.sumOf { it.ongkos }
                         val (mCompany, mDriver) = ongkosSplit(methodOngkos, companyPercent)
-                        KvRow(
-                            "${method.label} (${list.size} transaksi)",
-                            "${fmtRp(list.sumOf { it.total })} \u2022 ongkos ${fmtRp(methodOngkos)}"
-                        )
+                        Row(Modifier.fillMaxWidth().padding(vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Text(method.label, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+                            Text(list.size.toString(), style = MaterialTheme.typography.bodyMedium, fontFamily = Tabular,
+                                textAlign = androidx.compose.ui.text.style.TextAlign.Center, modifier = Modifier.width(36.dp))
+                            Text(fmtRp(list.sumOf { it.total }), style = MaterialTheme.typography.bodyMedium, fontFamily = Tabular,
+                                textAlign = androidx.compose.ui.text.style.TextAlign.End, modifier = Modifier.width(96.dp))
+                            Text(fmtRp(methodOngkos), style = MaterialTheme.typography.bodyMedium, fontFamily = Tabular,
+                                textAlign = androidx.compose.ui.text.style.TextAlign.End, modifier = Modifier.width(96.dp))
+                        }
                         if (methodOngkos > 0) {
-                            KvRow(
-                                "  ongkos perusahaan / driver",
-                                "${fmtRp(mCompany)} / ${fmtRp(mDriver)}"
-                            )
+                            Row(Modifier.fillMaxWidth().padding(vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Text("    ongkos perusahaan $companyPercent%", style = MaterialTheme.typography.bodySmall,
+                                    color = Palette.Muted, modifier = Modifier.weight(1f))
+                                Spacer(Modifier.width(36.dp))
+                                Spacer(Modifier.width(96.dp))
+                                Text(fmtRp(mCompany), style = MaterialTheme.typography.bodySmall, color = Palette.Green,
+                                    fontFamily = Tabular, textAlign = androidx.compose.ui.text.style.TextAlign.End,
+                                    modifier = Modifier.width(96.dp))
+                            }
+                            Row(Modifier.fillMaxWidth().padding(vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Text("    ongkos driver $driverPercent%", style = MaterialTheme.typography.bodySmall,
+                                    color = Palette.Muted, modifier = Modifier.weight(1f))
+                                Spacer(Modifier.width(36.dp))
+                                Spacer(Modifier.width(96.dp))
+                                Text(fmtRp(mDriver), style = MaterialTheme.typography.bodySmall, color = Palette.Blue,
+                                    fontFamily = Tabular, textAlign = androidx.compose.ui.text.style.TextAlign.End,
+                                    modifier = Modifier.width(96.dp))
+                            }
                         }
                     }
                 }

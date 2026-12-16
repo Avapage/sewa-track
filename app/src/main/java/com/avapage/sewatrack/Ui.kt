@@ -310,12 +310,16 @@ fun KvRow(label: String, value: String, bold: Boolean = false, valueColor: Color
         Modifier.fillMaxWidth().padding(vertical = 3.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Text(label, style = MaterialTheme.typography.bodyMedium, color = Palette.Muted, modifier = Modifier.weight(1f))
+        Text(
+            label, style = MaterialTheme.typography.bodyMedium, color = Palette.Muted,
+            modifier = Modifier.weight(1f).padding(end = 16.dp)
+        )
         Text(
             value,
             style = if (bold) MaterialTheme.typography.titleMedium else MaterialTheme.typography.bodyMedium,
             color = valueColor, fontFamily = Tabular,
-            textAlign = androidx.compose.ui.text.style.TextAlign.End
+            textAlign = androidx.compose.ui.text.style.TextAlign.End,
+            modifier = Modifier.widthIn(max = 190.dp)
         )
     }
 }
