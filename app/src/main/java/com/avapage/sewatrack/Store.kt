@@ -238,6 +238,7 @@ class AppState(private val context: Context) {
         private set
     var syncing: Boolean by mutableStateOf(false)
     var syncMessage: String by mutableStateOf("")
+    var supabaseToken: String by mutableStateOf("")
     private val mainHandler = Handler(Looper.getMainLooper())
     private var autoSyncRunnable: Runnable? = null
     @Volatile private var suppressAutoSync = false

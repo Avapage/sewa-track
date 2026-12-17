@@ -93,6 +93,25 @@ sealed interface Route {
 }
 
 class MainActivity : ComponentActivity() {
+    private var appState: AppState? = null
+
+    override fun onNewIntent(intent: android.content.Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        appState?.let { handleAuthIntent(intent, it) }
+    }
+
+    private fun handleAuthIntent(intent: android.content.Intent?, state: AppState) {
+        val data = intent?.data ?: return
+        if (data.scheme != "sewatrack" || data.host != "auth-callback") return
+        val fragment = data.fragment ?: return
+        val token = fragment.split("&")
+            .firstOrNull { it.startsWith("access_token=") }
+            ?.substringAfter("access_token=")
+            ?.let { java.net.URLDecoder.decode(it, "UTF-8") }
+        if (!token.isNullOrBlank()) state.supabaseToken = token
+    }
+
     private val notificationPermission =
         registerForActivityResult(ActivityResultContracts.RequestPermission()) { }
 
@@ -105,6 +124,8 @@ class MainActivity : ComponentActivity() {
             notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
         }
         val state = AppState(applicationContext)
+        appState = state
+        handleAuthIntent(intent, state)
         Reminders.reschedule(applicationContext, state.data)
         SyncWorker.enqueue(applicationContext)
         setContent {
@@ -501,6 +522,44 @@ fun MenuRow(
 @Composable
 fun Onboarding(state: AppState) {
     val scope = rememberCoroutineScope()
+    val context = LocalContext.current
+    var legacyAccount by remember { mutableStateOf<Sync.Account?>(null) }
+
+    // Returning from Google sign-in through the deep link.
+    LaunchedEffect(state.supabaseToken) {
+        val token = state.supabaseToken
+        if (token.isBlank() || !Supabase.configured) return@LaunchedEffect
+        busy = true
+        try {
+            val session = withContext(Dispatchers.IO) { Supabase.me(token) }
+            when {
+                session.code.isNotBlank() && session.syncKey.isNotBlank() -> {
+                    finish(
+                        Sync.Account(session.code, session.syncKey, session.businessName),
+                        Role.OWNER, session.email
+                    )
+                }
+                legacyAccount != null -> {
+                    val legacy = legacyAccount!!
+                    withContext(Dispatchers.IO) {
+                        Supabase.saveWorkspace(session, legacy.code, legacy.syncKey, legacy.businessName)
+                    }
+                    finish(legacy, Role.OWNER, session.email)
+                }
+                else -> {
+                    error = "Akun Google ${session.email} belum terhubung ke usaha. " +
+                        "Pilih Owner lama untuk memasukkan kode usaha lama, atau Sign up untuk usaha baru."
+                    screen = 6
+                    busy = false
+                }
+            }
+        } catch (e: Exception) {
+            error = e.message ?: "Sign in Google gagal."
+            busy = false
+        } finally {
+            state.supabaseToken = ""
+        }
+    }
     // 0 pilih, 1 sign in, 2 sign up, 3 guest, 4 karyawan undangan, 5 lupa password
     var screen by remember { mutableStateOf(0) }
     var businessName by remember { mutableStateOf("") }
@@ -604,6 +663,18 @@ fun Onboarding(state: AppState) {
 
                 when (screen) {
                     0 -> {
+                        if (Supabase.configured) {
+                            PrimaryButton("Sign in with Google", enabled = !busy) {
+                                if (memberName.isBlank()) memberName = "Owner"
+                                context.startActivity(
+                                    android.content.Intent(
+                                        android.content.Intent.ACTION_VIEW,
+                                        android.net.Uri.parse(Supabase.googleAuthorizeUrl())
+                                    )
+                                )
+                            }
+                            Spacer(Modifier.height(12.dp))
+                        }
                         PrimaryButton("Sign in", enabled = !busy) { screen = 1; error = "" }
                         Spacer(Modifier.height(12.dp))
                         GhostButton("Sign up, buat akun usaha baru") { screen = 2; error = "" }
@@ -611,6 +682,8 @@ fun Onboarding(state: AppState) {
                         GhostButton("Continue as guest, tanpa akun") { screen = 3; error = "" }
                         Spacer(Modifier.height(12.dp))
                         GhostButton("Saya karyawan, punya kode undangan") { screen = 4; error = "" }
+                        Spacer(Modifier.height(12.dp))
+                        GhostButton("Owner lama, punya kode usaha lama") { screen = 6; error = "" }
                         Spacer(Modifier.height(16.dp))
                         Text(
                             "Sign in cukup email dan password, tidak perlu kode panjang. " +
@@ -637,10 +710,19 @@ fun Onboarding(state: AppState) {
                             busy = true; error = ""
                             scope.launch {
                                 try {
-                                    val account = withContext(Dispatchers.IO) {
-                                        Sync.signin(email.trim(), password)
+                                    val session = withContext(Dispatchers.IO) {
+                                        Supabase.signIn(email.trim(), password)
                                     }
-                                    finish(account, Role.OWNER, email)
+                                    if (session.code.isBlank() || session.syncKey.isBlank()) {
+                                        error = "Akun ini belum terhubung ke usaha. " +
+                                            "Pilih Owner lama untuk memasukkan kode usaha lama sekali, lalu hubungkan."
+                                        busy = false
+                                    } else {
+                                        finish(
+                                            Sync.Account(session.code, session.syncKey, session.businessName),
+                                            Role.OWNER, session.email.ifBlank { email }
+                                        )
+                                    }
                                 } catch (e: Exception) {
                                     error = e.message ?: "Sign in gagal."
                                     busy = false
@@ -679,9 +761,17 @@ fun Onboarding(state: AppState) {
                             scope.launch {
                                 try {
                                     val account = withContext(Dispatchers.IO) {
-                                        Sync.signup(email.trim(), password, businessName.trim())
+                                        val session = Supabase.signUp(email.trim(), password)
+                                        if (session.accessToken.isBlank()) {
+                                            throw IllegalStateException(
+                                                "Akun dibuat, cek email untuk konfirmasi lalu Sign in."
+                                            )
+                                        }
+                                        val (code, key) = Sync.createWorkspace(businessName.trim())
+                                        Supabase.saveWorkspace(session, code, key, businessName.trim())
+                                        Sync.Account(code, key, businessName.trim())
                                     }
-                                    finish(account, Role.OWNER, email, account.recovery)
+                                    finish(account, Role.OWNER, email)
                                 } catch (e: Exception) {
                                     error = e.message ?: "Sign up gagal."
                                     busy = false
@@ -754,6 +844,67 @@ fun Onboarding(state: AppState) {
                                     error = e.message ?: "Kode undangan tidak berlaku."
                                     busy = false
                                 }
+                            }
+                        }
+                        Spacer(Modifier.height(12.dp))
+                        GhostButton("Kembali") { screen = 0; error = "" }
+                    }
+                    6 -> {
+                        Text("Owner lama", style = MaterialTheme.typography.titleLarge)
+                        Spacer(Modifier.height(8.dp))
+                        Text(
+                            "Masukkan kode usaha lama sekali saja. Sesudah terhubung ke akun Google " +
+                                "atau email, login berikutnya tidak perlu kode ini lagi dan data lama tetap sinkron.",
+                            style = MaterialTheme.typography.bodyMedium, color = Palette.Muted
+                        )
+                        Spacer(Modifier.height(16.dp))
+                        TextFieldS("Nama kamu", memberName, { memberName = it })
+                        Spacer(Modifier.height(14.dp))
+                        TextFieldS("Kode usaha lama", inviteText, { inviteText = it },
+                            helper = "Format lama KODE:KUNCI")
+                        Spacer(Modifier.height(20.dp))
+                        PrimaryButton(
+                            if (busy) "Memeriksa kode..." else "Periksa kode lama",
+                            enabled = !busy && memberName.isNotBlank() && inviteText.contains(":")
+                        ) {
+                            busy = true; error = ""
+                            scope.launch {
+                                try {
+                                    val parts = inviteText.trim().split(":", limit = 2)
+                                    val name = withContext(Dispatchers.IO) {
+                                        Sync.join(parts[0], parts[1])
+                                    }
+                                    legacyAccount = Sync.Account(
+                                        parts[0].trim().uppercase(), parts[1].trim(), name
+                                    )
+                                    busy = false
+                                } catch (e: Exception) {
+                                    error = e.message ?: "Kode lama tidak berlaku."
+                                    busy = false
+                                }
+                            }
+                        }
+                        if (legacyAccount != null) {
+                            Spacer(Modifier.height(16.dp))
+                            Text(
+                                "Kode valid untuk usaha ${legacyAccount!!.businessName}. " +
+                                    "Hubungkan ke akun supaya login berikutnya gampang:",
+                                style = MaterialTheme.typography.bodyMedium, color = Palette.Green
+                            )
+                            Spacer(Modifier.height(12.dp))
+                            if (Supabase.configured) {
+                                PrimaryButton("Hubungkan dan sign in with Google") {
+                                    context.startActivity(
+                                        android.content.Intent(
+                                            android.content.Intent.ACTION_VIEW,
+                                            android.net.Uri.parse(Supabase.googleAuthorizeUrl())
+                                        )
+                                    )
+                                }
+                                Spacer(Modifier.height(12.dp))
+                            }
+                            GhostButton("Lanjut tanpa akun, pakai kode lama") {
+                                finish(legacyAccount, Role.OWNER)
                             }
                         }
                         Spacer(Modifier.height(12.dp))

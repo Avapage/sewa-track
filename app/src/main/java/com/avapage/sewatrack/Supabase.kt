@@ -1,0 +1,120 @@
+package com.avapage.sewatrack
+
+import org.json.JSONObject
+import java.io.BufferedReader
+import java.io.InputStreamReader
+import java.net.HttpURLConnection
+import java.net.URL
+
+/**
+ * Supabase Auth client. The account holds the workspace credentials in
+ * user_metadata, so signing in with email or Google on any phone restores
+ * the same workspace without the long code.
+ */
+object Supabase {
+    // Filled in once the sewa-track Supabase project exists.
+    const val URL_BASE = "https://jjuyieetrnediwkhpebv.supabase.co"
+    const val ANON_KEY = "sb_publishable_6IX12hDvHnhACOhlOTcIlA_74AIKoaD"
+
+    val configured: Boolean get() = URL_BASE.isNotBlank() && ANON_KEY.isNotBlank()
+
+    data class Session(
+        val accessToken: String,
+        val email: String,
+        val code: String = "",
+        val syncKey: String = "",
+        val businessName: String = ""
+    )
+
+    private fun request(
+        method: String, path: String, body: JSONObject?,
+        accessToken: String = ""
+    ): JSONObject {
+        val conn = URL("$URL_BASE$path").openConnection() as HttpURLConnection
+        conn.requestMethod = method
+        conn.connectTimeout = 15000
+        conn.readTimeout = 30000
+        conn.setRequestProperty("apikey", ANON_KEY)
+        conn.setRequestProperty(
+            "Authorization",
+            "Bearer ${accessToken.ifBlank { ANON_KEY }}"
+        )
+        conn.setRequestProperty("Content-Type", "application/json")
+        if (body != null) {
+            conn.doOutput = true
+            conn.outputStream.use { it.write(body.toString().toByteArray(Charsets.UTF_8)) }
+        }
+        val code = conn.responseCode
+        val stream = if (code in 200..299) conn.inputStream else conn.errorStream
+        val text = stream?.let {
+            BufferedReader(InputStreamReader(it, Charsets.UTF_8)).readText()
+        } ?: ""
+        val json = if (text.isNotBlank()) JSONObject(text) else JSONObject()
+        if (code !in 200..299) {
+            val message = json.optString("msg")
+                .ifBlank { json.optString("message") }
+                .ifBlank { json.optString("error_description") }
+                .ifBlank { "Supabase error $code" }
+            throw IllegalStateException(message)
+        }
+        return json
+    }
+
+    private fun sessionFrom(json: JSONObject): Session {
+        val user = json.optJSONObject("user") ?: JSONObject()
+        val meta = user.optJSONObject("user_metadata") ?: JSONObject()
+        return Session(
+            accessToken = json.optString("access_token"),
+            email = user.optString("email"),
+            code = meta.optString("sewatrack_code"),
+            syncKey = meta.optString("sewatrack_key"),
+            businessName = meta.optString("sewatrack_business")
+        )
+    }
+
+    fun signUp(email: String, password: String): Session =
+        sessionFrom(
+            request(
+                "POST", "/auth/v1/signup",
+                JSONObject().put("email", email).put("password", password)
+            )
+        )
+
+    fun signIn(email: String, password: String): Session =
+        sessionFrom(
+            request(
+                "POST", "/auth/v1/token?grant_type=password",
+                JSONObject().put("email", email).put("password", password)
+            )
+        )
+
+    /** Save workspace credentials into the account so future sign-ins restore them. */
+    fun saveWorkspace(session: Session, code: String, syncKey: String, businessName: String) {
+        request(
+            "PUT", "/auth/v1/user",
+            JSONObject().put(
+                "data", JSONObject()
+                    .put("sewatrack_code", code)
+                    .put("sewatrack_key", syncKey)
+                    .put("sewatrack_business", businessName)
+            ),
+            session.accessToken
+        )
+    }
+
+    fun me(accessToken: String): Session {
+        val user = request("GET", "/auth/v1/user", null, accessToken)
+        val meta = user.optJSONObject("user_metadata") ?: JSONObject()
+        return Session(
+            accessToken = accessToken,
+            email = user.optString("email"),
+            code = meta.optString("sewatrack_code"),
+            syncKey = meta.optString("sewatrack_key"),
+            businessName = meta.optString("sewatrack_business")
+        )
+    }
+
+    fun googleAuthorizeUrl(): String =
+        "$URL_BASE/auth/v1/authorize?provider=google" +
+            "&redirect_to=sewatrack://auth-callback"
+}
