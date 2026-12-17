@@ -1502,6 +1502,29 @@ fun SettingsScreen(state: AppState, onBack: (() -> Unit)? = null) {
                                 style = MaterialTheme.typography.bodyMedium, color = Palette.Red
                             )
                             Spacer(Modifier.height(8.dp))
+                            PrimaryButton("Sudah verifikasi, cek ulang") {
+                                state.scope.launch {
+                                    try {
+                                        val (idToken, nonce) = GoogleSignIn.idToken(context)
+                                        val session = withContext(Dispatchers.IO) {
+                                            Supabase.signInWithGoogleIdToken(idToken, nonce)
+                                        }
+                                        state.update { d ->
+                                            d.copy(settings = d.settings.copy(
+                                                emailVerified = session.emailVerified
+                                            ))
+                                        }
+                                        state.linkMessage = if (session.emailVerified) {
+                                            "Email ${session.email} terverifikasi."
+                                        } else {
+                                            "Email belum terverifikasi, cek inbox dulu."
+                                        }
+                                    } catch (e: Exception) {
+                                        state.linkMessage = "Cek verifikasi gagal: ${e.message}"
+                                    }
+                                }
+                            }
+                            Spacer(Modifier.height(8.dp))
                             PrimaryButton("Kirim ulang email verifikasi") {
                                 state.scope.launch {
                                     try {
