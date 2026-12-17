@@ -114,7 +114,23 @@ object Supabase {
         )
     }
 
-    fun googleAuthorizeUrl(): String =
-        "$URL_BASE/auth/v1/authorize?provider=google" +
-            "&redirect_to=https://sewa-track-sync.taatpribadi600.workers.dev/auth-callback"
+    fun googleAuthorizeUrl(handoff: String = ""): String {
+        val redirect = "https://sewa-track-sync.taatpribadi600.workers.dev/auth-callback" +
+            if (handoff.isNotBlank()) "?handoff=$handoff" else ""
+        return "$URL_BASE/auth/v1/authorize?provider=google&redirect_to=" +
+            java.net.URLEncoder.encode(redirect, "UTF-8")
+    }
+
+    /** Poll the sync server for a Google token handed off by the bridge page. */
+    fun fetchHandoff(handoff: String): String {
+        val conn = URL(
+            "https://sewa-track-sync.taatpribadi600.workers.dev/auth-handoff?id=$handoff"
+        ).openConnection() as HttpURLConnection
+        conn.connectTimeout = 10000
+        conn.readTimeout = 15000
+        val text = BufferedReader(
+            InputStreamReader(conn.inputStream, Charsets.UTF_8)
+        ).readText()
+        return JSONObject(text).optString("token")
+    }
 }

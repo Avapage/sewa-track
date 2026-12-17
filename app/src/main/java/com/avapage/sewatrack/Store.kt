@@ -252,6 +252,7 @@ class AppState(private val context: Context) {
     var syncMessage: String by mutableStateOf("")
     var supabaseToken: String by mutableStateOf("")
     var linkMessage: String by mutableStateOf("")
+    var googleHandoff: String by mutableStateOf("")
     private val mainHandler = Handler(Looper.getMainLooper())
     private var autoSyncRunnable: Runnable? = null
     @Volatile private var suppressAutoSync = false

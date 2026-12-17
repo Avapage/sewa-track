@@ -197,6 +197,27 @@ fun AppRoot(state: AppState) {
         return
     }
 
+    // Poll for the Google token handed off through the bridge page, in case
+    // the browser strips the deep link fragment.
+    LaunchedEffect(state.googleHandoff) {
+        val handoff = state.googleHandoff
+        if (handoff.isBlank()) return@LaunchedEffect
+        repeat(100) {
+            kotlinx.coroutines.delay(3000)
+            val token = try {
+                withContext(Dispatchers.IO) { Supabase.fetchHandoff(handoff) }
+            } catch (e: Exception) {
+                ""
+            }
+            if (token.isNotBlank()) {
+                state.googleHandoff = ""
+                state.supabaseToken = token
+                return@LaunchedEffect
+            }
+        }
+        state.googleHandoff = ""
+    }
+
     // Google linking from Settings returns through the same deep link.
     LaunchedEffect(state.supabaseToken) {
         val token = state.supabaseToken
@@ -725,7 +746,11 @@ fun Onboarding(state: AppState) {
                                 context.startActivity(
                                     android.content.Intent(
                                         android.content.Intent.ACTION_VIEW,
-                                        android.net.Uri.parse(Supabase.googleAuthorizeUrl())
+                                        android.net.Uri.parse(
+                                            Supabase.googleAuthorizeUrl(
+                                                newId().also { state.googleHandoff = it }
+                                            )
+                                        )
                                     )
                                 )
                             }
@@ -964,7 +989,11 @@ fun Onboarding(state: AppState) {
                                     context.startActivity(
                                         android.content.Intent(
                                             android.content.Intent.ACTION_VIEW,
-                                            android.net.Uri.parse(Supabase.googleAuthorizeUrl())
+                                            android.net.Uri.parse(
+                                            Supabase.googleAuthorizeUrl(
+                                                newId().also { state.googleHandoff = it }
+                                            )
+                                        )
                                         )
                                     )
                                 }

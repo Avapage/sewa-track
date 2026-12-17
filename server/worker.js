@@ -535,6 +535,34 @@ setTimeout(function(){ window.location.href = target; }, 600);
           headers: { "Content-Type": "text/html; charset=utf-8" }
         });
       }
+      if (url.pathname === "/auth-handoff") {
+        await env.DB.prepare(
+          "CREATE TABLE IF NOT EXISTS auth_handoffs (id TEXT PRIMARY KEY, token TEXT, created_at INTEGER)"
+        ).run();
+        if (request.method === "POST") {
+          const body = await request.json().catch(() => ({}));
+          if (typeof body.handoff !== "string" || typeof body.token !== "string" ||
+              body.handoff.length < 8 || body.handoff.length > 64) {
+            return fail(400, "invalid handoff");
+          }
+          await env.DB.prepare(
+            "INSERT INTO auth_handoffs (id, token, created_at) VALUES (?, ?, ?) " +
+            "ON CONFLICT(id) DO UPDATE SET token = excluded.token, created_at = excluded.created_at"
+          ).bind(body.handoff, body.token, Date.now()).run();
+          return json({ ok: true });
+        }
+        if (request.method === "GET") {
+          const id = url.searchParams.get("id") || "";
+          const row = await env.DB.prepare(
+            "SELECT token, created_at FROM auth_handoffs WHERE id = ?"
+          ).bind(id).first();
+          if (!row || Date.now() - row.created_at > 10 * 60 * 1000) {
+            return json({ ok: true, token: "" });
+          }
+          await env.DB.prepare("DELETE FROM auth_handoffs WHERE id = ?").bind(id).run();
+          return json({ ok: true, token: row.token });
+        }
+      }
       if (url.pathname === "/health") {
         if (request.method !== "GET") return fail(405, "method not allowed");
         return json({ ok: true, service: "sewa-track-sync" });

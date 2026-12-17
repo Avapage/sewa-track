@@ -1496,7 +1496,11 @@ fun SettingsScreen(state: AppState, onBack: (() -> Unit)? = null) {
                                 context.startActivity(
                                     android.content.Intent(
                                         android.content.Intent.ACTION_VIEW,
-                                        android.net.Uri.parse(Supabase.googleAuthorizeUrl())
+                                        android.net.Uri.parse(
+                                            Supabase.googleAuthorizeUrl(
+                                                newId().also { state.googleHandoff = it }
+                                            )
+                                        )
                                     )
                                 )
                             }
