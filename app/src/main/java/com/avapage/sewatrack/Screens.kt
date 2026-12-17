@@ -1005,15 +1005,17 @@ fun LaporanScreen(state: AppState, onOpenRental: (String) -> Unit) {
         }
         else -> null
     }
-    val prevFin = prevRange?.let { (from, to) ->
-        financeReport(
-            data.liveRentals.filter {
-                it.status != RentalStatus.BATAL && it.startDay in from..to
-            },
-            data.liveExpenses.filter { it.day in from..to },
-            companyPercent, depositHeld = 0
-        )
-    }
+    val prevRentals = prevRange?.let { (from, to) ->
+        data.liveRentals.filter {
+            it.status != RentalStatus.BATAL && it.startDay in from..to
+        }
+    } ?: emptyList()
+    val prevExpenses = prevRange?.let { (from, to) ->
+        data.liveExpenses.filter { it.day in from..to }
+    } ?: emptyList()
+    val prevFin = if (prevRange != null) financeReport(
+        prevRentals, prevExpenses, companyPercent, depositHeld = 0
+    ) else null
     fun pctText(value: Double) = String.format(java.util.Locale.US, "%.1f%%", value)
     fun growthText(current: Long, previous: Long): String = when {
         previous == 0L -> if (current == 0L) "tetap" else "baru"
@@ -1262,7 +1264,8 @@ fun LaporanScreen(state: AppState, onOpenRental: (String) -> Unit) {
                 Box(Modifier.weight(1f)) {
                     GhostButton("Preview PDF") {
                         previewFile = Export.writePdf(
-                            context, data.settings.businessName, label, rentals, companyPercent, expenses
+                            context, data.settings.businessName, label, rentals, companyPercent, expenses,
+                            prevRentals, prevExpenses, prevRange != null
                         )
                     }
                 }
@@ -1297,7 +1300,8 @@ fun LaporanScreen(state: AppState, onOpenRental: (String) -> Unit) {
                     PrimaryButton("Preview PDF dulu") {
                         exportChoice = false
                         previewFile = Export.writePdf(
-                            context, data.settings.businessName, label, rentals, companyPercent, expenses
+                            context, data.settings.businessName, label, rentals, companyPercent, expenses,
+                            prevRentals, prevExpenses, prevRange != null
                         )
                     }
                     Text(
@@ -1322,7 +1326,7 @@ fun LaporanScreen(state: AppState, onOpenRental: (String) -> Unit) {
                 Row {
                     TextButton(onClick = {
                         exportChoice = false
-                        val file = Export.writePdf(context, data.settings.businessName, label, rentals, companyPercent, expenses)
+                        val file = Export.writePdf(context, data.settings.businessName, label, rentals, companyPercent, expenses, prevRentals, prevExpenses, prevRange != null)
                         Export.shareFile(context, file, "application/pdf", "Laporan keuangan PDF")
                     }) { Text("PDF") }
                     TextButton(onClick = { exportChoice = false }) { Text("Batal") }

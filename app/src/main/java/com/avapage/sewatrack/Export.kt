@@ -312,7 +312,9 @@ object Export {
 
     fun writePdf(
         context: Context, business: String, periodLabel: String, rentals: List<Rental>,
-        ongkosCompanyPercent: Int = 50, expenses: List<Expense> = emptyList()
+        ongkosCompanyPercent: Int = 50, expenses: List<Expense> = emptyList(),
+        prevRentals: List<Rental> = emptyList(), prevExpenses: List<Expense> = emptyList(),
+        hasPrev: Boolean = false
     ): File {
         // Formal portrait A4 financial statement, vertical like a printed report.
         val doc = PdfDocument()
@@ -423,13 +425,45 @@ object Export {
         canvas.drawLine(left, y, right, y, rulePaint); y += 3f
         canvas.drawLine(left, y, right, y, linePaint); y += 8f
 
-        section("I", "RINGKASAN")
+        val fin0 = financeReport(rentals, expenses, ongkosCompanyPercent)
+        val prevFin = if (hasPrev) financeReport(
+            prevRentals, prevExpenses, ongkosCompanyPercent, depositHeld = 0
+        ) else null
+        fun pct0(value: Double) = String.format(java.util.Locale.US, "%.1f%%", value)
+        section("I", "RINGKASAN EKSEKUTIF")
+        row("Total pendapatan", fmtRp(fin0.revenueTotal), isBold = true)
+        row(if (fin0.netProfit >= 0) "Laba bersih" else "Rugi bersih",
+            fmtRp(fin0.netProfit), isBold = true)
+        row("Margin laba bersih", pct0(fin0.netMarginPercent), indent = 16f)
+        row("Kas bersih dari operasi", fmtRp(fin0.cashFromOperations), isBold = true)
+        row("Piutang usaha", fmtRp(fin0.receivables), indent = 16f)
+        row("Tingkat penagihan", pct0(fin0.collectionPercent), indent = 16f)
+        if (prevFin != null) {
+            fun growth(current: Long, previous: Long): String = when {
+                previous == 0L -> if (current == 0L) "tetap" else "baru"
+                else -> {
+                    val change = (current - previous) * 100.0 /
+                        kotlin.math.abs(previous)
+                    (if (change >= 0) "+" else "") +
+                        String.format(java.util.Locale.US, "%.1f%%", change)
+                }
+            }
+            row("Pendapatan periode sebelumnya", fmtRp(prevFin.revenueTotal), indent = 16f)
+            row("Pertumbuhan pendapatan", growth(fin0.revenueTotal, prevFin.revenueTotal), indent = 16f)
+            row("Laba bersih periode sebelumnya", fmtRp(prevFin.netProfit), indent = 16f)
+            row("Pertumbuhan laba bersih", growth(fin0.netProfit, prevFin.netProfit), indent = 16f)
+        }
+        ensure(30f)
+        canvas.drawText("Isi laporan: ringkasan, laba rugi, arus kas, posisi keuangan,", left, y, small); y += 15f
+        canvas.drawText("rasio, catatan, dan lampiran rincian transaksi.", left, y, small); y += 10f
+
+        section("II", "RINGKASAN TRANSAKSI")
         row("Nilai sewa (total tagihan)", fmtRp(total), isBold = true)
         row("Sudah diterima", fmtRp(paid), indent = 16f)
         row("Sisa tagihan (piutang)", fmtRp(sisa), indent = 16f)
         row("Transaksi belum lunas", "${rentals.count { it.sisa > 0 }} transaksi", indent = 16f)
 
-        section("II", "RINCIAN PEMASUKAN")
+        section("III", "RINCIAN PEMASUKAN")
         row("Sewa barang", fmtRp(rentals.sumOf { it.subtotal }))
         if (extensionFees > 0) row("Biaya tambah hari", fmtRp(extensionFees))
         row("Ongkos antar dan COD", fmtRp(ongkosTotal))
@@ -440,12 +474,12 @@ object Export {
         canvas.drawLine(left, y, right, y, rulePaint); y += 18f
         row("Total nilai sewa", fmtRp(total), isBold = true)
 
-        section("III", "PEMBAGIAN UANG ONGKOS")
+        section("IV", "PEMBAGIAN UANG ONGKOS")
         row("Total ongkos terkumpul", fmtRp(ongkosTotal))
         row("Bagian perusahaan ($ongkosCompanyPercent%)", fmtRp(ongkosCompany), indent = 16f)
         row("Bagian driver (${100 - ongkosCompanyPercent}%)", fmtRp(ongkosDriver), indent = 16f)
 
-        section("IV", "PER METODE PENYERAHAN")
+        section("V", "PER METODE PENYERAHAN")
         val colTrx = left + 210f
         val colNilai = left + 360f
         canvas.drawText("Metode", left, y, bold)
@@ -464,7 +498,7 @@ object Export {
             y += 19f
         }
 
-        section("V", "PENGELUARAN DAN LABA BERSIH")
+        section("VI", "PENGELUARAN DAN LABA BERSIH")
         val expenseTotal = expenses.sumOf { it.amount }
         for ((category, list) in expenses.groupBy { it.category }) {
             row(category, fmtRp(list.sumOf { it.amount }), indent = 16f)
@@ -475,7 +509,7 @@ object Export {
 
         val fin = financeReport(rentals, expenses, ongkosCompanyPercent)
         fun pct(value: Double) = String.format(java.util.Locale.US, "%.1f%%", value)
-        section("VI", "LAPORAN LABA RUGI")
+        section("VII", "LAPORAN LABA RUGI")
         row("Pendapatan sewa barang", fmtRp(fin.revenueRental))
         if (fin.revenueExtension > 0) row("Pendapatan tambah hari", fmtRp(fin.revenueExtension))
         row("Pendapatan ongkos antar dan COD", fmtRp(fin.revenueOngkos))
@@ -491,25 +525,25 @@ object Export {
             fmtRp(fin.netProfit), isBold = true)
         row("Margin laba bersih", pct(fin.netMarginPercent))
 
-        section("VII", "ARUS KAS OPERASI")
+        section("VIII", "ARUS KAS OPERASI")
         row("Penerimaan dari customer", fmtRp(fin.cashReceived))
         row("termasuk DP diterima", fmtRp(fin.dpReceived), indent = 16f)
         row("Pembayaran pengeluaran", "(" + fmtRp(fin.expenseTotal) + ")")
         row("Bagian driver dari ongkos", "(" + fmtRp(fin.ongkosDriver) + ")")
         row("Kas bersih dari operasi", fmtRp(fin.cashFromOperations), isBold = true)
 
-        section("VIII", "POSISI KEUANGAN RINGKAS")
+        section("IX", "POSISI KEUANGAN RINGKAS")
         row("Piutang usaha (sisa tagihan)", fmtRp(fin.receivables))
         row("Transaksi belum lunas", "${fin.unpaidCount} transaksi", indent = 16f)
         row("Deposit customer dipegang (kewajiban)", fmtRp(fin.depositHeld))
 
-        section("IX", "RASIO DAN INDIKATOR")
+        section("X", "RASIO DAN INDIKATOR")
         row("Margin laba bersih", pct(fin.netMarginPercent))
         row("Tingkat penagihan", pct(fin.collectionPercent))
         row("Rasio beban terhadap pendapatan", pct(fin.expenseRatioPercent))
         row("Rata rata nilai transaksi", fmtRp(fin.averageTransaction))
 
-        section("X", "CATATAN ATAS LAPORAN KEUANGAN")
+        section("XI", "CATATAN ATAS LAPORAN KEUANGAN")
         ensure(90f)
         canvas.drawText("Laporan manajemen sederhana mengacu struktur SAK EMKM,", left, y, small); y += 15f
         canvas.drawText("bukan laporan audit. Pendapatan diakui dari nilai transaksi", left, y, small); y += 15f
@@ -518,7 +552,7 @@ object Export {
         canvas.drawText("bukan pendapatan. Modal awal, nilai aset tetap, pajak,", left, y, small); y += 15f
         canvas.drawText("dan penyusutan belum dicatat di aplikasi.", left, y, small); y += 24f
 
-        section("XI", "CATATAN TAMBAHAN")
+        section("XII", "CATATAN TAMBAHAN")
         row("DP yang sudah dibayarkan", fmtRp(rentals.filter { it.dpPaid }.sumOf { it.dpAmount }))
         row(
             "Deposit sedang dipegang",
