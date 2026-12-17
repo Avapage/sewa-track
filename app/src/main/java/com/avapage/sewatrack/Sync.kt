@@ -65,7 +65,19 @@ object Sync {
         data.customers.forEach { add("customer", it.id, it.updatedAt, it.deleted, Json.customerToJson(it)) }
         data.rentals.forEach { add("rental", it.id, it.updatedAt, it.deleted, Json.rentalToJson(it)) }
         data.expenses.forEach { add("expense", it.id, it.updatedAt, it.deleted, Json.expenseToJson(it)) }
+        data.members.forEach { add("member", it.id, it.updatedAt, it.deleted, Json.memberToJson(it)) }
         return arr
+    }
+
+    /** Rotate the workspace sync key. Other phones must rejoin with the new code. */
+    fun rotateKey(data: AppData): String {
+        val res = post(
+            "/v1/rotate",
+            JSONObject()
+                .put("code", data.settings.workspaceCode)
+                .put("syncKey", data.settings.syncKey)
+        )
+        return res.getString("syncKey")
     }
 
     fun syncNow(state: AppState): String {
@@ -131,6 +143,13 @@ object Sync {
                     else if (expense.updatedAt > local.updatedAt)
                         data = data.copy(expenses = data.expenses.map { if (it.id == expense.id) expense else it })
                 }
+                "member" -> {
+                    val member = Json.memberFromJson(payload)
+                    val local = data.members.firstOrNull { it.id == member.id }
+                    if (local == null) data = data.copy(members = data.members + member)
+                    else if (member.updatedAt > local.updatedAt)
+                        data = data.copy(members = data.members.map { if (it.id == member.id) member else it })
+                }
                 "rental" -> {
                     val rental = Json.rentalFromJson(payload)
                     val local = data.rentals.firstOrNull { it.id == rental.id }
@@ -139,6 +158,16 @@ object Sync {
                         data = data.copy(rentals = data.rentals.map { if (it.id == rental.id) rental else it })
                 }
             }
+        }
+        // Company structure is authoritative for this phone's role, unless
+        // the owner session was unlocked with a PIN after the record changed.
+        val ownMember = data.members.firstOrNull {
+            it.id == data.settings.memberId && !it.deleted
+        }
+        if (ownMember != null && ownMember.role != data.settings.role &&
+            data.settings.ownerUnlockedAt < ownMember.updatedAt
+        ) {
+            data = data.copy(settings = data.settings.copy(role = ownMember.role))
         }
         data = data.copy(settings = data.settings.copy(lastSyncAt = nowMs()))
         return data to "Sinkron selesai. ${remote.length()} data diperiksa."

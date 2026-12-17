@@ -123,9 +123,11 @@ class LogicTest {
     @Test
     fun ownerPinHashVerifiesAndRoleDefaultsToOwner() {
         assertEquals(Role.OWNER, Settings().role)
-        assertEquals(sha256Hex("1234"), sha256Hex("1234"))
-        assertFalse(sha256Hex("1234") == sha256Hex("9999"))
-        assertEquals(64, sha256Hex("1234").length)
+        val stored = hashPin("1234")
+        assertTrue(stored.startsWith("pbkdf2$"))
+        assertTrue(verifyPin("1234", stored))
+        assertFalse(verifyPin("9999", stored))
+        assertTrue(verifyPin("1234", sha256Hex("1234"))) // legacy hash still works
     }
 
     @Test

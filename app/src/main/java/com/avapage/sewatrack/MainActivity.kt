@@ -145,6 +145,7 @@ fun AppRoot(state: AppState) {
         // Continuous sync while the app is open: now, then every minute.
         // Changes also push automatically 2 seconds after each edit, and
         // WorkManager keeps syncing in the background when closed.
+        state.ensureMember()
         state.runAutoSync()
         scope.launch {
             try {
@@ -155,12 +156,40 @@ fun AppRoot(state: AppState) {
         }
         while (true) {
             kotlinx.coroutines.delay(60_000)
+            // Owner sessions unlocked with a PIN relock after 30 minutes.
+            val st = state.data.settings
+            if (st.role == Role.OWNER && st.ownerUnlockedAt > 0 &&
+                st.ownerPinHash.isNotBlank() &&
+                nowMs() - st.ownerUnlockedAt > 30 * 60_000L
+            ) {
+                state.update { d ->
+                    d.copy(settings = d.settings.copy(role = Role.EMPLOYEE, ownerUnlockedAt = 0L))
+                }
+                state.ensureMember()
+            }
             state.runAutoSync()
         }
     }
 
     if (needsSetup) {
         Onboarding(state)
+        return
+    }
+
+    val ownMember = state.data.members.firstOrNull { it.id == state.data.settings.memberId }
+    if (ownMember != null && !ownMember.active && !ownMember.deleted) {
+        Box(Modifier.fillMaxSize().background(Palette.Paper).padding(24.dp)) {
+            Column {
+                Spacer(Modifier.height(64.dp))
+                Text("Akses dinonaktifkan", style = MaterialTheme.typography.headlineMedium)
+                Spacer(Modifier.height(12.dp))
+                Text(
+                    "Owner menonaktifkan akun ${ownMember.name} di struktur perusahaan. " +
+                        "Hubungi owner untuk mengaktifkan lagi. Aplikasi tetap memeriksa status ini lewat sinkron.",
+                    style = MaterialTheme.typography.bodyLarge, color = Palette.Muted
+                )
+            }
+        }
         return
     }
 
@@ -477,6 +506,8 @@ fun Onboarding(state: AppState) {
     var roleIndex by remember { mutableStateOf(0) } // 0 owner, 1 karyawan
     var mode by remember { mutableStateOf(0) } // 0 baru, 1 gabung, 2 offline
     var joinText by remember { mutableStateOf("") }
+    var pin by remember { mutableStateOf("") }
+    var pinConfirm by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf("") }
 
@@ -533,6 +564,28 @@ fun Onboarding(state: AppState) {
                         Spacer(Modifier.height(14.dp))
                         TextFieldS("Kode gabung dari HP utama", joinText, { joinText = it }, helper = "Formatnya KODE:KUNCI")
                     }
+                    if (roleIndex == 0 && mode == 1) {
+                        Spacer(Modifier.height(14.dp))
+                        TextFieldS(
+                            "PIN owner", pin, { pin = it.filter { c -> c.isDigit() }.take(8) },
+                            keyboard = KeyboardType.NumberPassword,
+                            helper = "Wajib untuk masuk sebagai Owner di usaha yang sudah ada. Tanpa PIN yang benar, HP ini masuk sebagai Karyawan."
+                        )
+                    }
+                    if (roleIndex == 0 && mode != 1) {
+                        Spacer(Modifier.height(14.dp))
+                        TextFieldS(
+                            "Buat PIN owner", pin, { pin = it.filter { c -> c.isDigit() }.take(8) },
+                            keyboard = KeyboardType.NumberPassword,
+                            helper = "Minimal 4 angka. Dipakai untuk masuk sebagai Owner dari HP karyawan."
+                        )
+                        Spacer(Modifier.height(14.dp))
+                        TextFieldS(
+                            "Ulangi PIN owner", pinConfirm,
+                            { pinConfirm = it.filter { c -> c.isDigit() }.take(8) },
+                            keyboard = KeyboardType.NumberPassword
+                        )
+                    }
                     if (error.isNotBlank()) {
                         Spacer(Modifier.height(12.dp))
                         Text(error, color = Palette.Red, style = MaterialTheme.typography.bodyMedium)
@@ -540,7 +593,9 @@ fun Onboarding(state: AppState) {
                     Spacer(Modifier.height(24.dp))
                     PrimaryButton(
                         if (busy) "Menyiapkan..." else "Mulai pakai SewaTrack",
-                        enabled = !busy && businessName.isNotBlank() && (mode != 1 || joinText.contains(":"))
+                        enabled = !busy && businessName.isNotBlank() && memberName.isNotBlank() &&
+                            (mode != 1 || joinText.contains(":")) &&
+                            (roleIndex != 0 || mode == 1 || (pin.length >= 4 && pin == pinConfirm))
                     ) {
                         busy = true
                         error = ""
@@ -557,11 +612,13 @@ fun Onboarding(state: AppState) {
                                                     businessName = businessName.trim(),
                                                     memberName = memberName.trim(),
                                                     role = if (roleIndex == 0) Role.OWNER else Role.EMPLOYEE,
+                                                    ownerPinHash = if (roleIndex == 0) hashPin(pin) else "",
                                                     workspaceCode = code, syncKey = key,
                                                     updatedAt = nowMs()
                                                 )
                                             )
                                         }
+                                        state.ensureMember()
                                         withContext(Dispatchers.IO) { Sync.syncNow(state) }
                                     }
                                     1 -> {
@@ -572,13 +629,24 @@ fun Onboarding(state: AppState) {
                                                 settings = d.settings.copy(
                                                     businessName = name.ifBlank { businessName.trim() },
                                                     memberName = memberName.trim(),
-                                                    role = if (roleIndex == 0) Role.OWNER else Role.EMPLOYEE,
+                                                    role = Role.EMPLOYEE,
                                                     workspaceCode = parts[0].trim().uppercase(),
                                                     syncKey = parts[1].trim()
                                                 )
                                             )
                                         }
                                         withContext(Dispatchers.IO) { Sync.syncNow(state) }
+                                        if (roleIndex == 0) {
+                                            val stored = state.data.settings.ownerPinHash
+                                            if (stored.isNotBlank() && verifyPin(pin, stored)) {
+                                                state.update { d ->
+                                                    d.copy(settings = d.settings.copy(
+                                                        role = Role.OWNER, ownerUnlockedAt = nowMs()
+                                                    ))
+                                                }
+                                            }
+                                        }
+                                        state.ensureMember()
                                     }
                                     else -> state.update { d ->
                                         d.copy(
@@ -586,6 +654,7 @@ fun Onboarding(state: AppState) {
                                                 businessName = businessName.trim(),
                                                 memberName = memberName.trim(),
                                                     role = if (roleIndex == 0) Role.OWNER else Role.EMPLOYEE,
+                                                ownerPinHash = if (roleIndex == 0) hashPin(pin) else "",
                                                 updatedAt = nowMs()
                                             )
                                         )

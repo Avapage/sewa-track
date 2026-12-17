@@ -1346,6 +1346,8 @@ fun SettingsScreen(state: AppState, onBack: (() -> Unit)? = null) {
     var pinInput by remember { mutableStateOf("") }
     var showPinDialog by remember { mutableStateOf(false) }
     var showSetPinDialog by remember { mutableStateOf(false) }
+    var editingMember by remember { mutableStateOf<Member?>(null) }
+    var showRotateDialog by remember { mutableStateOf(false) }
     var reminderHour by remember(data.settings.reminderHour) { mutableStateOf(data.settings.reminderHour) }
     var joinText by remember { mutableStateOf("") }
     var message by remember { mutableStateOf("") }
@@ -1366,7 +1368,14 @@ fun SettingsScreen(state: AppState, onBack: (() -> Unit)? = null) {
                 val merged = restored.copy(
                     settings = restored.settings.copy(
                         workspaceCode = restored.settings.workspaceCode.ifBlank { data.settings.workspaceCode },
-                        syncKey = restored.settings.syncKey.ifBlank { data.settings.syncKey }
+                        syncKey = restored.settings.syncKey.ifBlank { data.settings.syncKey },
+                        // Identity of this phone never comes from a backup file.
+                        memberName = data.settings.memberName,
+                        memberId = data.settings.memberId,
+                        role = data.settings.role,
+                        pinFailCount = data.settings.pinFailCount,
+                        pinLockedUntil = data.settings.pinLockedUntil,
+                        ownerUnlockedAt = data.settings.ownerUnlockedAt
                     )
                 )
                 state.replace(merged)
@@ -1441,8 +1450,10 @@ fun SettingsScreen(state: AppState, onBack: (() -> Unit)? = null) {
                         )
                     }
                 }
-                TextFieldS("Nama kamu", memberName, { memberName = it },
-                    helper = "Nama akun yang masuk di HP ini")
+                TextFieldS("Nama kamu", memberName, {
+                    memberName = it
+                    state.update { d -> d.copy(settings = d.settings.copy(memberName = it)) }
+                }, helper = "Tersimpan otomatis, tampil di struktur perusahaan")
                 if (isOwner) {
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         Box(Modifier.weight(1f)) {
@@ -1457,8 +1468,11 @@ fun SettingsScreen(state: AppState, onBack: (() -> Unit)? = null) {
                                 } else {
                                     saveSettings()
                                     state.update { d ->
-                                        d.copy(settings = d.settings.copy(role = Role.EMPLOYEE))
+                                        d.copy(settings = d.settings.copy(
+                                            role = Role.EMPLOYEE, ownerUnlockedAt = 0L
+                                        ))
                                     }
+                                    state.ensureMember()
                                     message = "HP ini sekarang karyawan. Laporan dan pengaturan usaha terkunci."
                                 }
                             }
@@ -1468,6 +1482,67 @@ fun SettingsScreen(state: AppState, onBack: (() -> Unit)? = null) {
                     PrimaryButton("Masuk sebagai Owner") { pinInput = ""; showPinDialog = true }
                     Text(
                         "Butuh PIN owner. Karyawan tetap bisa catat sewa, pembayaran, tambah hari, dan pengembalian.",
+                        style = MaterialTheme.typography.bodySmall, color = Palette.Muted
+                    )
+                }
+
+
+                SectionTitle(
+                    "Struktur perusahaan",
+                    "${data.liveMembers.count { it.role == Role.OWNER }} owner • ${data.liveMembers.count { it.role == Role.EMPLOYEE }} karyawan"
+                )
+                if (data.liveMembers.isEmpty()) {
+                    Text(
+                        "Belum ada anggota tercatat. Anggota muncul otomatis saat HP mereka membuka aplikasi dan tersinkron.",
+                        style = MaterialTheme.typography.bodyMedium, color = Palette.Muted
+                    )
+                }
+                data.liveMembers.forEach { member ->
+                    LedgerCard(onClick = if (isOwner) ({ editingMember = member }) else null) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Box(
+                                Modifier.size(46.dp).clip(CircleShape)
+                                    .background(if (member.role == Role.OWNER) Palette.Green else Palette.BlueSoft),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    member.name.take(1).uppercase(),
+                                    style = MaterialTheme.typography.titleMedium,
+                                    color = if (member.role == Role.OWNER)
+                                        androidx.compose.ui.graphics.Color.White else Palette.Blue
+                                )
+                            }
+                            Spacer(Modifier.width(12.dp))
+                            Column(Modifier.weight(1f)) {
+                                Text(
+                                    member.name + if (member.id == data.settings.memberId) " (HP ini)" else "",
+                                    style = MaterialTheme.typography.titleMedium
+                                )
+                                Text(
+                                    listOf(
+                                        member.position.ifBlank { member.role.label },
+                                        member.phone,
+                                        if (!member.active) "Nonaktif"
+                                        else if (member.lastSeenAt > 0)
+                                            "terakhir aktif ${fmtTimestamp(member.lastSeenAt)}"
+                                        else ""
+                                    ).filter { it.isNotBlank() }.joinToString(" • "),
+                                    style = MaterialTheme.typography.bodySmall, color = Palette.Muted
+                                )
+                            }
+                            StatusPill(
+                                if (member.active) member.role.label else "Nonaktif",
+                                if (!member.active) Palette.Red
+                                else if (member.role == Role.OWNER) Palette.Green else Palette.Blue,
+                                if (!member.active) Palette.RedSoft
+                                else if (member.role == Role.OWNER) Palette.GreenSoft else Palette.BlueSoft
+                            )
+                        }
+                    }
+                }
+                if (isOwner) {
+                    Text(
+                        "Ketuk anggota untuk ubah jabatan, peran, nomor, atau nonaktifkan aksesnya.",
                         style = MaterialTheme.typography.bodySmall, color = Palette.Muted
                     )
                 }
@@ -1491,7 +1566,12 @@ fun SettingsScreen(state: AppState, onBack: (() -> Unit)? = null) {
                         Text("Jam reminder pagi", style = MaterialTheme.typography.bodyMedium)
                         Text("Untuk agenda hari ini, kembali, dan telat.", style = MaterialTheme.typography.bodySmall, color = Palette.Muted)
                     }
-                    QtyStepper(reminderHour, { reminderHour = it }, min = 0, max = 23)
+                    QtyStepper(reminderHour, {
+                        reminderHour = it
+                        state.update { d ->
+                            d.copy(settings = d.settings.copy(reminderHour = it, updatedAt = nowMs()))
+                        }
+                    }, min = 0, max = 23)
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     Box(Modifier.weight(1f)) {
@@ -1525,8 +1605,12 @@ fun SettingsScreen(state: AppState, onBack: (() -> Unit)? = null) {
 
                 if (isOwner) {
                     SectionTitle("Usaha")
-                    TextFieldS("Nama usaha", businessName, { businessName = it },
-                        helper = "Tampil di layar utama dan laporan")
+                    TextFieldS("Nama usaha", businessName, {
+                        businessName = it
+                        state.update { d ->
+                            d.copy(settings = d.settings.copy(businessName = it, updatedAt = nowMs()))
+                        }
+                    }, helper = "Tersimpan otomatis, tampil di layar utama dan laporan")
                     PrimaryButton("Simpan pengaturan") { saveSettings() }
                 } else {
                     PrimaryButton("Simpan") { saveSettings() }
@@ -1657,6 +1741,11 @@ fun SettingsScreen(state: AppState, onBack: (() -> Unit)? = null) {
                         }
                     }
                 }
+                if (isOwner && data.settings.workspaceCode.isNotBlank()) {
+                    GhostButton("Ganti kunci sinkron (putuskan HP lama)", Palette.Red) {
+                        showRotateDialog = true
+                    }
+                }
                 if (message.isNotBlank()) {
                     Text(message, style = MaterialTheme.typography.bodyMedium, color = Palette.Green)
                 }
@@ -1746,6 +1835,100 @@ fun SettingsScreen(state: AppState, onBack: (() -> Unit)? = null) {
                     style = MaterialTheme.typography.bodySmall, color = Palette.Muted
                 )
 
+
+                editingMember?.let { member ->
+                    var mName by remember(member.id) { mutableStateOf(member.name) }
+                    var mPosition by remember(member.id) { mutableStateOf(member.position) }
+                    var mPhone by remember(member.id) { mutableStateOf(member.phone) }
+                    var mRole by remember(member.id) { mutableStateOf(if (member.role == Role.OWNER) 0 else 1) }
+                    var mActive by remember(member.id) { mutableStateOf(member.active) }
+                    AlertDialog(
+                        onDismissRequest = { editingMember = null },
+                        title = { Text("Anggota perusahaan") },
+                        text = {
+                            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                                TextFieldS("Nama", mName, { mName = it })
+                                TextFieldS("Jabatan", mPosition, { mPosition = it },
+                                    helper = "Contoh: Owner, Admin, Driver, Gudang")
+                                TextFieldS("Nomor HP", mPhone, { mPhone = it },
+                                    keyboard = androidx.compose.ui.text.input.KeyboardType.Phone)
+                                ChoiceChips(listOf("Owner", "Karyawan"), mRole) { mRole = it }
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Column(Modifier.weight(1f)) {
+                                        Text("Akses aktif", style = MaterialTheme.typography.bodyMedium)
+                                        Text(
+                                            "Nonaktif memblokir aplikasi di HP anggota ini.",
+                                            style = MaterialTheme.typography.bodySmall, color = Palette.Muted
+                                        )
+                                    }
+                                    Switch(checked = mActive, onCheckedChange = { mActive = it })
+                                }
+                            }
+                        },
+                        confirmButton = {
+                            TextButton(onClick = {
+                                state.update { d ->
+                                    d.copy(members = d.members.map {
+                                        if (it.id == member.id) it.copy(
+                                            name = mName.trim(), position = mPosition.trim(),
+                                            phone = mPhone.trim(),
+                                            role = if (mRole == 0) Role.OWNER else Role.EMPLOYEE,
+                                            active = mActive, updatedAt = nowMs()
+                                        ) else it
+                                    })
+                                }
+                                editingMember = null
+                                message = "Struktur perusahaan diperbarui dan tersinkron."
+                            }) { Text("Simpan") }
+                        },
+                        dismissButton = {
+                            Row {
+                                TextButton(onClick = {
+                                    state.update { d ->
+                                        d.copy(members = d.members.map {
+                                            if (it.id == member.id)
+                                                it.copy(deleted = true, updatedAt = nowMs()) else it
+                                        })
+                                    }
+                                    editingMember = null
+                                }) { Text("Hapus", color = Palette.Red) }
+                                TextButton(onClick = { editingMember = null }) { Text("Batal") }
+                            }
+                        }
+                    )
+                }
+                if (showRotateDialog) {
+                    AlertDialog(
+                        onDismissRequest = { showRotateDialog = false },
+                        title = { Text("Ganti kunci sinkron?") },
+                        text = {
+                            Text(
+                                "Kunci lama langsung tidak berlaku. Semua HP lain harus gabung ulang memakai kode gabung baru. " +
+                                    "Pakai ini kalau kode gabung pernah bocor atau HP karyawan hilang."
+                            )
+                        },
+                        confirmButton = {
+                            TextButton(onClick = {
+                                showRotateDialog = false
+                                busy = true
+                                scope.launch {
+                                    try {
+                                        val newKey = withContext(Dispatchers.IO) { Sync.rotateKey(data) }
+                                        state.update { d ->
+                                            d.copy(settings = d.settings.copy(syncKey = newKey))
+                                        }
+                                        message = "Kunci sinkron diganti. Salin kode gabung baru untuk HP lain."
+                                    } catch (e: Exception) {
+                                        message = "Gagal mengganti kunci: ${e.message}"
+                                    } finally { busy = false }
+                                }
+                            }) { Text("Ya, ganti kunci", color = Palette.Red) }
+                        },
+                        dismissButton = {
+                            TextButton(onClick = { showRotateDialog = false }) { Text("Batal") }
+                        }
+                    )
+                }
                 if (showPinDialog) {
                     AlertDialog(
                         onDismissRequest = { showPinDialog = false },
@@ -1760,16 +1943,37 @@ fun SettingsScreen(state: AppState, onBack: (() -> Unit)? = null) {
                         },
                         confirmButton = {
                             TextButton(onClick = {
-                                if (data.settings.ownerPinHash.isNotBlank() &&
-                                    sha256Hex(pinInput) == data.settings.ownerPinHash
-                                ) {
-                                    state.update { d ->
-                                        d.copy(settings = d.settings.copy(role = Role.OWNER))
+                                val lockedUntil = data.settings.pinLockedUntil
+                                when {
+                                    lockedUntil > nowMs() -> {
+                                        val minutes = ((lockedUntil - nowMs()) / 60000L) + 1
+                                        message = "Terlalu banyak PIN salah. Coba lagi dalam $minutes menit."
                                     }
-                                    showPinDialog = false
-                                    message = "Masuk sebagai Owner."
-                                } else {
-                                    message = "PIN owner salah atau belum dibuat di HP owner."
+                                    data.settings.ownerPinHash.isNotBlank() &&
+                                        verifyPin(pinInput, data.settings.ownerPinHash) -> {
+                                        state.update { d ->
+                                            d.copy(settings = d.settings.copy(
+                                                role = Role.OWNER, pinFailCount = 0,
+                                                pinLockedUntil = 0L, ownerUnlockedAt = nowMs()
+                                            ))
+                                        }
+                                        state.ensureMember()
+                                        showPinDialog = false
+                                        message = "Masuk sebagai Owner. Sesi owner terkunci lagi setelah 30 menit."
+                                    }
+                                    else -> {
+                                        val fails = data.settings.pinFailCount + 1
+                                        state.update { d ->
+                                            d.copy(settings = d.settings.copy(
+                                                pinFailCount = fails,
+                                                pinLockedUntil = if (fails >= 5) nowMs() + 5 * 60_000L else 0L
+                                            ))
+                                        }
+                                        message = if (fails >= 5)
+                                            "PIN salah 5 kali. Terkunci 5 menit."
+                                        else
+                                            "PIN owner salah atau belum dibuat di HP owner. Percobaan $fails dari 5."
+                                    }
                                 }
                             }) { Text("Masuk") }
                         },
@@ -1795,7 +1999,7 @@ fun SettingsScreen(state: AppState, onBack: (() -> Unit)? = null) {
                                 if (pinInput.length >= 4) {
                                     state.update { d ->
                                         d.copy(settings = d.settings.copy(
-                                            ownerPinHash = sha256Hex(pinInput), updatedAt = nowMs()
+                                            ownerPinHash = hashPin(pinInput), updatedAt = nowMs()
                                         ))
                                     }
                                     showSetPinDialog = false

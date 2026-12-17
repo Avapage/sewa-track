@@ -14,8 +14,12 @@ object Json {
     fun settingsToJson(s: Settings): JSONObject = JSONObject().apply {
         put("businessName", s.businessName)
         put("memberName", s.memberName)
+        put("memberId", s.memberId)
         put("role", s.role.name)
         put("ownerPinHash", s.ownerPinHash)
+        put("pinFailCount", s.pinFailCount)
+        put("pinLockedUntil", s.pinLockedUntil)
+        put("ownerUnlockedAt", s.ownerUnlockedAt)
         put("reminderHour", s.reminderHour)
                 put("ongkosCompanyPercent", s.ongkosCompanyPercent)
         put("workspaceCode", s.workspaceCode)
@@ -27,8 +31,12 @@ object Json {
     fun settingsFromJson(o: JSONObject): Settings = Settings(
         businessName = o.optString("businessName"),
         memberName = o.optString("memberName"),
+        memberId = o.optString("memberId"),
         role = runCatching { Role.valueOf(o.optString("role", "OWNER")) }.getOrDefault(Role.OWNER),
         ownerPinHash = o.optString("ownerPinHash"),
+        pinFailCount = o.optInt("pinFailCount"),
+        pinLockedUntil = o.optLong("pinLockedUntil"),
+        ownerUnlockedAt = o.optLong("ownerUnlockedAt"),
         reminderHour = o.optInt("reminderHour", 7),
         ongkosCompanyPercent = o.optInt("ongkosCompanyPercent", 50),
         workspaceCode = o.optString("workspaceCode"),
@@ -181,12 +189,27 @@ object Json {
         deleted = o.optBoolean("deleted")
     )
 
+    fun memberToJson(m: Member): JSONObject = JSONObject().apply {
+        put("id", m.id); put("name", m.name); put("role", m.role.name)
+        put("position", m.position); put("phone", m.phone); put("active", m.active)
+        put("lastSeenAt", m.lastSeenAt); put("updatedAt", m.updatedAt); put("deleted", m.deleted)
+    }
+
+    fun memberFromJson(o: JSONObject): Member = Member(
+        id = o.optString("id", newId()), name = o.optString("name"),
+        role = runCatching { Role.valueOf(o.optString("role", "EMPLOYEE")) }.getOrDefault(Role.EMPLOYEE),
+        position = o.optString("position"), phone = o.optString("phone"),
+        active = o.optBoolean("active", true), lastSeenAt = o.optLong("lastSeenAt"),
+        updatedAt = o.optLong("updatedAt"), deleted = o.optBoolean("deleted")
+    )
+
     fun dataToJson(d: AppData): JSONObject = JSONObject().apply {
         put("settings", settingsToJson(d.settings))
         put("items", JSONArray().apply { d.items.forEach { put(itemToJson(it)) } })
         put("customers", JSONArray().apply { d.customers.forEach { put(customerToJson(it)) } })
         put("rentals", JSONArray().apply { d.rentals.forEach { put(rentalToJson(it)) } })
         put("expenses", JSONArray().apply { d.expenses.forEach { put(expenseToJson(it)) } })
+        put("members", JSONArray().apply { d.members.forEach { put(memberToJson(it)) } })
     }
 
     fun dataFromJson(o: JSONObject): AppData {
@@ -201,7 +224,8 @@ object Json {
             items = list("items", ::itemFromJson),
             customers = list("customers", ::customerFromJson),
             rentals = list("rentals", ::rentalFromJson),
-            expenses = list("expenses", ::expenseFromJson)
+            expenses = list("expenses", ::expenseFromJson),
+            members = list("members", ::memberFromJson)
         )
     }
 }
@@ -296,6 +320,34 @@ class AppState(private val context: Context) {
         }
         Reminders.reschedule(context, data)
         scheduleAutoSync()
+    }
+
+    /**
+     * Register this phone in the company structure and keep its member
+     * record fresh. Runs on app start and after name or role changes.
+     */
+    fun ensureMember() {
+        val settings = data.settings
+        if (settings.businessName.isBlank()) return
+        val memberId = settings.memberId.ifBlank { newId() }
+        val existing = data.members.firstOrNull { it.id == memberId }
+        val name = settings.memberName.ifBlank { settings.role.label }
+        val stale = existing == null || existing.name != name ||
+            existing.role != settings.role ||
+            nowMs() - existing.lastSeenAt > 3600_000L
+        if (!stale && settings.memberId.isNotBlank()) return
+        update { d ->
+            val member = (existing ?: Member(id = memberId)).copy(
+                name = name, role = d.settings.role,
+                lastSeenAt = nowMs(), updatedAt = nowMs(), deleted = false
+            )
+            d.copy(
+                settings = d.settings.copy(memberId = memberId),
+                members = if (d.members.any { it.id == memberId })
+                    d.members.map { if (it.id == memberId) member else it }
+                else d.members + member
+            )
+        }
     }
 
     fun upsertItem(item: Item) = update { d ->

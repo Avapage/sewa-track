@@ -3,7 +3,7 @@
 // tombstones (deleted=true) propagate deletes. The server stores only a
 // SHA-256 hash of each workspace sync key, never the key itself.
 
-const KINDS = new Set(["item", "customer", "rental", "expense", "settings"]);
+const KINDS = new Set(["item", "customer", "rental", "expense", "member", "settings"]);
 const MAX_RECORDS_PER_CALL = 2000;
 const MAX_DATA_BYTES = 64 * 1024; // per record
 const MAX_BODY_BYTES = 8 * 1024 * 1024;
@@ -138,7 +138,7 @@ async function createWorkspace(env, body) {
 
 function validateRecord(rec) {
   if (!rec || typeof rec !== "object" || Array.isArray(rec)) return "record must be an object";
-  if (!KINDS.has(rec.kind)) return "kind must be one of item|customer|rental|expense|settings";
+  if (!KINDS.has(rec.kind)) return "kind must be one of item|customer|rental|expense|member|settings";
   if (typeof rec.id !== "string" || rec.id.length < 1 || rec.id.length > 128) {
     return "id must be a string of 1 to 128 characters";
   }
@@ -272,6 +272,15 @@ async function appPublish(request, env, url) {
   return json({ ok: true, ...meta });
 }
 
+async function rotate(env, body) {
+  const workspace = await authenticate(env, body.code, body.syncKey);
+  if (!workspace) return fail(401, "invalid code or syncKey");
+  const syncKey = randomSyncKey();
+  await env.DB.prepare("UPDATE workspaces SET key_hash = ? WHERE code = ?")
+    .bind(await sha256Hex(syncKey), workspace.code).run();
+  return json({ ok: true, syncKey });
+}
+
 async function join(env, body) {
   const workspace = await authenticate(env, body.code, body.syncKey);
   if (!workspace) return fail(401, "invalid code or syncKey");
@@ -302,6 +311,7 @@ export default {
         "/v1/workspaces": createWorkspace,
         "/v1/sync": sync,
         "/v1/join": join,
+        "/v1/rotate": rotate,
       };
       const handler = routes[url.pathname];
       if (!handler) return fail(404, "not found");

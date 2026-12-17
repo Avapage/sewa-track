@@ -37,8 +37,12 @@ enum class Role(val label: String) { OWNER("Owner"), EMPLOYEE("Karyawan") }
 data class Settings(
     val businessName: String = "",
     val memberName: String = "",
+    val memberId: String = "",
     val role: Role = Role.OWNER,
     val ownerPinHash: String = "",
+    val pinFailCount: Int = 0,
+    val pinLockedUntil: Long = 0L,
+    val ownerUnlockedAt: Long = 0L,
     val reminderHour: Int = 7,
     val ongkosCompanyPercent: Int = 50,
     val workspaceCode: String = "",
@@ -191,6 +195,19 @@ data class Expense(
     val deleted: Boolean = false
 )
 
+/** One person in the company structure, synced across phones. */
+data class Member(
+    val id: String = newId(),
+    val name: String = "",
+    val role: Role = Role.EMPLOYEE,
+    val position: String = "",
+    val phone: String = "",
+    val active: Boolean = true,
+    val lastSeenAt: Long = 0L,
+    val updatedAt: Long = nowMs(),
+    val deleted: Boolean = false
+)
+
 val EXPENSE_CATEGORIES = listOf(
     "Operasional", "Transport", "Perawatan", "Gaji", "Listrik dan air", "Lainnya"
 )
@@ -200,8 +217,15 @@ data class AppData(
     val items: List<Item> = emptyList(),
     val customers: List<Customer> = emptyList(),
     val rentals: List<Rental> = emptyList(),
-    val expenses: List<Expense> = emptyList()
+    val expenses: List<Expense> = emptyList(),
+    val members: List<Member> = emptyList()
 ) {
+    val liveMembers: List<Member>
+        get() = members.filter { !it.deleted }.sortedWith(
+            compareBy<Member> { if (it.role == Role.OWNER) 0 else 1 }
+                .thenBy { it.name.lowercase() }
+        )
+
     val liveExpenses: List<Expense>
         get() = expenses.filter { !it.deleted }.sortedWith(
             compareByDescending<Expense> { it.day }.thenByDescending { it.createdAt }
@@ -404,8 +428,43 @@ fun normalizeWa(phone: String): String {
     return p
 }
 
-/** SHA-256 hex, used for the owner PIN. The PIN itself is never stored. */
+/** SHA-256 hex. Kept for verifying PIN hashes created before v1.8.0. */
 fun sha256Hex(text: String): String =
     java.security.MessageDigest.getInstance("SHA-256")
         .digest(text.toByteArray(Charsets.UTF_8))
         .joinToString("") { "%02x".format(it) }
+
+private fun pbkdf2(pin: String, salt: ByteArray, iterations: Int): ByteArray {
+    val spec = javax.crypto.spec.PBEKeySpec(pin.toCharArray(), salt, iterations, 256)
+    return javax.crypto.SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256")
+        .generateSecret(spec).encoded
+}
+
+/** Salted slow hash for the owner PIN: pbkdf2$iterations$saltHex$hashHex. */
+fun hashPin(pin: String): String {
+    val salt = ByteArray(16)
+    java.security.SecureRandom().nextBytes(salt)
+    val iterations = 60_000
+    val hash = pbkdf2(pin, salt, iterations)
+    fun hex(bytes: ByteArray) = bytes.joinToString("") { "%02x".format(it) }
+    return "pbkdf2\$$iterations\$${hex(salt)}\$${hex(hash)}"
+}
+
+fun verifyPin(pin: String, stored: String): Boolean {
+    if (stored.isBlank()) return false
+    if (!stored.startsWith("pbkdf2$")) {
+        // Legacy unsalted hash from before v1.8.0.
+        return java.security.MessageDigest.isEqual(
+            sha256Hex(pin).toByteArray(), stored.toByteArray()
+        )
+    }
+    val parts = stored.split("$")
+    if (parts.size != 4) return false
+    val iterations = parts[1].toIntOrNull() ?: return false
+    fun unhex(text: String) = ByteArray(text.length / 2) {
+        text.substring(it * 2, it * 2 + 2).toInt(16).toByte()
+    }
+    val expected = unhex(parts[3])
+    val actual = pbkdf2(pin, unhex(parts[2]), iterations)
+    return java.security.MessageDigest.isEqual(expected, actual)
+}
