@@ -230,11 +230,6 @@ fun AppRoot(state: AppState) {
     }
 
 
-    if (needsSetup) {
-        Onboarding(state)
-        return
-    }
-
     // PKCE callback: exchange the code from the deep link for a session.
     LaunchedEffect(state.supabaseCode) {
         val code = state.supabaseCode
@@ -286,6 +281,12 @@ fun AppRoot(state: AppState) {
         } finally {
             state.supabaseCode = ""
         }
+    }
+
+
+    if (needsSetup) {
+        Onboarding(state)
+        return
     }
 
     // Google linking from Settings returns through the same deep link.
