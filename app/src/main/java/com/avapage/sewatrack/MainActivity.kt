@@ -525,42 +525,6 @@ fun Onboarding(state: AppState) {
     val context = LocalContext.current
     var legacyAccount by remember { mutableStateOf<Sync.Account?>(null) }
 
-    // Returning from Google sign-in through the deep link.
-    LaunchedEffect(state.supabaseToken) {
-        val token = state.supabaseToken
-        if (token.isBlank() || !Supabase.configured) return@LaunchedEffect
-        busy = true
-        try {
-            val session = withContext(Dispatchers.IO) { Supabase.me(token) }
-            when {
-                session.code.isNotBlank() && session.syncKey.isNotBlank() -> {
-                    finish(
-                        Sync.Account(session.code, session.syncKey, session.businessName),
-                        Role.OWNER, session.email
-                    )
-                }
-                legacyAccount != null -> {
-                    val legacy = legacyAccount!!
-                    withContext(Dispatchers.IO) {
-                        Supabase.saveWorkspace(session, legacy.code, legacy.syncKey, legacy.businessName)
-                    }
-                    finish(legacy, Role.OWNER, session.email)
-                }
-                else -> {
-                    error = "Akun Google ${session.email} belum terhubung ke usaha. " +
-                        "Pilih Owner lama untuk memasukkan kode usaha lama, atau Sign up untuk usaha baru."
-                    screen = 6
-                    busy = false
-                }
-            }
-        } catch (e: Exception) {
-            error = e.message ?: "Sign in Google gagal."
-            busy = false
-        } finally {
-            state.supabaseToken = ""
-        }
-    }
-    // 0 pilih, 1 sign in, 2 sign up, 3 guest, 4 karyawan undangan, 5 lupa password
     var screen by remember { mutableStateOf(0) }
     var businessName by remember { mutableStateOf("") }
     var memberName by remember { mutableStateOf("") }
@@ -618,6 +582,43 @@ fun Onboarding(state: AppState) {
             }
         }
     }
+
+    // Returning from Google sign-in through the deep link.
+    LaunchedEffect(state.supabaseToken) {
+        val token = state.supabaseToken
+        if (token.isBlank() || !Supabase.configured) return@LaunchedEffect
+        busy = true
+        try {
+            val session = withContext(Dispatchers.IO) { Supabase.me(token) }
+            when {
+                session.code.isNotBlank() && session.syncKey.isNotBlank() -> {
+                    finish(
+                        Sync.Account(session.code, session.syncKey, session.businessName),
+                        Role.OWNER, session.email
+                    )
+                }
+                legacyAccount != null -> {
+                    val legacy = legacyAccount!!
+                    withContext(Dispatchers.IO) {
+                        Supabase.saveWorkspace(session, legacy.code, legacy.syncKey, legacy.businessName)
+                    }
+                    finish(legacy, Role.OWNER, session.email)
+                }
+                else -> {
+                    error = "Akun Google ${session.email} belum terhubung ke usaha. " +
+                        "Pilih Owner lama untuk memasukkan kode usaha lama, atau Sign up untuk usaha baru."
+                    screen = 6
+                    busy = false
+                }
+            }
+        } catch (e: Exception) {
+            error = e.message ?: "Sign in Google gagal."
+            busy = false
+        } finally {
+            state.supabaseToken = ""
+        }
+    }
+    // 0 pilih, 1 sign in, 2 sign up, 3 guest, 4 karyawan undangan, 5 lupa password
 
     Box(Modifier.fillMaxSize().background(Palette.Paper)) {
         LazyColumn(Modifier.fillMaxSize().padding(horizontal = 20.dp)) {
