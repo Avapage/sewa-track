@@ -102,6 +102,36 @@ object Supabase {
         )
     }
 
+    /** PKCE pair: verifier kept on device, challenge sent to Supabase. */
+    fun pkcePair(): Pair<String, String> {
+        val bytes = ByteArray(32)
+        java.security.SecureRandom().nextBytes(bytes)
+        fun b64(data: ByteArray) = android.util.Base64.encodeToString(
+            data,
+            android.util.Base64.URL_SAFE or android.util.Base64.NO_WRAP or
+                android.util.Base64.NO_PADDING
+        )
+        val verifier = b64(bytes)
+        val challenge = b64(
+            java.security.MessageDigest.getInstance("SHA-256")
+                .digest(verifier.toByteArray(Charsets.US_ASCII))
+        )
+        return verifier to challenge
+    }
+
+    fun googlePkceUrl(challenge: String): String =
+        "$URL_BASE/auth/v1/authorize?provider=google" +
+            "&redirect_to=" + java.net.URLEncoder.encode("sewatrack://auth-callback", "UTF-8") +
+            "&code_challenge=$challenge&code_challenge_method=s256"
+
+    fun exchangePkceCode(code: String, verifier: String): Session =
+        sessionFrom(
+            request(
+                "POST", "/auth/v1/token?grant_type=pkce",
+                JSONObject().put("auth_code", code).put("code_verifier", verifier)
+            )
+        )
+
     fun signInWithGoogleIdToken(idToken: String): Session =
         sessionFrom(
             request(

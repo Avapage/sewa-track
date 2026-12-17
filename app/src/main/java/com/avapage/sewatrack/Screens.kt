@@ -1521,18 +1521,17 @@ fun SettingsScreen(state: AppState, onBack: (() -> Unit)? = null) {
                                         // fall back to browser with handoff polling.
                                         state.linkMessage =
                                             "Pemilih akun tidak muncul, membuka login Google di browser..."
-                                        val handoff = newId()
-                                        state.googleHandoff = handoff
+                                        val (verifier, challenge) = Supabase.pkcePair()
                                         state.update { d ->
                                             d.copy(settings = d.settings.copy(
-                                                pendingGoogleHandoff = handoff
+                                                pendingPkceVerifier = verifier
                                             ))
                                         }
                                         context.startActivity(
                                             android.content.Intent(
                                                 android.content.Intent.ACTION_VIEW,
                                                 android.net.Uri.parse(
-                                                    Supabase.googleAuthorizeUrl(handoff)
+                                                    Supabase.googlePkceUrl(challenge)
                                                 )
                                             )
                                         )

@@ -104,6 +104,11 @@ class MainActivity : ComponentActivity() {
     private fun handleAuthIntent(intent: android.content.Intent?, state: AppState) {
         val data = intent?.data ?: return
         if (data.scheme != "sewatrack" || data.host != "auth-callback") return
+        val code = data.getQueryParameter("code")
+        if (!code.isNullOrBlank()) {
+            state.supabaseCode = code
+            return
+        }
         val fragment = data.fragment ?: data.query ?: return
         val token = fragment.split("&")
             .firstOrNull { it.startsWith("access_token=") }
@@ -228,6 +233,59 @@ fun AppRoot(state: AppState) {
     if (needsSetup) {
         Onboarding(state)
         return
+    }
+
+    // PKCE callback: exchange the code from the deep link for a session.
+    LaunchedEffect(state.supabaseCode) {
+        val code = state.supabaseCode
+        if (code.isBlank()) return@LaunchedEffect
+        val verifier = state.data.settings.pendingPkceVerifier
+        state.linkMessage = "Kode Google diterima, menukar sesi..."
+        try {
+            val session = withContext(Dispatchers.IO) {
+                Supabase.exchangePkceCode(code, verifier)
+            }
+            val settings = state.data.settings
+            when {
+                settings.businessName.isNotBlank() &&
+                    settings.workspaceCode.isNotBlank() -> {
+                    withContext(Dispatchers.IO) {
+                        Supabase.saveWorkspace(
+                            session, settings.workspaceCode,
+                            settings.syncKey, settings.businessName
+                        )
+                    }
+                    state.update { d ->
+                        d.copy(settings = d.settings.copy(
+                            accountEmail = session.email
+                                .ifBlank { d.settings.accountEmail },
+                            googleConnected = true, pendingPkceVerifier = ""
+                        ))
+                    }
+                    state.linkMessage = "Google terhubung ke ${session.email}."
+                }
+                session.code.isNotBlank() && session.syncKey.isNotBlank() -> {
+                    state.supabaseToken = session.accessToken
+                }
+                settings.pendingLegacyCode.isNotBlank() -> {
+                    withContext(Dispatchers.IO) {
+                        Supabase.saveWorkspace(
+                            session, settings.pendingLegacyCode,
+                            settings.pendingLegacyKey, settings.pendingLegacyBusiness
+                        )
+                    }
+                    state.supabaseToken = session.accessToken
+                }
+                else -> {
+                    state.linkMessage =
+                        "Akun Google ${session.email} belum terhubung ke usaha."
+                }
+            }
+        } catch (e: Exception) {
+            state.linkMessage = "Tukar kode Google gagal: ${e.message}"
+        } finally {
+            state.supabaseCode = ""
+        }
     }
 
     // Google linking from Settings returns through the same deep link.
@@ -744,15 +802,14 @@ fun Onboarding(state: AppState) {
                 }
             } catch (e: Exception) {
                 error = "Pemilih akun tidak muncul, membuka login Google di browser..."
-                val handoff = newId()
-                state.googleHandoff = handoff
+                val (verifier, challenge) = Supabase.pkcePair()
                 state.update { d ->
-                    d.copy(settings = d.settings.copy(pendingGoogleHandoff = handoff))
+                    d.copy(settings = d.settings.copy(pendingPkceVerifier = verifier))
                 }
                 context.startActivity(
                     android.content.Intent(
                         android.content.Intent.ACTION_VIEW,
-                        android.net.Uri.parse(Supabase.googleAuthorizeUrl(handoff))
+                        android.net.Uri.parse(Supabase.googlePkceUrl(challenge))
                     )
                 )
                 busy = false

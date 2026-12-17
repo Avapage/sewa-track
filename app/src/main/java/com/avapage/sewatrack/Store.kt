@@ -22,6 +22,7 @@ object Json {
         put("pendingLegacyBusiness", s.pendingLegacyBusiness)
         put("pendingMemberName", s.pendingMemberName)
         put("pendingGoogleHandoff", s.pendingGoogleHandoff)
+        put("pendingPkceVerifier", s.pendingPkceVerifier)
         put("memberId", s.memberId)
         put("role", s.role.name)
         put("ownerPinHash", s.ownerPinHash)
@@ -47,6 +48,7 @@ object Json {
         pendingLegacyBusiness = o.optString("pendingLegacyBusiness"),
         pendingMemberName = o.optString("pendingMemberName"),
         pendingGoogleHandoff = o.optString("pendingGoogleHandoff"),
+        pendingPkceVerifier = o.optString("pendingPkceVerifier"),
         memberId = o.optString("memberId"),
         role = runCatching { Role.valueOf(o.optString("role", "OWNER")) }.getOrDefault(Role.OWNER),
         ownerPinHash = o.optString("ownerPinHash"),
@@ -257,6 +259,7 @@ class AppState(private val context: Context) {
     var syncing: Boolean by mutableStateOf(false)
     var syncMessage: String by mutableStateOf("")
     var supabaseToken: String by mutableStateOf("")
+    var supabaseCode: String by mutableStateOf("")
     var linkMessage: String by mutableStateOf("")
     var googleHandoff: String by mutableStateOf("")
     private val mainHandler = Handler(Looper.getMainLooper())
