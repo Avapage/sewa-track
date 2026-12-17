@@ -514,6 +514,27 @@ export default {
     const url = new URL(request.url);
     try {
       if (request.method === "OPTIONS") return json({ ok: true });
+      if (url.pathname === "/auth-callback" && request.method === "GET") {
+        // Browsers often block a direct https to custom-scheme redirect.
+        // This page hands the token fragment to the app with a user tap.
+        const html = `<!doctype html><html lang="id"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SewaTrack</title></head>
+<body style="font-family:sans-serif;background:#f6f1e7;color:#1d2a24;text-align:center;padding:48px 24px">
+<h1>Login berhasil</h1>
+<p>Ketuk tombol di bawah untuk kembali ke aplikasi SewaTrack.</p>
+<p><a id="open" href="#" style="display:inline-block;background:#1f5c46;color:#fff;
+padding:16px 28px;border-radius:14px;text-decoration:none;font-weight:700">
+Buka SewaTrack</a></p>
+<script>
+var target = "sewatrack://auth-callback" + window.location.hash + window.location.search;
+document.getElementById("open").href = target;
+setTimeout(function(){ window.location.href = target; }, 600);
+</script></body></html>`;
+        return new Response(html, {
+          headers: { "Content-Type": "text/html; charset=utf-8" }
+        });
+      }
       if (url.pathname === "/health") {
         if (request.method !== "GET") return fail(405, "method not allowed");
         return json({ ok: true, service: "sewa-track-sync" });

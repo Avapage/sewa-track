@@ -116,5 +116,5 @@ object Supabase {
 
     fun googleAuthorizeUrl(): String =
         "$URL_BASE/auth/v1/authorize?provider=google" +
-            "&redirect_to=sewatrack://auth-callback"
+            "&redirect_to=https://sewa-track-sync.taatpribadi600.workers.dev/auth-callback"
 }
