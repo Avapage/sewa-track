@@ -37,6 +37,7 @@ enum class Role(val label: String) { OWNER("Owner"), EMPLOYEE("Karyawan") }
 data class Settings(
     val businessName: String = "",
     val memberName: String = "",
+    val accountEmail: String = "",
     val memberId: String = "",
     val role: Role = Role.OWNER,
     val ownerPinHash: String = "",

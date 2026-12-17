@@ -14,6 +14,7 @@ object Json {
     fun settingsToJson(s: Settings): JSONObject = JSONObject().apply {
         put("businessName", s.businessName)
         put("memberName", s.memberName)
+        put("accountEmail", s.accountEmail)
         put("memberId", s.memberId)
         put("role", s.role.name)
         put("ownerPinHash", s.ownerPinHash)
@@ -31,6 +32,7 @@ object Json {
     fun settingsFromJson(o: JSONObject): Settings = Settings(
         businessName = o.optString("businessName"),
         memberName = o.optString("memberName"),
+        accountEmail = o.optString("accountEmail"),
         memberId = o.optString("memberId"),
         role = runCatching { Role.valueOf(o.optString("role", "OWNER")) }.getOrDefault(Role.OWNER),
         ownerPinHash = o.optString("ownerPinHash"),

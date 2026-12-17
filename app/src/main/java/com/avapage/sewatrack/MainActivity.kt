@@ -501,15 +501,64 @@ fun MenuRow(
 @Composable
 fun Onboarding(state: AppState) {
     val scope = rememberCoroutineScope()
+    // 0 pilih, 1 sign in, 2 sign up, 3 guest, 4 karyawan undangan, 5 lupa password
+    var screen by remember { mutableStateOf(0) }
     var businessName by remember { mutableStateOf("") }
     var memberName by remember { mutableStateOf("") }
-    var roleIndex by remember { mutableStateOf(0) } // 0 owner, 1 karyawan
-    var mode by remember { mutableStateOf(0) } // 0 baru, 1 gabung, 2 offline
-    var joinText by remember { mutableStateOf("") }
+    var email by remember { mutableStateOf("") }
+    var password by remember { mutableStateOf("") }
     var pin by remember { mutableStateOf("") }
-    var pinConfirm by remember { mutableStateOf("") }
+    var inviteText by remember { mutableStateOf("") }
+    var recoveryText by remember { mutableStateOf("") }
+    var shownRecovery by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf("") }
+
+    var pendingAccount by remember { mutableStateOf<Sync.Account?>(null) }
+    var pendingRole by remember { mutableStateOf(Role.OWNER) }
+    var pendingEmail by remember { mutableStateOf("") }
+
+    fun finish(
+        account: Sync.Account?, role: Role, accountEmail: String = "",
+        recovery: String = ""
+    ) {
+        if (recovery.isNotBlank()) {
+            // Show the recovery code before entering the app, otherwise the
+            // onboarding screen would disappear as soon as data is saved.
+            pendingAccount = account
+            pendingRole = role
+            pendingEmail = accountEmail
+            shownRecovery = recovery
+            busy = false
+            return
+        }
+        state.update { d ->
+            d.copy(
+                settings = d.settings.copy(
+                    businessName = (account?.businessName ?: businessName).trim()
+                        .ifBlank { businessName.trim() },
+                    memberName = memberName.trim(),
+                    accountEmail = accountEmail.trim().lowercase(),
+                    role = role,
+                    ownerPinHash = if (role == Role.OWNER && pin.length >= 4) hashPin(pin)
+                    else d.settings.ownerPinHash,
+                    workspaceCode = account?.code ?: "",
+                    syncKey = account?.syncKey ?: "",
+                    updatedAt = nowMs()
+                )
+            )
+        }
+        state.ensureMember()
+        scope.launch {
+            try {
+                if (account != null) withContext(Dispatchers.IO) { Sync.syncNow(state) }
+            } catch (e: Exception) {
+                // Data lokal tetap jalan, sinkron menyusul otomatis.
+            } finally {
+                busy = false
+            }
+        }
+    }
 
     Box(Modifier.fillMaxSize().background(Palette.Paper)) {
         LazyColumn(Modifier.fillMaxSize().padding(horizontal = 20.dp)) {
@@ -524,170 +573,231 @@ fun Onboarding(state: AppState) {
                 Spacer(Modifier.height(20.dp))
                 Text("SewaTrack", style = MaterialTheme.typography.headlineMedium)
                 Text(
-                    "Catat inventory, jadwal, customer, dan uang persewaan dalam satu tempat. Stok sisa per tanggal dihitung otomatis, reminder antar dan kembali tidak kelewat.",
+                    "Catat inventory, jadwal, customer, pengeluaran, dan uang persewaan dalam satu tempat.",
                     style = MaterialTheme.typography.bodyLarge, color = Palette.Muted
                 )
                 Spacer(Modifier.height(28.dp))
-                Column {
-                    TextFieldS("Nama usaha kamu", businessName, { businessName = it }, helper = "Bisa diganti kapan saja di Pengaturan")
-                    Spacer(Modifier.height(14.dp))
-                    TextFieldS(
-                        "Nama kamu", memberName, { memberName = it },
-                        helper = "Tampil di Pengaturan sebagai akun yang masuk di HP ini"
-                    )
-                    Spacer(Modifier.height(14.dp))
-                    Text("Peran kamu", style = MaterialTheme.typography.titleMedium)
-                    Spacer(Modifier.height(10.dp))
-                    ChoiceChips(listOf("Owner", "Karyawan"), roleIndex) { roleIndex = it }
-                    Spacer(Modifier.height(8.dp))
-                    Text(
-                        if (roleIndex == 0)
-                            "Owner bisa semua: laporan keuangan, harga barang, hapus data, backup, dan pengaturan usaha."
-                        else
-                            "Karyawan bisa catat sewa, pembayaran, tambah hari, dan pengembalian. Laporan keuangan dan pengaturan usaha terkunci.",
-                        style = MaterialTheme.typography.bodyMedium, color = Palette.Muted
-                    )
-                    Spacer(Modifier.height(20.dp))
-                    Text("HP ini sebagai apa?", style = MaterialTheme.typography.titleMedium)
-                    Spacer(Modifier.height(10.dp))
-                    ChoiceChips(listOf("Usaha baru", "Gabung HP lain", "Offline dulu"), mode) { mode = it }
-                    Spacer(Modifier.height(12.dp))
-                    Text(
-                        when (mode) {
-                            0 -> "Dibuatkan kode usaha. HP karyawan atau keluarga bisa gabung dengan kode itu dan datanya sinkron."
-                            1 -> "Tempel kode gabung dari HP utama, data usaha langsung turun ke HP ini."
-                            else -> "Data hanya di HP ini. Kode usaha bisa dibuat belakangan di Pengaturan."
-                        },
-                        style = MaterialTheme.typography.bodyMedium, color = Palette.Muted
-                    )
-                    if (mode == 1) {
-                        Spacer(Modifier.height(14.dp))
-                        TextFieldS("Kode gabung dari HP utama", joinText, { joinText = it }, helper = "Kode undangan 8 karakter dari Owner, atau format lama KODE:KUNCI")
+
+                if (shownRecovery.isNotBlank()) {
+                    LedgerCard {
+                        Column {
+                            Text("Simpan kode pemulihan ini", style = MaterialTheme.typography.titleLarge)
+                            Spacer(Modifier.height(8.dp))
+                            Text(
+                                "Kode ini satu satunya cara masuk lagi kalau password lupa. " +
+                                    "Screenshot atau catat di tempat aman, kode hanya ditampilkan sekali.",
+                                style = MaterialTheme.typography.bodyMedium, color = Palette.Muted
+                            )
+                            Spacer(Modifier.height(16.dp))
+                            Text(shownRecovery, style = MaterialTheme.typography.headlineSmall)
+                            Spacer(Modifier.height(20.dp))
+                            PrimaryButton("Sudah saya simpan, masuk") {
+                                val account = pendingAccount
+                                shownRecovery = ""
+                                finish(account, pendingRole, pendingEmail)
+                            }
+                        }
                     }
-                    if (roleIndex == 0 && mode == 1) {
+                    Spacer(Modifier.height(96.dp))
+                    return@item
+                }
+
+                when (screen) {
+                    0 -> {
+                        PrimaryButton("Sign in", enabled = !busy) { screen = 1; error = "" }
+                        Spacer(Modifier.height(12.dp))
+                        GhostButton("Sign up, buat akun usaha baru") { screen = 2; error = "" }
+                        Spacer(Modifier.height(12.dp))
+                        GhostButton("Continue as guest, tanpa akun") { screen = 3; error = "" }
+                        Spacer(Modifier.height(12.dp))
+                        GhostButton("Saya karyawan, punya kode undangan") { screen = 4; error = "" }
+                        Spacer(Modifier.height(16.dp))
+                        Text(
+                            "Sign in cukup email dan password, tidak perlu kode panjang. " +
+                                "Guest datanya hanya di HP ini dan bisa dibuatkan akun belakangan.",
+                            style = MaterialTheme.typography.bodyMedium, color = Palette.Muted
+                        )
+                    }
+                    1 -> {
+                        Text("Sign in", style = MaterialTheme.typography.titleLarge)
+                        Spacer(Modifier.height(16.dp))
+                        TextFieldS("Nama kamu", memberName, { memberName = it },
+                            helper = "Nama yang tampil di struktur perusahaan")
+                        Spacer(Modifier.height(14.dp))
+                        TextFieldS("Email", email, { email = it }, keyboard = KeyboardType.Email)
+                        Spacer(Modifier.height(14.dp))
+                        TextFieldS("Password", password, { password = it },
+                            keyboard = KeyboardType.Password)
+                        Spacer(Modifier.height(20.dp))
+                        PrimaryButton(
+                            if (busy) "Masuk..." else "Sign in",
+                            enabled = !busy && memberName.isNotBlank() &&
+                                email.isNotBlank() && password.isNotBlank()
+                        ) {
+                            busy = true; error = ""
+                            scope.launch {
+                                try {
+                                    val account = withContext(Dispatchers.IO) {
+                                        Sync.signin(email.trim(), password)
+                                    }
+                                    finish(account, Role.OWNER, email)
+                                } catch (e: Exception) {
+                                    error = e.message ?: "Sign in gagal."
+                                    busy = false
+                                }
+                            }
+                        }
+                        Spacer(Modifier.height(12.dp))
+                        GhostButton("Lupa password, pakai kode pemulihan") { screen = 5; error = "" }
+                        Spacer(Modifier.height(12.dp))
+                        GhostButton("Kembali") { screen = 0; error = "" }
+                    }
+                    2 -> {
+                        Text("Sign up", style = MaterialTheme.typography.titleLarge)
+                        Spacer(Modifier.height(16.dp))
+                        TextFieldS("Nama usaha", businessName, { businessName = it })
+                        Spacer(Modifier.height(14.dp))
+                        TextFieldS("Nama kamu (Owner)", memberName, { memberName = it })
+                        Spacer(Modifier.height(14.dp))
+                        TextFieldS("Email", email, { email = it }, keyboard = KeyboardType.Email)
+                        Spacer(Modifier.height(14.dp))
+                        TextFieldS("Password", password, { password = it },
+                            keyboard = KeyboardType.Password, helper = "Minimal 8 karakter")
                         Spacer(Modifier.height(14.dp))
                         TextFieldS(
                             "PIN owner", pin, { pin = it.filter { c -> c.isDigit() }.take(8) },
                             keyboard = KeyboardType.NumberPassword,
-                            helper = "Wajib untuk masuk sebagai Owner di usaha yang sudah ada. Tanpa PIN yang benar, HP ini masuk sebagai Karyawan."
+                            helper = "Minimal 4 angka, untuk masuk Owner dari HP karyawan"
                         )
-                    }
-                    if (roleIndex == 0 && mode != 1) {
-                        Spacer(Modifier.height(14.dp))
-                        TextFieldS(
-                            "Buat PIN owner", pin, { pin = it.filter { c -> c.isDigit() }.take(8) },
-                            keyboard = KeyboardType.NumberPassword,
-                            helper = "Minimal 4 angka. Dipakai untuk masuk sebagai Owner dari HP karyawan."
-                        )
-                        Spacer(Modifier.height(14.dp))
-                        TextFieldS(
-                            "Ulangi PIN owner", pinConfirm,
-                            { pinConfirm = it.filter { c -> c.isDigit() }.take(8) },
-                            keyboard = KeyboardType.NumberPassword
-                        )
-                    }
-                    if (error.isNotBlank()) {
-                        Spacer(Modifier.height(12.dp))
-                        Text(error, color = Palette.Red, style = MaterialTheme.typography.bodyMedium)
-                    }
-                    Spacer(Modifier.height(24.dp))
-                    PrimaryButton(
-                        if (busy) "Menyiapkan..." else "Mulai pakai SewaTrack",
-                        enabled = !busy && businessName.isNotBlank() && memberName.isNotBlank() &&
-                            (mode != 1 || joinText.isNotBlank()) &&
-                            (roleIndex != 0 || mode == 1 || (pin.length >= 4 && pin == pinConfirm))
-                    ) {
-                        busy = true
-                        error = ""
-                        scope.launch {
-                            try {
-                                when (mode) {
-                                    0 -> {
-                                        val (code, key) = withContext(Dispatchers.IO) {
-                                            Sync.createWorkspace(businessName.trim())
-                                        }
-                                        state.update { d ->
-                                            d.copy(
-                                                settings = d.settings.copy(
-                                                    businessName = businessName.trim(),
-                                                    memberName = memberName.trim(),
-                                                    role = if (roleIndex == 0) Role.OWNER else Role.EMPLOYEE,
-                                                    ownerPinHash = if (roleIndex == 0) hashPin(pin) else "",
-                                                    workspaceCode = code, syncKey = key,
-                                                    updatedAt = nowMs()
-                                                )
-                                            )
-                                        }
-                                        state.ensureMember()
-                                        withContext(Dispatchers.IO) { Sync.syncNow(state) }
+                        Spacer(Modifier.height(20.dp))
+                        PrimaryButton(
+                            if (busy) "Membuat akun..." else "Sign up dan buat usaha",
+                            enabled = !busy && businessName.isNotBlank() && memberName.isNotBlank() &&
+                                email.isNotBlank() && password.length >= 8 && pin.length >= 4
+                        ) {
+                            busy = true; error = ""
+                            scope.launch {
+                                try {
+                                    val account = withContext(Dispatchers.IO) {
+                                        Sync.signup(email.trim(), password, businessName.trim())
                                     }
-                                    1 -> {
-                                        val parts = joinText.trim().split(":", limit = 2)
-                                        val joined = withContext(Dispatchers.IO) {
-                                            if (parts.size == 2) {
-                                                Triple(
-                                                    parts[0].trim().uppercase(), parts[1].trim(),
-                                                    Sync.join(parts[0], parts[1])
-                                                )
-                                            } else {
-                                                Sync.joinInvite(parts[0])
-                                            }
-                                        }
-                                        val name = joined.third
-                                        state.update { d ->
-                                            d.copy(
-                                                settings = d.settings.copy(
-                                                    businessName = name.ifBlank { businessName.trim() },
-                                                    memberName = memberName.trim(),
-                                                    role = Role.EMPLOYEE,
-                                                    workspaceCode = joined.first,
-                                                    syncKey = joined.second
-                                                )
-                                            )
-                                        }
-                                        withContext(Dispatchers.IO) { Sync.syncNow(state) }
-                                        if (roleIndex == 0) {
-                                            val stored = state.data.settings.ownerPinHash
-                                            if (stored.isNotBlank() && verifyPin(pin, stored)) {
-                                                state.update { d ->
-                                                    d.copy(settings = d.settings.copy(
-                                                        role = Role.OWNER, ownerUnlockedAt = nowMs()
-                                                    ))
-                                                }
-                                            }
-                                        }
-                                        state.ensureMember()
-                                    }
-                                    else -> state.update { d ->
-                                        d.copy(
-                                            settings = d.settings.copy(
-                                                businessName = businessName.trim(),
-                                                memberName = memberName.trim(),
-                                                    role = if (roleIndex == 0) Role.OWNER else Role.EMPLOYEE,
-                                                ownerPinHash = if (roleIndex == 0) hashPin(pin) else "",
-                                                updatedAt = nowMs()
-                                            )
-                                        )
-                                    }
+                                    finish(account, Role.OWNER, email, account.recovery)
+                                } catch (e: Exception) {
+                                    error = e.message ?: "Sign up gagal."
+                                    busy = false
                                 }
-                            } catch (e: Exception) {
-                                error = "Gagal: ${e.message}. Cek internet, atau pilih Offline dulu."
-                            } finally {
-                                busy = false
                             }
                         }
+                        Spacer(Modifier.height(12.dp))
+                        GhostButton("Kembali") { screen = 0; error = "" }
                     }
-                    Spacer(Modifier.height(16.dp))
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Box(Modifier.size(8.dp).clip(CircleShape).background(Palette.Gold))
-                        Spacer(Modifier.width(8.dp))
+                    3 -> {
+                        Text("Continue as guest", style = MaterialTheme.typography.titleLarge)
+                        Spacer(Modifier.height(8.dp))
                         Text(
-                            "Harga per hari, DP dan jaminan KTP/SIM/KTM/deposit, tambah hari, export Excel/PDF.",
-                            style = MaterialTheme.typography.bodySmall, color = Palette.Muted
+                            "Tanpa akun, data hanya tersimpan di HP ini. Nanti bisa dibuatkan " +
+                                "akun email di Pengaturan supaya bisa sign in dari HP lain.",
+                            style = MaterialTheme.typography.bodyMedium, color = Palette.Muted
                         )
+                        Spacer(Modifier.height(16.dp))
+                        TextFieldS("Nama usaha", businessName, { businessName = it })
+                        Spacer(Modifier.height(14.dp))
+                        TextFieldS("Nama kamu", memberName, { memberName = it })
+                        Spacer(Modifier.height(14.dp))
+                        TextFieldS(
+                            "PIN owner", pin, { pin = it.filter { c -> c.isDigit() }.take(8) },
+                            keyboard = KeyboardType.NumberPassword,
+                            helper = "Minimal 4 angka"
+                        )
+                        Spacer(Modifier.height(20.dp))
+                        PrimaryButton(
+                            "Mulai sebagai guest",
+                            enabled = !busy && businessName.isNotBlank() &&
+                                memberName.isNotBlank() && pin.length >= 4
+                        ) {
+                            finish(null, Role.OWNER)
+                        }
+                        Spacer(Modifier.height(12.dp))
+                        GhostButton("Kembali") { screen = 0; error = "" }
                     }
-                    Spacer(Modifier.height(40.dp))
+                    4 -> {
+                        Text("Masuk sebagai karyawan", style = MaterialTheme.typography.titleLarge)
+                        Spacer(Modifier.height(8.dp))
+                        Text(
+                            "Minta kode undangan 8 karakter ke Owner, kode berlaku 24 jam dan sekali pakai.",
+                            style = MaterialTheme.typography.bodyMedium, color = Palette.Muted
+                        )
+                        Spacer(Modifier.height(16.dp))
+                        TextFieldS("Nama kamu", memberName, { memberName = it })
+                        Spacer(Modifier.height(14.dp))
+                        TextFieldS("Kode undangan", inviteText, { inviteText = it })
+                        Spacer(Modifier.height(20.dp))
+                        PrimaryButton(
+                            if (busy) "Menghubungkan..." else "Gabung sebagai karyawan",
+                            enabled = !busy && memberName.isNotBlank() && inviteText.isNotBlank()
+                        ) {
+                            busy = true; error = ""
+                            scope.launch {
+                                try {
+                                    val joined = withContext(Dispatchers.IO) {
+                                        val parts = inviteText.trim().split(":", limit = 2)
+                                        if (parts.size == 2) Sync.Account(
+                                            parts[0].trim().uppercase(), parts[1].trim(),
+                                            Sync.join(parts[0], parts[1])
+                                        ) else {
+                                            val t = Sync.joinInvite(parts[0])
+                                            Sync.Account(t.first, t.second, t.third)
+                                        }
+                                    }
+                                    finish(joined, Role.EMPLOYEE)
+                                } catch (e: Exception) {
+                                    error = e.message ?: "Kode undangan tidak berlaku."
+                                    busy = false
+                                }
+                            }
+                        }
+                        Spacer(Modifier.height(12.dp))
+                        GhostButton("Kembali") { screen = 0; error = "" }
+                    }
+                    else -> {
+                        Text("Pulihkan akun", style = MaterialTheme.typography.titleLarge)
+                        Spacer(Modifier.height(16.dp))
+                        TextFieldS("Nama kamu", memberName, { memberName = it })
+                        Spacer(Modifier.height(14.dp))
+                        TextFieldS("Email", email, { email = it }, keyboard = KeyboardType.Email)
+                        Spacer(Modifier.height(14.dp))
+                        TextFieldS("Kode pemulihan", recoveryText, { recoveryText = it })
+                        Spacer(Modifier.height(14.dp))
+                        TextFieldS("Password baru", password, { password = it },
+                            keyboard = KeyboardType.Password, helper = "Minimal 8 karakter")
+                        Spacer(Modifier.height(20.dp))
+                        PrimaryButton(
+                            if (busy) "Memulihkan..." else "Pulihkan dan sign in",
+                            enabled = !busy && memberName.isNotBlank() && email.isNotBlank() &&
+                                recoveryText.isNotBlank() && password.length >= 8
+                        ) {
+                            busy = true; error = ""
+                            scope.launch {
+                                try {
+                                    val account = withContext(Dispatchers.IO) {
+                                        Sync.recover(email.trim(), recoveryText.trim(), password)
+                                    }
+                                    finish(account, Role.OWNER, email, account.recovery)
+                                } catch (e: Exception) {
+                                    error = e.message ?: "Pemulihan gagal."
+                                    busy = false
+                                }
+                            }
+                        }
+                        Spacer(Modifier.height(12.dp))
+                        GhostButton("Kembali") { screen = 1; error = "" }
+                    }
                 }
+                if (error.isNotBlank()) {
+                    Spacer(Modifier.height(16.dp))
+                    Text(error, color = Palette.Red, style = MaterialTheme.typography.bodyMedium)
+                }
+                Spacer(Modifier.height(96.dp))
             }
         }
     }

@@ -1349,6 +1349,10 @@ fun SettingsScreen(state: AppState, onBack: (() -> Unit)? = null) {
     var editingMember by remember { mutableStateOf<Member?>(null) }
     var showRotateDialog by remember { mutableStateOf(false) }
     var inviteCode by remember { mutableStateOf("") }
+    var linkEmail by remember { mutableStateOf("") }
+    var linkPassword by remember { mutableStateOf("") }
+    var linkRecovery by remember { mutableStateOf("") }
+    var showSignOutDialog by remember { mutableStateOf(false) }
     var reminderHour by remember(data.settings.reminderHour) { mutableStateOf(data.settings.reminderHour) }
     var joinText by remember { mutableStateOf("") }
     var message by remember { mutableStateOf("") }
@@ -1438,8 +1442,12 @@ fun SettingsScreen(state: AppState, onBack: (() -> Unit)? = null) {
                         Spacer(Modifier.height(12.dp))
                         KvRow(
                             "Sign in with",
-                            if (data.settings.workspaceCode.isBlank()) "Mode offline lokal"
-                            else "Kode usaha ${data.settings.workspaceCode}"
+                            when {
+                                data.settings.accountEmail.isNotBlank() ->
+                                    "Email ${data.settings.accountEmail}"
+                                data.settings.workspaceCode.isBlank() -> "Guest, tanpa akun"
+                                else -> "Kode usaha ${data.settings.workspaceCode}"
+                            }
                         )
                         KvRow(
                             "Sinkron terakhir",
@@ -1455,6 +1463,70 @@ fun SettingsScreen(state: AppState, onBack: (() -> Unit)? = null) {
                     memberName = it
                     state.update { d -> d.copy(settings = d.settings.copy(memberName = it)) }
                 }, helper = "Tersimpan otomatis, tampil di struktur perusahaan")
+                if (isOwner && data.settings.accountEmail.isBlank()) {
+                    LedgerCard {
+                        Column {
+                            Text("Hubungkan email untuk sign in", style = MaterialTheme.typography.titleMedium)
+                            Spacer(Modifier.height(6.dp))
+                            Text(
+                                if (data.settings.workspaceCode.isBlank())
+                                    "Buat kode usaha dulu di bagian Sinkron, lalu hubungkan email di sini. Sesudah itu sign in cukup email dan password, kode panjang tidak perlu disimpan."
+                                else
+                                    "Sesudah terhubung, sign in di HP mana pun cukup email dan password. Kode panjang tidak perlu disimpan lagi.",
+                                style = MaterialTheme.typography.bodySmall, color = Palette.Muted
+                            )
+                            if (data.settings.workspaceCode.isNotBlank()) {
+                                Spacer(Modifier.height(12.dp))
+                                TextFieldS("Email", linkEmail, { linkEmail = it },
+                                    keyboard = androidx.compose.ui.text.input.KeyboardType.Email)
+                                Spacer(Modifier.height(12.dp))
+                                TextFieldS("Password", linkPassword, { linkPassword = it },
+                                    keyboard = androidx.compose.ui.text.input.KeyboardType.Password,
+                                    helper = "Minimal 8 karakter")
+                                Spacer(Modifier.height(12.dp))
+                                PrimaryButton(
+                                    if (busy) "Menghubungkan..." else "Hubungkan email",
+                                    enabled = !busy && linkEmail.isNotBlank() && linkPassword.length >= 8
+                                ) {
+                                    busy = true
+                                    scope.launch {
+                                        try {
+                                            val recovery = withContext(Dispatchers.IO) {
+                                                Sync.linkEmail(data, linkEmail.trim(), linkPassword)
+                                            }
+                                            state.update { d ->
+                                                d.copy(settings = d.settings.copy(
+                                                    accountEmail = linkEmail.trim().lowercase()
+                                                ))
+                                            }
+                                            linkRecovery = recovery
+                                            message = "Email terhubung. Simpan kode pemulihan di bawah."
+                                        } catch (e: Exception) {
+                                            message = "Gagal menghubungkan email: ${e.message}"
+                                        } finally { busy = false }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+                if (linkRecovery.isNotBlank()) {
+                    LedgerCard {
+                        Column {
+                            Text("Kode pemulihan, simpan sekarang", style = MaterialTheme.typography.titleMedium)
+                            Spacer(Modifier.height(8.dp))
+                            Text(linkRecovery, style = MaterialTheme.typography.headlineSmall)
+                            Spacer(Modifier.height(8.dp))
+                            Text(
+                                "Dipakai kalau password lupa. Hanya ditampilkan sekali, screenshot atau catat di tempat aman.",
+                                style = MaterialTheme.typography.bodySmall, color = Palette.Muted
+                            )
+                            Spacer(Modifier.height(10.dp))
+                            GhostButton("Sudah saya simpan") { linkRecovery = "" }
+                        }
+                    }
+                }
+                GhostButton("Sign out dari HP ini", Palette.Red) { showSignOutDialog = true }
                 if (isOwner) {
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         Box(Modifier.weight(1f)) {
@@ -1957,6 +2029,34 @@ fun SettingsScreen(state: AppState, onBack: (() -> Unit)? = null) {
                         },
                         dismissButton = {
                             TextButton(onClick = { showRotateDialog = false }) { Text("Batal") }
+                        }
+                    )
+                }
+
+                if (showSignOutDialog) {
+                    AlertDialog(
+                        onDismissRequest = { showSignOutDialog = false },
+                        title = { Text("Sign out?") },
+                        text = {
+                            Text(
+                                "Akun keluar dari HP ini dan sinkron berhenti. Data yang sudah ada di HP ini tetap tampil sebagai guest. " +
+                                    "Masuk lagi cukup sign in pakai email dan password."
+                            )
+                        },
+                        confirmButton = {
+                            TextButton(onClick = {
+                                showSignOutDialog = false
+                                state.update { d ->
+                                    d.copy(settings = d.settings.copy(
+                                        accountEmail = "", workspaceCode = "", syncKey = "",
+                                        role = Role.OWNER, ownerUnlockedAt = 0L
+                                    ))
+                                }
+                                message = "Sudah sign out. Data lokal tetap ada sebagai guest."
+                            }) { Text("Sign out", color = Palette.Red) }
+                        },
+                        dismissButton = {
+                            TextButton(onClick = { showSignOutDialog = false }) { Text("Batal") }
                         }
                     )
                 }

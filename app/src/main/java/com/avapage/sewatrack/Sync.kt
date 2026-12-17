@@ -69,6 +69,52 @@ object Sync {
         return arr
     }
 
+    data class Account(
+        val code: String, val syncKey: String, val businessName: String,
+        val recovery: String = ""
+    )
+
+    fun signup(email: String, password: String, businessName: String): Account {
+        val res = post(
+            "/v1/signup",
+            JSONObject().put("email", email).put("password", password)
+                .put("businessName", businessName)
+        )
+        return Account(
+            res.getString("code"), res.getString("syncKey"),
+            res.optString("businessName"), res.optString("recovery")
+        )
+    }
+
+    fun signin(email: String, password: String): Account {
+        val res = post(
+            "/v1/signin",
+            JSONObject().put("email", email).put("password", password)
+        )
+        return Account(res.getString("code"), res.getString("syncKey"), res.optString("businessName"))
+    }
+
+    fun linkEmail(data: AppData, email: String, password: String): String {
+        val res = post(
+            "/v1/link-email",
+            JSONObject().put("code", data.settings.workspaceCode)
+                .put("syncKey", data.settings.syncKey)
+                .put("email", email).put("password", password)
+        )
+        return res.optString("recovery")
+    }
+
+    fun recover(email: String, recovery: String, password: String): Account {
+        val res = post(
+            "/v1/recover",
+            JSONObject().put("email", email).put("recovery", recovery).put("password", password)
+        )
+        return Account(
+            res.getString("code"), res.getString("syncKey"),
+            res.optString("businessName"), res.optString("recovery")
+        )
+    }
+
     /** Short one-time invite code for an employee phone, valid 24 hours. */
     fun createInvite(data: AppData): String {
         val res = post(

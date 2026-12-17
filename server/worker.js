@@ -339,6 +339,159 @@ async function joinInvite(env, body) {
   });
 }
 
+
+// ---- Email accounts -------------------------------------------------------
+// The workspace sync key is stored encrypted with a key derived from the
+// account password (and separately from a one-time recovery code), so the
+// server never holds it in plaintext and sign-in can hand it back.
+
+function b64(bytes) {
+  return btoa(String.fromCharCode(...new Uint8Array(bytes)));
+}
+function unb64(text) {
+  return Uint8Array.from(atob(text), (c) => c.charCodeAt(0));
+}
+
+async function deriveKey(secret, salt) {
+  const material = await crypto.subtle.importKey(
+    "raw", new TextEncoder().encode(secret), "PBKDF2", false, ["deriveKey"]
+  );
+  return crypto.subtle.deriveKey(
+    { name: "PBKDF2", salt, iterations: 100000, hash: "SHA-256" },
+    material, { name: "AES-GCM", length: 256 }, false, ["encrypt", "decrypt"]
+  );
+}
+
+async function encryptWith(secret, plaintext) {
+  const salt = crypto.getRandomValues(new Uint8Array(16));
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const key = await deriveKey(secret, salt);
+  const cipher = await crypto.subtle.encrypt(
+    { name: "AES-GCM", iv }, key, new TextEncoder().encode(plaintext)
+  );
+  return [b64(salt), b64(iv), b64(cipher)].join(".");
+}
+
+async function decryptWith(secret, packed) {
+  const [salt, iv, cipher] = packed.split(".").map(unb64);
+  const key = await deriveKey(secret, salt);
+  const plain = await crypto.subtle.decrypt({ name: "AES-GCM", iv }, key, cipher);
+  return new TextDecoder().decode(plain);
+}
+
+async function ensureUsers(env) {
+  await env.DB.prepare(
+    "CREATE TABLE IF NOT EXISTS users (email TEXT PRIMARY KEY, code TEXT, pass_hash TEXT, key_enc TEXT, recovery_hash TEXT, recovery_enc TEXT, created_at INTEGER)"
+  ).run();
+}
+
+function validEmail(email) {
+  return typeof email === "string" && /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email.trim());
+}
+
+async function signup(env, body) {
+  const email = validEmail(body.email) ? body.email.trim().toLowerCase() : "";
+  const password = typeof body.password === "string" ? body.password : "";
+  const businessName = typeof body.businessName === "string" ? body.businessName.trim() : "";
+  if (!email) return fail(400, "email tidak valid");
+  if (password.length < 8) return fail(400, "password minimal 8 karakter");
+  if (!businessName) return fail(400, "nama usaha wajib diisi");
+  await ensureUsers(env);
+  const existing = await env.DB.prepare("SELECT email FROM users WHERE email = ?").bind(email).first();
+  if (existing) return fail(409, "email sudah terdaftar, silakan sign in");
+  const created = await createWorkspace(env, { businessName });
+  const data = await created.clone().json();
+  if (!data.code) return created;
+  const recovery = randomCode() + "-" + randomCode();
+  await env.DB.prepare(
+    "INSERT INTO users (email, code, pass_hash, key_enc, recovery_hash, recovery_enc, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)"
+  ).bind(
+    email, data.code, await sha256Hex("pw:" + password),
+    await encryptWith(password, data.syncKey),
+    await sha256Hex("rc:" + recovery),
+    await encryptWith(recovery, data.syncKey),
+    Date.now()
+  ).run();
+  return json({ ok: true, code: data.code, syncKey: data.syncKey, businessName, recovery }, 201);
+}
+
+async function signin(env, body) {
+  const email = validEmail(body.email) ? body.email.trim().toLowerCase() : "";
+  const password = typeof body.password === "string" ? body.password : "";
+  if (!email || !password) return fail(400, "email dan password wajib diisi");
+  await ensureUsers(env);
+  const user = await env.DB.prepare("SELECT * FROM users WHERE email = ?").bind(email).first();
+  if (!user || !timingSafeEqual(await sha256Hex("pw:" + password), user.pass_hash)) {
+    return fail(401, "email atau password salah");
+  }
+  const syncKey = await decryptWith(password, user.key_enc);
+  const workspace = await env.DB.prepare(
+    "SELECT business_name FROM workspaces WHERE code = ?"
+  ).bind(user.code).first();
+  return json({
+    ok: true, code: user.code, syncKey,
+    businessName: workspace ? workspace.business_name : ""
+  });
+}
+
+// Link an existing workspace (phone already authenticated) to an email.
+async function linkEmail(env, body) {
+  const workspace = await authenticate(env, body.code, body.syncKey);
+  if (!workspace) return fail(401, "invalid code or syncKey");
+  const email = validEmail(body.email) ? body.email.trim().toLowerCase() : "";
+  const password = typeof body.password === "string" ? body.password : "";
+  if (!email) return fail(400, "email tidak valid");
+  if (password.length < 8) return fail(400, "password minimal 8 karakter");
+  await ensureUsers(env);
+  const existing = await env.DB.prepare("SELECT code FROM users WHERE email = ?").bind(email).first();
+  if (existing && existing.code !== workspace.code) {
+    return fail(409, "email sudah terhubung ke usaha lain");
+  }
+  const recovery = randomCode() + "-" + randomCode();
+  await env.DB.prepare(
+    "INSERT INTO users (email, code, pass_hash, key_enc, recovery_hash, recovery_enc, created_at) VALUES (?, ?, ?, ?, ?, ?, ?) " +
+    "ON CONFLICT(email) DO UPDATE SET pass_hash = excluded.pass_hash, key_enc = excluded.key_enc, recovery_hash = excluded.recovery_hash, recovery_enc = excluded.recovery_enc"
+  ).bind(
+    email, workspace.code, await sha256Hex("pw:" + password),
+    await encryptWith(password, body.syncKey),
+    await sha256Hex("rc:" + recovery),
+    await encryptWith(recovery, body.syncKey),
+    Date.now()
+  ).run();
+  return json({ ok: true, recovery });
+}
+
+async function recover(env, body) {
+  const email = validEmail(body.email) ? body.email.trim().toLowerCase() : "";
+  const recovery = typeof body.recovery === "string" ? body.recovery.trim().toUpperCase() : "";
+  const password = typeof body.password === "string" ? body.password : "";
+  if (!email || !recovery) return fail(400, "email dan kode pemulihan wajib diisi");
+  if (password.length < 8) return fail(400, "password baru minimal 8 karakter");
+  await ensureUsers(env);
+  const user = await env.DB.prepare("SELECT * FROM users WHERE email = ?").bind(email).first();
+  if (!user || !timingSafeEqual(await sha256Hex("rc:" + recovery), user.recovery_hash)) {
+    return fail(401, "email atau kode pemulihan salah");
+  }
+  const syncKey = await decryptWith(recovery, user.recovery_enc);
+  const newRecovery = randomCode() + "-" + randomCode();
+  await env.DB.prepare(
+    "UPDATE users SET pass_hash = ?, key_enc = ?, recovery_hash = ?, recovery_enc = ? WHERE email = ?"
+  ).bind(
+    await sha256Hex("pw:" + password),
+    await encryptWith(password, syncKey),
+    await sha256Hex("rc:" + newRecovery),
+    await encryptWith(newRecovery, syncKey),
+    email
+  ).run();
+  const workspace = await env.DB.prepare(
+    "SELECT business_name FROM workspaces WHERE code = ?"
+  ).bind(user.code).first();
+  return json({
+    ok: true, code: user.code, syncKey, recovery: newRecovery,
+    businessName: workspace ? workspace.business_name : ""
+  });
+}
+
 async function rotate(env, body) {
   const workspace = await authenticate(env, body.code, body.syncKey);
   if (!workspace) return fail(401, "invalid code or syncKey");
@@ -381,6 +534,10 @@ export default {
         "/v1/rotate": rotate,
         "/v1/invite": createInvite,
         "/v1/invite-join": joinInvite,
+        "/v1/signup": signup,
+        "/v1/signin": signin,
+        "/v1/link-email": linkEmail,
+        "/v1/recover": recover,
       };
       const handler = routes[url.pathname];
       if (!handler) return fail(404, "not found");
