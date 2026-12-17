@@ -1404,17 +1404,17 @@ fun SettingsScreen(state: AppState, onBack: (() -> Unit)? = null) {
         message = "Pengaturan disimpan."
     }
 
-    LazyColumn(Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
+    LazyColumn(Modifier.fillMaxSize().padding(horizontal = 12.dp)) {
         item {
             TopBar("Pengaturan", "Akun, notifikasi, dan sinkron multi HP", onBack)
-            Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 val isOwner = data.settings.role == Role.OWNER
                 SectionTitle("Akun")
                 LedgerCard {
                     Column {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Box(
-                                Modifier.size(52.dp).clip(CircleShape).background(Palette.Green),
+                                Modifier.size(40.dp).clip(CircleShape).background(Palette.Green),
                                 contentAlignment = Alignment.Center
                             ) {
                                 Text(
@@ -1423,7 +1423,7 @@ fun SettingsScreen(state: AppState, onBack: (() -> Unit)? = null) {
                                     style = MaterialTheme.typography.titleLarge, color = androidx.compose.ui.graphics.Color.White
                                 )
                             }
-                            Spacer(Modifier.width(14.dp))
+                            Spacer(Modifier.width(10.dp))
                             Column(Modifier.weight(1f)) {
                                 Text(
                                     data.settings.memberName.ifBlank { "Belum ada nama" },
@@ -1440,7 +1440,7 @@ fun SettingsScreen(state: AppState, onBack: (() -> Unit)? = null) {
                                 if (isOwner) Palette.GreenSoft else Palette.BlueSoft
                             )
                         }
-                        Spacer(Modifier.height(12.dp))
+                        Spacer(Modifier.height(6.dp))
                         KvRow(
                             "Sign in with",
                             when {
@@ -1458,9 +1458,9 @@ fun SettingsScreen(state: AppState, onBack: (() -> Unit)? = null) {
                             "Akses",
                             if (isOwner) "Semua fitur" else "Operasional, tanpa laporan"
                         )
-                        Spacer(Modifier.height(10.dp))
+                        Spacer(Modifier.height(6.dp))
                         Text("Terhubung ke", style = MaterialTheme.typography.titleMedium)
-                        Spacer(Modifier.height(8.dp))
+                        Spacer(Modifier.height(4.dp))
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text("Google", Modifier.weight(1f),
                                 style = MaterialTheme.typography.bodyLarge)
@@ -1470,7 +1470,7 @@ fun SettingsScreen(state: AppState, onBack: (() -> Unit)? = null) {
                                 if (data.settings.googleConnected) Palette.GreenSoft else Palette.Paper
                             )
                         }
-                        Spacer(Modifier.height(8.dp))
+                        Spacer(Modifier.height(4.dp))
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text(
                                 "Email" + if (data.settings.accountEmail.isNotBlank())
@@ -1483,7 +1483,7 @@ fun SettingsScreen(state: AppState, onBack: (() -> Unit)? = null) {
                                 if (data.settings.emailConnected) Palette.GreenSoft else Palette.Paper
                             )
                         }
-                        Spacer(Modifier.height(8.dp))
+                        Spacer(Modifier.height(4.dp))
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text("Verifikasi email", Modifier.weight(1f),
                                 style = MaterialTheme.typography.bodyLarge)
@@ -1496,13 +1496,13 @@ fun SettingsScreen(state: AppState, onBack: (() -> Unit)? = null) {
                         if (data.settings.googleConnected && !data.settings.emailVerified &&
                             data.settings.accountEmail.isNotBlank()
                         ) {
-                            Spacer(Modifier.height(8.dp))
+                            Spacer(Modifier.height(4.dp))
                             Text(
                                 "Wajib verifikasi email sesudah sign in Google. " +
                                     "Cek inbox ${data.settings.accountEmail}, lalu sign in ulang.",
                                 style = MaterialTheme.typography.bodyMedium, color = Palette.Red
                             )
-                            Spacer(Modifier.height(8.dp))
+                            Spacer(Modifier.height(4.dp))
                             PrimaryButton("Sudah verifikasi, cek ulang") {
                                 state.scope.launch {
                                     try {
@@ -1525,7 +1525,7 @@ fun SettingsScreen(state: AppState, onBack: (() -> Unit)? = null) {
                                     }
                                 }
                             }
-                            Spacer(Modifier.height(8.dp))
+                            Spacer(Modifier.height(4.dp))
                             PrimaryButton("Kirim ulang email verifikasi") {
                                 state.scope.launch {
                                     try {
@@ -1545,7 +1545,7 @@ fun SettingsScreen(state: AppState, onBack: (() -> Unit)? = null) {
                             }
                         }
                         if (state.linkMessage.isNotBlank()) {
-                            Spacer(Modifier.height(10.dp))
+                            Spacer(Modifier.height(6.dp))
                             Text(
                                 state.linkMessage,
                                 style = MaterialTheme.typography.bodyMedium,
@@ -1553,7 +1553,7 @@ fun SettingsScreen(state: AppState, onBack: (() -> Unit)? = null) {
                             )
                         }
                         if (isOwner && !data.settings.googleConnected && Supabase.configured) {
-                            Spacer(Modifier.height(12.dp))
+                            Spacer(Modifier.height(6.dp))
                             PrimaryButton("Hubungkan Google") {
                                 busy = true
                                 state.linkMessage = "Membuka pemilih akun Google..."
@@ -1611,14 +1611,14 @@ fun SettingsScreen(state: AppState, onBack: (() -> Unit)? = null) {
                                 style = MaterialTheme.typography.bodySmall, color = Palette.Muted
                             )
                             if (data.settings.workspaceCode.isNotBlank()) {
-                                Spacer(Modifier.height(12.dp))
+                                Spacer(Modifier.height(6.dp))
                                 TextFieldS("Email", linkEmail, { linkEmail = it },
                                     keyboard = androidx.compose.ui.text.input.KeyboardType.Email)
-                                Spacer(Modifier.height(12.dp))
+                                Spacer(Modifier.height(6.dp))
                                 TextFieldS("Password", linkPassword, { linkPassword = it },
                                     keyboard = androidx.compose.ui.text.input.KeyboardType.Password,
                                     helper = "Minimal 8 karakter")
-                                Spacer(Modifier.height(12.dp))
+                                Spacer(Modifier.height(6.dp))
                                 PrimaryButton(
                                     if (busy) "Menghubungkan..." else "Hubungkan email",
                                     enabled = !busy && linkEmail.isNotBlank() && linkPassword.length >= 8
@@ -1662,14 +1662,14 @@ fun SettingsScreen(state: AppState, onBack: (() -> Unit)? = null) {
                     LedgerCard {
                         Column {
                             Text("Kode pemulihan, simpan sekarang", style = MaterialTheme.typography.titleMedium)
-                            Spacer(Modifier.height(8.dp))
+                            Spacer(Modifier.height(4.dp))
                             Text(linkRecovery, style = MaterialTheme.typography.headlineSmall)
-                            Spacer(Modifier.height(8.dp))
+                            Spacer(Modifier.height(4.dp))
                             Text(
                                 "Dipakai kalau password lupa. Hanya ditampilkan sekali, screenshot atau catat di tempat aman.",
                                 style = MaterialTheme.typography.bodySmall, color = Palette.Muted
                             )
-                            Spacer(Modifier.height(10.dp))
+                            Spacer(Modifier.height(6.dp))
                             GhostButton("Sudah saya simpan") { linkRecovery = "" }
                         }
                     }
@@ -1974,7 +1974,7 @@ fun SettingsScreen(state: AppState, onBack: (() -> Unit)? = null) {
                                 Text(inviteCode, style = MaterialTheme.typography.headlineMedium)
                                 Text("Ketik kode pendek ini di HP karyawan saat gabung. Berlaku 24 jam, sekali pakai.",
                                     style = MaterialTheme.typography.bodySmall, color = Palette.Muted)
-                                Spacer(Modifier.height(10.dp))
+                                Spacer(Modifier.height(6.dp))
                                 GhostButton("Salin kode undangan") {
                                     clipboard.setText(AnnotatedString(inviteCode))
                                     message = "Kode undangan disalin."
@@ -2000,18 +2000,18 @@ fun SettingsScreen(state: AppState, onBack: (() -> Unit)? = null) {
                             style = MaterialTheme.typography.bodySmall, color = Palette.Muted
                         )
                         if (updateChecked && updateInfo == null) {
-                            Spacer(Modifier.height(8.dp))
+                            Spacer(Modifier.height(4.dp))
                             Text("Sudah versi terbaru.", style = MaterialTheme.typography.bodyMedium, color = Palette.Green)
                         }
                         val upd = updateInfo
                         if (upd != null) {
-                            Spacer(Modifier.height(8.dp))
+                            Spacer(Modifier.height(4.dp))
                             Text(
                                 "Versi ${upd.versionName} tersedia. ${upd.notes}",
                                 style = MaterialTheme.typography.bodyMedium, color = Palette.Amber
                             )
                         }
-                        Spacer(Modifier.height(12.dp))
+                        Spacer(Modifier.height(6.dp))
                         if (upd == null) {
                             PrimaryButton(if (busy) "Memeriksa..." else "Cek update", enabled = !busy) {
                                 busy = true
@@ -2250,7 +2250,7 @@ fun SettingsScreen(state: AppState, onBack: (() -> Unit)? = null) {
                         text = {
                             Column {
                                 Text("Masukkan PIN owner untuk membuka laporan dan pengaturan usaha.")
-                                Spacer(Modifier.height(12.dp))
+                                Spacer(Modifier.height(6.dp))
                                 TextFieldS("PIN owner", pinInput, { pinInput = it.filter { c -> c.isDigit() }.take(8) },
                                     keyboard = androidx.compose.ui.text.input.KeyboardType.NumberPassword)
                             }
@@ -2303,7 +2303,7 @@ fun SettingsScreen(state: AppState, onBack: (() -> Unit)? = null) {
                         text = {
                             Column {
                                 Text("PIN ini dipakai karyawan untuk masuk sebagai Owner. Minimal 4 angka, ikut tersinkron sebagai hash, PIN aslinya tidak disimpan.")
-                                Spacer(Modifier.height(12.dp))
+                                Spacer(Modifier.height(6.dp))
                                 TextFieldS("PIN baru", pinInput, { pinInput = it.filter { c -> c.isDigit() }.take(8) },
                                     keyboard = androidx.compose.ui.text.input.KeyboardType.NumberPassword)
                             }
