@@ -154,16 +154,6 @@ object Reminders {
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setAutoCancel(true)
             .setContentIntent(openApp)
-        // Owner WA action, when the owner number is set.
-        val ownerWa = loadOwnerWa(context)
-        if (ownerWa.isNotBlank()) {
-            val waPi = PendingIntent.getActivity(
-                context, 5000 + id,
-                waIntent(ownerWa, waText).apply { flags = Intent.FLAG_ACTIVITY_NEW_TASK },
-                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-            )
-            builder.addAction(android.R.drawable.sym_action_chat, "Kirim ke WA saya", waPi)
-        }
         try {
             manager.notify(2000 + id, builder.build())
         } catch (e: SecurityException) {
@@ -171,13 +161,6 @@ object Reminders {
         }
     }
 
-    private fun loadOwnerWa(context: Context): String = try {
-        val f = File(context.filesDir, "sewatrack-data.json")
-        if (!f.exists()) "" else
-            JSONObject(f.readText()).optJSONObject("settings")?.optString("ownerWa") ?: ""
-    } catch (e: Exception) {
-        ""
-    }
 }
 
 class ReminderReceiver : BroadcastReceiver() {

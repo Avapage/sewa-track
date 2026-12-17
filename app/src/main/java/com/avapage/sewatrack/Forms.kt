@@ -881,17 +881,6 @@ fun RentalDetail(
                 }
 
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    if (data.settings.ownerWa.isNotBlank()) {
-                        ActionChip("WA saya", Icons.Filled.Chat, Modifier.weight(1f)) {
-                            val text = Reminders.waReminderText(
-                                data.settings.businessName,
-                                "${rental.customerName} • ${pillText}",
-                                "${rental.itemsSummary()} • kembali ${fmtDate(rental.endDay)} ${fmtMinute(rental.endMinute)} • sisa ${fmtRp(rental.sisa)}",
-                                rental
-                            )
-                            context.startActivity(Reminders.waIntent(data.settings.ownerWa, text))
-                        }
-                    }
                     if (rental.phone.isNotBlank()) {
                         ActionChip("WA customer", Icons.Filled.Chat, Modifier.weight(1f)) {
                             val text = "Halo ${rental.customerName}, ini ${data.settings.businessName.ifBlank { "persewaan kami" }}. " +
@@ -918,7 +907,7 @@ fun RentalDetail(
                     if (rental.status != RentalStatus.SELESAI && rental.status != RentalStatus.BATAL) {
                         GhostButton("Batalkan", Palette.Red) { showCancel = true }
                     }
-                    if (rental.status == RentalStatus.BATAL) {
+                    if (rental.status == RentalStatus.BATAL && data.settings.role == Role.OWNER) {
                         GhostButton("Hapus permanen", Palette.Red) { showDelete = true }
                     }
                 }

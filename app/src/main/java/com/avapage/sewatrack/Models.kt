@@ -32,11 +32,14 @@ enum class RentalStatus(val label: String) {
     BOOKING("Booking"), KELUAR("Sedang disewa"), SELESAI("Selesai"), BATAL("Batal")
 }
 
+enum class Role(val label: String) { OWNER("Owner"), EMPLOYEE("Karyawan") }
+
 data class Settings(
     val businessName: String = "",
-    val ownerWa: String = "",
+    val memberName: String = "",
+    val role: Role = Role.OWNER,
+    val ownerPinHash: String = "",
     val reminderHour: Int = 7,
-    val autoWa: Boolean = false,
     val ongkosCompanyPercent: Int = 50,
     val workspaceCode: String = "",
     val syncKey: String = "",
@@ -374,3 +377,9 @@ fun normalizeWa(phone: String): String {
     if (!p.startsWith("62") && p.length in 9..13) p = "62$p"
     return p
 }
+
+/** SHA-256 hex, used for the owner PIN. The PIN itself is never stored. */
+fun sha256Hex(text: String): String =
+    java.security.MessageDigest.getInstance("SHA-256")
+        .digest(text.toByteArray(Charsets.UTF_8))
+        .joinToString("") { "%02x".format(it) }

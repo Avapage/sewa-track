@@ -325,38 +325,6 @@ fun HariIniScreen(
             }
         }
         item {
-            if (data.settings.ownerWa.isNotBlank() &&
-                (overdue.isNotEmpty() || dueToday.isNotEmpty() || outToday.isNotEmpty())
-            ) {
-                Spacer(Modifier.height(18.dp))
-                Button(
-                    onClick = {
-                        val text = buildString {
-                            append("Agenda ${data.settings.businessName} ${fmtDate(t)}\n")
-                            if (overdue.isNotEmpty()) {
-                                append("\nTELAT:\n")
-                                overdue.forEach { append("- ${it.customerName}: ${it.itemsSummary()}, kembali ${fmtDate(it.endDay)}, sisa ${fmtRp(it.sisa)}\n") }
-                            }
-                            if (outToday.isNotEmpty()) {
-                                append("\nKELUAR HARI INI:\n")
-                                outToday.forEach { append("- ${fmtMinute(it.startMinute)} ${it.customerName}: ${it.itemsSummary()}, ${it.method.label}, sisa ${fmtRp(it.sisa)}\n") }
-                            }
-                            if (dueToday.isNotEmpty()) {
-                                append("\nKEMBALI HARI INI:\n")
-                                dueToday.forEach { append("- ${fmtMinute(it.endMinute)} ${it.customerName}: ${it.itemsSummary()}, jaminan ${it.guarantee.label}, sisa ${fmtRp(it.sisa)}\n") }
-                            }
-                        }
-                        context.startActivity(Reminders.waIntent(data.settings.ownerWa, text))
-                    },
-                    modifier = Modifier.fillMaxWidth().height(50.dp),
-                    shape = RoundedCornerShape(14.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = Palette.Green)
-                ) {
-                    Icon(Icons.Filled.Chat, contentDescription = null)
-                    Spacer(Modifier.width(8.dp))
-                    Text("Kirim agenda hari ini ke WA saya", style = MaterialTheme.typography.labelLarge)
-                }
-            }
             Spacer(Modifier.height(96.dp))
         }
     }
@@ -580,7 +548,9 @@ fun SewaListScreen(state: AppState, onOpenRental: (String) -> Unit, onNewRental:
                         style = MaterialTheme.typography.bodySmall, color = Palette.Muted,
                         modifier = Modifier.weight(1f)
                     )
-                    GhostButton("Hapus semua batal", Palette.Red) { deleteAllBatal = true }
+                    if (data.settings.role == Role.OWNER) {
+                        GhostButton("Hapus semua batal", Palette.Red) { deleteAllBatal = true }
+                    }
                 }
             }
             Spacer(Modifier.height(14.dp))
@@ -595,7 +565,7 @@ fun SewaListScreen(state: AppState, onOpenRental: (String) -> Unit, onNewRental:
             }
         }
         items(rentals, key = { it.id }) { r ->
-            RentalRow(r, stockWarning = data.hasStockConflict(r), onDelete = { deleteTarget = r }, modifier = Modifier.animateItem()) { onOpenRental(r.id) }
+            RentalRow(r, stockWarning = data.hasStockConflict(r), onDelete = if (data.settings.role == Role.OWNER) ({ deleteTarget = r }) else null, modifier = Modifier.animateItem()) { onOpenRental(r.id) }
             Spacer(Modifier.height(10.dp))
         }
         item { Spacer(Modifier.height(96.dp)) }
@@ -662,7 +632,7 @@ fun BarangScreen(state: AppState, onAddItem: () -> Unit, onEditItem: (String) ->
         items(itemsList, key = { it.id }) { item ->
             val availToday = data.availableOn(item, today())
             val out = data.outToday(item)
-            LedgerCard(modifier = Modifier.animateItem(), onClick = { onEditItem(item.id) }) {
+            LedgerCard(modifier = Modifier.animateItem(), onClick = if (data.settings.role == Role.OWNER) ({ onEditItem(item.id) }) else null) {
               Column {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Box(
@@ -1177,9 +1147,11 @@ fun SettingsScreen(state: AppState, onBack: (() -> Unit)? = null) {
     val scope = rememberCoroutineScope()
     val data = state.data
     var businessName by remember(data.settings.businessName) { mutableStateOf(data.settings.businessName) }
-    var ownerWa by remember(data.settings.ownerWa) { mutableStateOf(data.settings.ownerWa) }
+    var memberName by remember(data.settings.memberName) { mutableStateOf(data.settings.memberName) }
+    var pinInput by remember { mutableStateOf("") }
+    var showPinDialog by remember { mutableStateOf(false) }
+    var showSetPinDialog by remember { mutableStateOf(false) }
     var reminderHour by remember(data.settings.reminderHour) { mutableStateOf(data.settings.reminderHour) }
-    var autoWa by remember(data.settings.autoWa) { mutableStateOf(data.settings.autoWa) }
     var joinText by remember { mutableStateOf("") }
     var message by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
@@ -1214,8 +1186,8 @@ fun SettingsScreen(state: AppState, onBack: (() -> Unit)? = null) {
         state.update { d ->
             d.copy(
                 settings = d.settings.copy(
-                    businessName = businessName.trim(), ownerWa = ownerWa.trim(),
-                    reminderHour = reminderHour, autoWa = autoWa, updatedAt = nowMs()
+                    businessName = businessName.trim(), memberName = memberName.trim(),
+                    reminderHour = reminderHour, updatedAt = nowMs()
                 )
             )
         }
@@ -1224,107 +1196,148 @@ fun SettingsScreen(state: AppState, onBack: (() -> Unit)? = null) {
 
     LazyColumn(Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
         item {
-            TopBar("Pengaturan", "Usaha, reminder, dan sinkron multi HP", onBack)
+            TopBar("Pengaturan", "Akun, notifikasi, dan sinkron multi HP", onBack)
             Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                SectionTitle("Usaha")
-                TextFieldS("Nama usaha", businessName, { businessName = it }, helper = "Tampil di layar utama, laporan, dan pesan WA")
-                TextFieldS(
-                    "Nomor WA saya sendiri", ownerWa, { ownerWa = it },
-                    keyboard = KeyboardType.Phone,
-                    helper = "Reminder WA dikirim ke nomor ini, bukan ke customer"
-                )
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
-                        Text("Jam reminder pagi", style = MaterialTheme.typography.bodyMedium)
-                        Text("Untuk agenda hari ini dan telat. H-1 dikirim jam 19.00.", style = MaterialTheme.typography.bodySmall, color = Palette.Muted)
-                    }
-                    QtyStepper(reminderHour, { reminderHour = it }, min = 0, max = 23)
-                }
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
-                        Text("Kirim WA reminder otomatis dari server", style = MaterialTheme.typography.bodyMedium)
-                        Text(
-                            "Reminder dikirim server lewat WhatsApp yang tertaut, tetap terkirim walau HP terkunci atau mati. Jadwal reminder diperbarui tiap sinkron. Butuh kode usaha dan nomor WA di atas.",
-                            style = MaterialTheme.typography.bodySmall, color = Palette.Muted
+                val isOwner = data.settings.role == Role.OWNER
+                SectionTitle("Akun")
+                LedgerCard {
+                    Column {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Box(
+                                Modifier.size(52.dp).clip(CircleShape).background(Palette.Green),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    (data.settings.memberName.ifBlank { data.settings.businessName })
+                                        .take(1).uppercase(),
+                                    style = MaterialTheme.typography.titleLarge, color = androidx.compose.ui.graphics.Color.White
+                                )
+                            }
+                            Spacer(Modifier.width(14.dp))
+                            Column(Modifier.weight(1f)) {
+                                Text(
+                                    data.settings.memberName.ifBlank { "Belum ada nama" },
+                                    style = MaterialTheme.typography.titleMedium
+                                )
+                                Text(
+                                    data.settings.businessName,
+                                    style = MaterialTheme.typography.bodySmall, color = Palette.Muted
+                                )
+                            }
+                            StatusPill(
+                                data.settings.role.label,
+                                if (isOwner) Palette.Green else Palette.Blue,
+                                if (isOwner) Palette.GreenSoft else Palette.BlueSoft
+                            )
+                        }
+                        Spacer(Modifier.height(12.dp))
+                        KvRow(
+                            "Sign in with",
+                            if (data.settings.workspaceCode.isBlank()) "Mode offline lokal"
+                            else "Kode usaha ${data.settings.workspaceCode}"
+                        )
+                        KvRow(
+                            "Sinkron terakhir",
+                            if (data.settings.lastSyncAt > 0) fmtTimestamp(data.settings.lastSyncAt) else "Belum pernah"
+                        )
+                        KvRow(
+                            "Akses",
+                            if (isOwner) "Semua fitur" else "Operasional, tanpa laporan"
                         )
                     }
-                    Switch(checked = autoWa, onCheckedChange = { autoWa = it })
                 }
-                PrimaryButton("Simpan pengaturan") { saveSettings() }
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Box(Modifier.weight(1f)) {
-                        GhostButton("Tes kirim WA reminder") {
-                            if (ownerWa.isBlank()) {
-                                message = "Isi nomor WA saya sendiri dulu, lalu tes lagi."
-                            } else {
-                                saveSettings()
-                                val t = today()
-                                val keluar = data.liveRentals.count {
-                                    it.status == RentalStatus.BOOKING && it.startDay == t.toEpochDay()
-                                }
-                                val kembali = data.liveRentals.count {
-                                    it.status == RentalStatus.KELUAR && it.endDay == t.toEpochDay()
-                                }
-                                val telat = data.liveRentals.count { it.isOverdue() }
-                                val text = "Tes reminder ${businessName.trim().ifBlank { "SewaTrack" }}\n" +
-                                    "${fmtTimestamp(nowMs())}\n\n" +
-                                    "Agenda hari ini:\n" +
-                                    "- Keluar: $keluar transaksi\n" +
-                                    "- Kembali: $kembali transaksi\n" +
-                                    "- Telat: $telat transaksi\n\n" +
-                                    "Kalau pesan ini sampai, reminder WA sudah benar. " +
-                                    "Reminder pagi dikirim jam ${fmtMinute(reminderHour * 60)}, H-1 jam 19.00."
-                                if (autoWa) {
-                                    if (data.settings.workspaceCode.isBlank()) {
-                                        message = "Buat kode usaha dulu di bawah, supaya server bisa mengirim reminder."
-                                    } else {
-                                        message = "Mengantrekan pesan tes ke server..."
-                                        scope.launch {
-                                            message = try {
-                                                val fresh = data.copy(
-                                                    settings = data.settings.copy(
-                                                        businessName = businessName.trim(),
-                                                        ownerWa = ownerWa.trim(),
-                                                        reminderHour = reminderHour,
-                                                        autoWa = true
-                                                    )
-                                                )
-                                                withContext(Dispatchers.IO) { Sync.waTest(fresh, text) }
-                                                "Pesan tes masuk antrean server. Harusnya sampai ke WhatsApp kamu dalam waktu sekitar semenit."
-                                            } catch (e: Exception) {
-                                                "Gagal mengantrekan tes: ${e.message}"
-                                            }
-                                        }
-                                    }
+                TextFieldS("Nama kamu", memberName, { memberName = it },
+                    helper = "Nama akun yang masuk di HP ini")
+                if (isOwner) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Box(Modifier.weight(1f)) {
+                            GhostButton(if (data.settings.ownerPinHash.isBlank()) "Buat PIN owner" else "Ganti PIN owner") {
+                                pinInput = ""; showSetPinDialog = true
+                            }
+                        }
+                        Box(Modifier.weight(1f)) {
+                            GhostButton("Jadikan HP karyawan") {
+                                if (data.settings.ownerPinHash.isBlank()) {
+                                    message = "Buat PIN owner dulu, supaya bisa masuk lagi sebagai owner."
                                 } else {
-                                    try {
-                                        context.startActivity(Reminders.waIntent(ownerWa, text))
-                                        message = "WhatsApp dibuka dengan pesan tes. Ketuk kirim di WhatsApp untuk menyelesaikan tes."
-                                    } catch (e: Exception) {
-                                        message = "WhatsApp tidak bisa dibuka di HP ini."
+                                    saveSettings()
+                                    state.update { d ->
+                                        d.copy(settings = d.settings.copy(role = Role.EMPLOYEE))
                                     }
+                                    message = "HP ini sekarang karyawan. Laporan dan pengaturan usaha terkunci."
                                 }
                             }
                         }
                     }
+                } else {
+                    PrimaryButton("Masuk sebagai Owner") { pinInput = ""; showPinDialog = true }
+                    Text(
+                        "Butuh PIN owner. Karyawan tetap bisa catat sewa, pembayaran, tambah hari, dan pengembalian.",
+                        style = MaterialTheme.typography.bodySmall, color = Palette.Muted
+                    )
+                }
+
+                SectionTitle("Notifikasi push")
+                LedgerCard {
+                    Column {
+                        val notifGranted = android.os.Build.VERSION.SDK_INT < 33 ||
+                            androidx.core.content.ContextCompat.checkSelfPermission(
+                                context, android.Manifest.permission.POST_NOTIFICATIONS
+                            ) == android.content.pm.PackageManager.PERMISSION_GRANTED
+                        KvRow("Izin notifikasi", if (notifGranted) "Aktif" else "Belum diizinkan",
+                            valueColor = if (notifGranted) Palette.Green else Palette.Red)
+                        KvRow("H-1 booking", "19.00")
+                        KvRow("Pagi hari H dan kembali", fmtMinute(reminderHour * 60))
+                        KvRow("Telat", "Pagi setelah batas kembali")
+                    }
+                }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text("Jam reminder pagi", style = MaterialTheme.typography.bodyMedium)
+                        Text("Untuk agenda hari ini, kembali, dan telat.", style = MaterialTheme.typography.bodySmall, color = Palette.Muted)
+                    }
+                    QtyStepper(reminderHour, { reminderHour = it }, min = 0, max = 23)
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     Box(Modifier.weight(1f)) {
-                        GhostButton("Tes notifikasi") {
+                        PrimaryButton("Tes notifikasi push") {
                             saveSettings()
                             Reminders.notify(
                                 context, 999,
-                                "Tes reminder SewaTrack",
-                                "Notifikasi reminder bekerja. Ketuk Kirim ke WA saya untuk tes pesan WhatsApp.",
-                                "Tes reminder ${businessName.trim().ifBlank { "SewaTrack" }} ${fmtTimestamp(nowMs())}"
+                                "Tes notifikasi SewaTrack",
+                                "Push reminder bekerja. Agenda keluar, kembali, dan telat akan muncul seperti ini.",
+                                ""
                             )
                             message = "Notifikasi tes dikirim. Cek panel notifikasi HP."
                         }
                     }
+                    Box(Modifier.weight(1f)) {
+                        GhostButton("Pengaturan notifikasi HP") {
+                            try {
+                                context.startActivity(
+                                    android.content.Intent(
+                                        android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS
+                                    ).putExtra(
+                                        android.provider.Settings.EXTRA_APP_PACKAGE, context.packageName
+                                    )
+                                )
+                            } catch (e: Exception) {
+                                message = "Halaman notifikasi HP tidak bisa dibuka otomatis."
+                            }
+                        }
+                    }
                 }
-                Text(
-                    "Tes memakai nomor dan jam yang sedang tampil di atas, sekalian disimpan. Dengan otomatis aktif, tes dikirim server. Tanpa otomatis, WhatsApp dibuka dan perlu satu ketuk kirim.",
-                    style = MaterialTheme.typography.bodySmall, color = Palette.Muted
-                )
 
+                if (isOwner) {
+                    SectionTitle("Usaha")
+                    TextFieldS("Nama usaha", businessName, { businessName = it },
+                        helper = "Tampil di layar utama dan laporan")
+                    PrimaryButton("Simpan pengaturan") { saveSettings() }
+                } else {
+                    PrimaryButton("Simpan") { saveSettings() }
+                }
+
+                if (isOwner) {
                 SectionTitle("Sinkron multi HP")
                 if (data.settings.workspaceCode.isBlank()) {
                     Text(
@@ -1341,7 +1354,7 @@ fun SettingsScreen(state: AppState, onBack: (() -> Unit)? = null) {
                                 state.update { d ->
                                     d.copy(
                                         settings = d.settings.copy(
-                                            businessName = businessName.trim(), ownerWa = ownerWa.trim(),
+                                            businessName = businessName.trim(), memberName = memberName.trim(),
                                             workspaceCode = code, syncKey = key, updatedAt = nowMs()
                                         )
                                     )
@@ -1373,7 +1386,7 @@ fun SettingsScreen(state: AppState, onBack: (() -> Unit)? = null) {
                                         d.copy(
                                             settings = d.settings.copy(
                                                 businessName = name.ifBlank { businessName.trim() },
-                                                ownerWa = ownerWa.trim(),
+                                                memberName = memberName.trim(),
                                                 workspaceCode = parts[0].trim().uppercase(),
                                                 syncKey = parts[1].trim()
                                             )
@@ -1453,6 +1466,7 @@ fun SettingsScreen(state: AppState, onBack: (() -> Unit)? = null) {
                     Text(message, style = MaterialTheme.typography.bodyMedium, color = Palette.Green)
                 }
 
+                }
                 SectionTitle("Update aplikasi")
                 LedgerCard {
                     Column {
@@ -1512,6 +1526,7 @@ fun SettingsScreen(state: AppState, onBack: (() -> Unit)? = null) {
                     }
                 }
 
+                if (isOwner) {
                 SectionTitle("Backup")
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     Button(
@@ -1530,10 +1545,76 @@ fun SettingsScreen(state: AppState, onBack: (() -> Unit)? = null) {
                         colors = ButtonDefaults.buttonColors(containerColor = Palette.Card, contentColor = Palette.Ink)
                     ) { Text("Pulihkan backup", style = MaterialTheme.typography.labelLarge) }
                 }
+                }
                 Text(
-                    "SewaTrack versi 1.2.0. Data utama tersimpan di HP ini, salinan sinkron tersimpan di server usaha kamu.",
+                    "SewaTrack. Data utama tersimpan di HP ini, salinan sinkron tersimpan di server usaha kamu.",
                     style = MaterialTheme.typography.bodySmall, color = Palette.Muted
                 )
+
+                if (showPinDialog) {
+                    AlertDialog(
+                        onDismissRequest = { showPinDialog = false },
+                        title = { Text("Masuk sebagai Owner") },
+                        text = {
+                            Column {
+                                Text("Masukkan PIN owner untuk membuka laporan dan pengaturan usaha.")
+                                Spacer(Modifier.height(12.dp))
+                                TextFieldS("PIN owner", pinInput, { pinInput = it.filter { c -> c.isDigit() }.take(8) },
+                                    keyboard = androidx.compose.ui.text.input.KeyboardType.NumberPassword)
+                            }
+                        },
+                        confirmButton = {
+                            TextButton(onClick = {
+                                if (data.settings.ownerPinHash.isNotBlank() &&
+                                    sha256Hex(pinInput) == data.settings.ownerPinHash
+                                ) {
+                                    state.update { d ->
+                                        d.copy(settings = d.settings.copy(role = Role.OWNER))
+                                    }
+                                    showPinDialog = false
+                                    message = "Masuk sebagai Owner."
+                                } else {
+                                    message = "PIN owner salah atau belum dibuat di HP owner."
+                                }
+                            }) { Text("Masuk") }
+                        },
+                        dismissButton = {
+                            TextButton(onClick = { showPinDialog = false }) { Text("Batal") }
+                        }
+                    )
+                }
+                if (showSetPinDialog) {
+                    AlertDialog(
+                        onDismissRequest = { showSetPinDialog = false },
+                        title = { Text("PIN owner") },
+                        text = {
+                            Column {
+                                Text("PIN ini dipakai karyawan untuk masuk sebagai Owner. Minimal 4 angka, ikut tersinkron sebagai hash, PIN aslinya tidak disimpan.")
+                                Spacer(Modifier.height(12.dp))
+                                TextFieldS("PIN baru", pinInput, { pinInput = it.filter { c -> c.isDigit() }.take(8) },
+                                    keyboard = androidx.compose.ui.text.input.KeyboardType.NumberPassword)
+                            }
+                        },
+                        confirmButton = {
+                            TextButton(onClick = {
+                                if (pinInput.length >= 4) {
+                                    state.update { d ->
+                                        d.copy(settings = d.settings.copy(
+                                            ownerPinHash = sha256Hex(pinInput), updatedAt = nowMs()
+                                        ))
+                                    }
+                                    showSetPinDialog = false
+                                    message = "PIN owner disimpan."
+                                } else {
+                                    message = "PIN minimal 4 angka."
+                                }
+                            }) { Text("Simpan PIN") }
+                        },
+                        dismissButton = {
+                            TextButton(onClick = { showSetPinDialog = false }) { Text("Batal") }
+                        }
+                    )
+                }
                 Spacer(Modifier.height(96.dp))
             }
         }

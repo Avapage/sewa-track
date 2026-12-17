@@ -1,121 +1,81 @@
-# SewaTrack
+<div align="center">
 
-Aplikasi Android untuk mencatat usaha persewaan barang. SewaTrack bersifat
-universal: nama usaha diisi sendiri saat pertama kali aplikasi dibuka, jadi
-aplikasi yang sama bisa dipakai usaha persewaan apa pun. Harga sewa dihitung
-per hari.
+# 📦 SewaTrack
 
-Versi: 1.0.0
-Syarat perangkat: Android 10 atau lebih baru.
+**Aplikasi Android universal untuk mencatat usaha persewaan barang.**
+Inventory satuan dan paket, jadwal, customer, pembayaran, jaminan, reminder push, laporan keuangan, sinkron multi HP, dan update dalam aplikasi.
 
-## Fitur
+[![Build](https://github.com/Avapage/sewa-track/actions/workflows/build.yml/badge.svg)](https://github.com/Avapage/sewa-track/actions/workflows/build.yml)
+[![Release](https://github.com/Avapage/sewa-track/actions/workflows/release.yml/badge.svg)](https://github.com/Avapage/sewa-track/actions/workflows/release.yml)
+[![Latest release](https://img.shields.io/github/v/release/Avapage/sewa-track?label=latest&color=0E5B45)](https://github.com/Avapage/sewa-track/releases/latest)
+[![Downloads](https://img.shields.io/github/downloads/Avapage/sewa-track/total?color=B96A00)](https://github.com/Avapage/sewa-track/releases)
+[![Android](https://img.shields.io/badge/Android-10%2B-3DDC84?logo=android&logoColor=white)](#cara-install)
+[![Kotlin](https://img.shields.io/badge/Kotlin-Jetpack%20Compose-7F52FF?logo=kotlin&logoColor=white)](#teknologi)
+[![License](https://img.shields.io/github/license/Avapage/sewa-track?color=1D4E89)](LICENSE)
+[![Stars](https://img.shields.io/github/stars/Avapage/sewa-track?style=social)](https://github.com/Avapage/sewa-track/stargazers)
 
-- **Hari Ini:** ringkasan operasional hari ini, siapa yang harus diantar atau
-  mengambil barang, siapa yang harus mengembalikan, siapa yang telat, dan
-  berapa sisa pembayaran yang belum masuk.
-- **Jadwal:** kalender bulanan dengan penanda kepadatan sewa, plus detail
-  per tanggal untuk melihat barang yang keluar, kembali, dan sisa stok yang
-  masih bisa disewa pada tanggal tersebut.
-- **Barang:** inventaris dengan kategori, harga per hari, jumlah total,
-  jumlah yang sedang perawatan atau rusak, dan catatan. Ketersediaan
-  dihitung per tanggal, dan pemesanan yang melebihi stok ditolak dengan
-  keterangan kekurangan qty per barang, jadi tidak ada double booking.
-- **Sewa:** transaksi lengkap per customer, bisa berisi beberapa barang
-  sekaligus dengan qty masing masing. Metode serah terima: diantar, COD,
-  atau ambil sendiri, lengkap dengan ongkosnya. Ada diskon, denda telat,
-  dan biaya kerusakan.
-- **Pembayaran dan jaminan:** opsi DP dengan penanda "DP sudah dibayarkan",
-  jumlah yang sudah dibayar, dan sisa yang otomatis terhitung. Pilihan
-  jaminan: KTP, SIM, KTM, Deposit, atau lainnya, dengan catatan jaminan dan
-  jumlah deposit. Deposit adalah uang titipan, tidak dihitung sebagai
-  pemasukan.
-- **Pengembalian sebagian:** qty yang sudah kembali dicatat per barang,
-  status tetap berjalan sampai semua barang kembali, baru transaksi selesai.
-  Transaksi yang melewati tanggal dan jam kembali otomatis terlihat telat.
-- **Customer:** nama, nomor telepon atau WhatsApp, alamat, catatan, dan
-  riwayat sewanya.
-- **Pengingat:** notifikasi di HP untuk jadwal antar, ambil, dan kembali,
-  plus tombol WhatsApp yang membuka chat ke nomor pemilik sendiri dengan
-  teks pengingat sudah terisi, tinggal satu ketukan untuk mengirim.
-  WhatsApp tidak bisa dikirim otomatis tanpa WhatsApp Business API, jadi
-  pengiriman tetap lewat ketukan pemilik.
-- **Laporan keuangan:** ringkasan pemasukan dari sewa, ongkos, denda, dan
-  biaya kerusakan, plus sisa pembayaran yang belum lunas. Laporan bisa
-  diekspor, pengguna memilih format Excel atau PDF. Pengeluaran tidak
-  dicatat di aplikasi ini.
-- **Offline:** semua data tersimpan di HP dan aplikasi tetap bisa dipakai
-  tanpa internet.
+</div>
 
-## Sinkronisasi multi HP
+SewaTrack bersifat universal: nama usaha diisi sendiri saat pertama kali aplikasi dibuka, jadi aplikasi yang sama bisa dipakai usaha persewaan apa pun. Harga sewa dihitung per hari, data utama tersimpan lokal dan tetap bisa dipakai offline.
 
-Satu usaha bisa memakai beberapa HP dengan data yang sama:
+## ✨ Fitur
 
-1. Di HP pertama, isi nama usaha lalu buat ruang usaha. Aplikasi membuat
-   kode usaha dan kunci sinkron rahasia, ditampilkan sebagai satu teks yang
-   bisa disalin.
-2. Di HP lain, masukkan kode usaha dan kunci sinkron tersebut untuk
-   bergabung ke ruang usaha yang sama.
-3. Perubahan dari tiap HP digabung per data berdasarkan waktu update
-   terakhir, termasuk data yang dihapus, jadi tidak ada satu HP yang
-   menimpa seluruh data HP lain.
+- **Hari Ini:** ringkasan operasional, barang keluar, barang kembali, yang telat, stok kritis, dan sisa pembayaran.
+- **Jadwal:** kalender bulanan dengan penanda agenda, sisa stok satuan per tanggal, dan berapa paket yang masih bisa dibentuk.
+- **Barang satuan dan paket:** paket adalah bundel komponen satuan. Menyewa paket memblokir komponennya, menyewa komponen bisa membuat paket tidak bisa dibentuk. Semua logic saling berkesinambungan di booking, kalender stok, stok kritis, tambah hari, dan pengembalian sebagian.
+- **Keterangan kekurangan:** kalau paket sisa 0, aplikasi menyebut komponen apa saja yang kurang, butuh berapa, sisa berapa, kurang berapa.
+- **Tambah tetap dengan peringatan:** stok tidak cukup tidak lagi mengunci simpan. Ada tombol "Tetap simpan" dengan dialog peringatan, dan transaksi yang stoknya kurang ditandai merah di daftar dan detail sampai stoknya cukup lagi.
+- **Sewa lengkap:** banyak barang per transaksi, metode diantar, COD, atau ambil sendiri, ongkos, diskon, DP sudah dibayarkan, sisa otomatis, jaminan KTP, SIM, KTM, Deposit, atau lainnya. Deposit adalah uang titipan, tidak dihitung pemasukan.
+- **Tambah hari:** perpanjang sewa dengan hitungan biaya tambahan, total baru, dan cek bentrok stok di tanggal tambahan.
+- **Pengembalian sebagian:** qty kembali dicatat per barang, denda telat dan biaya rusak atau hilang bisa dicatat.
+- **Owner dan Karyawan:** peran per HP dengan otorisasi berbeda. Owner bisa semua, termasuk laporan keuangan, harga barang, hapus data, backup, dan pengaturan usaha. Karyawan bisa operasional sewa, pembayaran, tambah hari, dan pengembalian, tanpa laporan. Masuk sebagai Owner dari HP karyawan butuh PIN owner.
+- **Akun dan sign in:** Pengaturan menampilkan nama akun, peran, sign in with kode usaha atau mode offline lokal, dan sinkron terakhir.
+- **Notifikasi push:** reminder H-1 jam 19.00, pagi hari H, hari kembali, dan telat, dengan tombol tes notifikasi dan status izin di Pengaturan.
+- **Laporan keuangan:** ringkasan sederhana di aplikasi, pembagian uang ongkos perusahaan dan driver yang bisa diatur persennya, tabel per metode yang align, timestamp, preview PDF sebelum kirim, export Excel atau PDF. PDF-nya formal portrait, hitam putih, Times New Roman 12, tabel rincian gaya Word yang tidak tumpang tindih.
+- **Sinkron terus:** perubahan terkirim sekitar 2 detik setelah edit, saat aplikasi dibuka, tiap menit saat terbuka, dan berkala di background. Update aplikasi juga dari dalam aplikasi, tanpa uninstall.
+- **Motion:** transisi layar searah navigasi, kartu dan tombol dengan press feedback, daftar yang bergerak halus saat berubah, angka statistik yang berganti dengan animasi, dan panel customer yang membuka dengan expand.
 
-Kode usaha dan kunci sinkron adalah kunci akses ke data usaha. Simpan baik
-baik dan jangan dibagikan ke orang di luar usaha. Kalau kunci ini hilang
-dan tidak ada HP yang masih terhubung, ruang usaha tidak bisa dibuka lagi
-dari HP baru.
+## 📱 Cara install
 
-## Cara install APK
+1. Unduh APK dari [rilis terbaru](https://github.com/Avapage/sewa-track/releases/latest).
+2. Buka file APK di HP Android 10 atau lebih baru. Izinkan install dari sumber ini kalau Android meminta.
+3. Buka SewaTrack, isi nama usaha dan nama kamu, pilih peran Owner atau Karyawan, lalu buat kode usaha, gabung HP lain, atau offline dulu.
 
-1. Buka halaman Releases di repo GitHub ini, lalu unduh file
-   `SewaTrack-<versi>.apk` dari rilis terbaru. Repo ini private, jadi harus
-   login dengan akun GitHub yang punya akses.
-2. Buka file APK di HP. Kalau Android meminta izin install dari sumber ini,
-   izinkan untuk aplikasi yang dipakai membuka file tersebut.
-3. Install, lalu buka SewaTrack dan isi nama usaha serta nomor WhatsApp
-   pemilik.
+Update berikutnya datang lewat banner di dalam aplikasi. Install di atas versi lama, data dan kode usaha tetap utuh.
 
-Update berikutnya cukup install APK rilis yang lebih baru di atas yang
-lama, data tidak hilang, selama APK ditandatangani kunci rilis yang sama.
+## 🔄 Sinkronisasi multi HP
 
-## Cara build dari source
+1. Di HP owner, buat kode usaha. Aplikasi membuat kode usaha dan kunci sinkron rahasia sebagai satu teks yang bisa disalin.
+2. Di HP lain, gabung memakai kode itu dan pilih peran Karyawan atau Owner.
+3. Perubahan digabung per data berdasarkan waktu update terakhir, termasuk penghapusan, jadi tidak ada satu HP yang menimpa seluruh data HP lain.
 
-Syarat: JDK 17 dan Android SDK dengan platform Android 36.
+Kode gabung adalah kunci akses data usaha. Jangan dibagikan ke orang di luar usaha.
+
+## 🛠️ Teknologi
+
+| Bagian | Teknologi |
+| --- | --- |
+| Aplikasi | Kotlin, Jetpack Compose, Material 3 |
+| Data lokal | JSON di penyimpanan internal, offline-first |
+| Sinkron dan update | Cloudflare Worker, D1, KV |
+| Reminder | AlarmManager dan notifikasi Android |
+| Export | Excel dua sheet dan PDF formal, dibuat di HP |
+| CI dan rilis | GitHub Actions, APK bertanda tangan rilis |
+
+## 🧪 Build dari source
+
+Syarat: JDK 17 dan Android SDK platform 36.
 
 ```bash
-./gradlew :app:assembleRelease
+./gradlew :app:testDebugUnitTest :app:assembleRelease
 ```
 
-APK hasil build ada di `app/build/outputs/apk/release/`.
+Penandatanganan rilis dibaca dari environment variable `SEWATRACK_KEYSTORE_PATH`, `SEWATRACK_KEYSTORE_PASSWORD`, `SEWATRACK_KEY_ALIAS`, dan `SEWATRACK_KEY_PASSWORD`. Tanpa itu, APK ditandatangani kunci debug untuk pengujian.
 
-Penandatanganan rilis dibaca dari environment variable berikut:
+## 🔐 Privasi
 
-| Variable | Isi |
-| --- | --- |
-| `SEWATRACK_KEYSTORE_PATH` | Path file keystore rilis |
-| `SEWATRACK_KEYSTORE_PASSWORD` | Password keystore |
-| `SEWATRACK_KEY_ALIAS` | Alias kunci di dalam keystore |
-| `SEWATRACK_KEY_PASSWORD` | Password kunci |
+Data utama tersimpan lokal di HP. Salinan sinkron tersimpan di server sinkronisasi dan hanya bisa diakses memakai kode usaha plus kunci sinkron rahasia. PIN owner hanya disimpan sebagai hash. Tidak ada akun pengguna dan tidak ada data yang dikirim ke pihak lain di luar server sinkronisasi itu.
 
-Kalau variable tersebut tidak diisi, build tetap jalan dan APK
-ditandatangani kunci debug. APK debug hanya untuk pengujian, jangan
-dibagikan sebagai rilis, karena tidak bisa mengupdate install dari APK
-rilis dan sebaliknya.
+## 📄 Lisensi
 
-Di GitHub Actions, keystore disimpan sebagai secret repo bernama
-`KEYSTORE_BASE64`, `KEYSTORE_PASSWORD`, `KEY_ALIAS`, dan `KEY_PASSWORD`.
-Workflow `build.yml` membangun APK pada push ke `main`, pull request, dan
-menjalankan manual, lalu mengunggahnya sebagai artifact `SewaTrack-apk`.
-Workflow `release.yml` berjalan saat tag versi seperti `v1.0.0` dipush,
-membangun APK bertanda tangan rilis, dan menerbitkannya sebagai GitHub
-Release.
-
-## Privasi data
-
-Data utama tersimpan lokal di penyimpanan internal HP. Untuk sinkronisasi
-multi HP, salinan data usaha disimpan di server sinkronisasi (Cloudflare
-Worker dengan database D1) dan hanya bisa diakses memakai kode usaha plus
-kunci sinkron rahasia milik usaha tersebut. Tidak ada akun pengguna dan
-tidak ada data yang dikirim ke pihak lain di luar server sinkronisasi itu.
-Menghapus aplikasi dari HP menghapus data lokal di HP tersebut, data di
-ruang usaha tetap ada selama masih tersimpan di server sinkronisasi atau
-di HP lain yang terhubung.
+[MIT](LICENSE)

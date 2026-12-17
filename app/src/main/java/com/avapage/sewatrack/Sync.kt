@@ -53,46 +53,18 @@ object Sync {
                     .put("updatedAt", updatedAt).put("deleted", deleted).put("data", payload)
             )
         }
-        // Only shared settings sync; ownerWa and credentials stay on this phone.
+        // Only shared settings sync; role, member name and credentials stay on this phone.
         add(
             "settings", "settings", data.settings.updatedAt, false,
             JSONObject().put("businessName", data.settings.businessName)
                 .put("reminderHour", data.settings.reminderHour)
                 .put("ongkosCompanyPercent", data.settings.ongkosCompanyPercent)
+                .put("ownerPinHash", data.settings.ownerPinHash)
         )
         data.items.forEach { add("item", it.id, it.updatedAt, it.deleted, Json.itemToJson(it)) }
         data.customers.forEach { add("customer", it.id, it.updatedAt, it.deleted, Json.customerToJson(it)) }
         data.rentals.forEach { add("rental", it.id, it.updatedAt, it.deleted, Json.rentalToJson(it)) }
         return arr
-    }
-
-    /** Send the current reminder plan to the WhatsApp gateway queue. */
-    fun pushWaSchedule(data: AppData): Int {
-        val jobs = JSONArray()
-        Reminders.plan(data).forEach { planned ->
-            jobs.put(JSONObject().put("atMs", planned.atMs).put("text", planned.waText))
-        }
-        val res = post(
-            "/v1/wa/schedule",
-            JSONObject()
-                .put("code", data.settings.workspaceCode)
-                .put("syncKey", data.settings.syncKey)
-                .put("ownerWa", data.settings.ownerWa)
-                .put("jobs", jobs)
-        )
-        return res.optInt("scheduled")
-    }
-
-    /** Queue an immediate WhatsApp test message through the gateway. */
-    fun waTest(data: AppData, text: String) {
-        post(
-            "/v1/wa/test",
-            JSONObject()
-                .put("code", data.settings.workspaceCode)
-                .put("syncKey", data.settings.syncKey)
-                .put("ownerWa", data.settings.ownerWa)
-                .put("text", text)
-        )
     }
 
     fun syncNow(state: AppState): String {
@@ -130,6 +102,9 @@ object Sync {
                             ongkosCompanyPercent = payload.optInt(
                                 "ongkosCompanyPercent", data.settings.ongkosCompanyPercent
                             ),
+                            ownerPinHash = payload.optString(
+                                "ownerPinHash", data.settings.ownerPinHash
+                            ),
                             updatedAt = updatedAt
                         )
                     )
@@ -158,12 +133,6 @@ object Sync {
             }
         }
         data = data.copy(settings = data.settings.copy(lastSyncAt = nowMs()))
-        // Real automatic WhatsApp: hand the reminder plan to the server
-        // gateway, which sends it at the right time even if this phone is
-        // locked or off. Failure here never fails the sync itself.
-        if (data.settings.autoWa && data.settings.ownerWa.isNotBlank()) {
-            runCatching { pushWaSchedule(data) }
-        }
         return data to "Sinkron selesai. ${remote.length()} data diperiksa."
     }
 }

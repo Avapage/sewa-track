@@ -119,4 +119,12 @@ class LogicTest {
         assertEquals(1, data.availableOn(broken, day))
         assertEquals(1, data.availableOn(paket, day))
     }
+
+    @Test
+    fun ownerPinHashVerifiesAndRoleDefaultsToOwner() {
+        assertEquals(Role.OWNER, Settings().role)
+        assertEquals(sha256Hex("1234"), sha256Hex("1234"))
+        assertFalse(sha256Hex("1234") == sha256Hex("9999"))
+        assertEquals(64, sha256Hex("1234").length)
+    }
 }

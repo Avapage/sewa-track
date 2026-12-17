@@ -13,10 +13,11 @@ import java.io.File
 object Json {
     fun settingsToJson(s: Settings): JSONObject = JSONObject().apply {
         put("businessName", s.businessName)
-        put("ownerWa", s.ownerWa)
+        put("memberName", s.memberName)
+        put("role", s.role.name)
+        put("ownerPinHash", s.ownerPinHash)
         put("reminderHour", s.reminderHour)
-        put("autoWa", s.autoWa)
-        put("ongkosCompanyPercent", s.ongkosCompanyPercent)
+                put("ongkosCompanyPercent", s.ongkosCompanyPercent)
         put("workspaceCode", s.workspaceCode)
         put("syncKey", s.syncKey)
         put("lastSyncAt", s.lastSyncAt)
@@ -25,9 +26,10 @@ object Json {
 
     fun settingsFromJson(o: JSONObject): Settings = Settings(
         businessName = o.optString("businessName"),
-        ownerWa = o.optString("ownerWa"),
+        memberName = o.optString("memberName"),
+        role = runCatching { Role.valueOf(o.optString("role", "OWNER")) }.getOrDefault(Role.OWNER),
+        ownerPinHash = o.optString("ownerPinHash"),
         reminderHour = o.optInt("reminderHour", 7),
-        autoWa = o.optBoolean("autoWa", false),
         ongkosCompanyPercent = o.optInt("ongkosCompanyPercent", 50),
         workspaceCode = o.optString("workspaceCode"),
         syncKey = o.optString("syncKey"),

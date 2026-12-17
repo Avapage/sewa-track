@@ -182,7 +182,8 @@ fun AppRoot(state: AppState) {
         containerColor = Palette.Paper,
         floatingActionButton = {
             AnimatedVisibility(
-                visible = showChrome,
+                visible = showChrome &&
+                    !(route == Route.Barang && state.data.settings.role == Role.EMPLOYEE),
                 enter = scaleIn(tween(220)) + fadeIn(tween(220)),
                 exit = scaleOut(tween(160)) + fadeOut(tween(160))
             ) {
@@ -308,14 +309,19 @@ fun AppRoot(state: AppState) {
                     onEditCustomer = { route = Route.EditCustomer(it) },
                     onOpenRental = { route = Route.RentalDetail(it) }
                 )
-                Route.Laporan -> LaporanScreen(state, onOpenRental = { route = Route.RentalDetail(it) })
+                Route.Laporan -> if (state.data.settings.role == Role.OWNER)
+                    LaporanScreen(state, onOpenRental = { route = Route.RentalDetail(it) })
+                else LainnyaScreen(state, onCustomer = { route = Route.Customer },
+                    onLaporan = { route = Route.Laporan }, onPengaturan = { route = Route.Pengaturan })
                 Route.Pengaturan -> SettingsScreen(state)
                 Route.NewRental -> RentalForm(
                     state, null,
                     onBack = { route = Route.Sewa },
                     onSaved = { route = Route.RentalDetail(it) }
                 )
-                Route.NewItem -> ItemForm(state, null, onBack = { route = Route.Barang })
+                Route.NewItem -> if (state.data.settings.role == Role.OWNER)
+                    ItemForm(state, null, onBack = { route = Route.Barang })
+                else BarangScreen(state, onAddItem = {}, onEditItem = {})
                 Route.NewCustomer -> CustomerForm(state, null, onBack = { route = Route.Customer })
                 is Route.RentalDetail -> RentalDetail(
                     state, r.id,
@@ -420,17 +426,16 @@ fun LainnyaScreen(
                     "${data.liveCustomers.size} customer, riwayat dan sisa tagihan", onCustomer
                 )
                 Spacer(Modifier.height(10.dp))
-                MenuRow(
-                    Icons.Filled.BarChart, "Laporan keuangan",
-                    "Pemasukan, sisa, ongkos, export Excel atau PDF", onLaporan
-                )
-                Spacer(Modifier.height(10.dp))
+                if (data.settings.role == Role.OWNER) {
+                    MenuRow(
+                        Icons.Filled.BarChart, "Laporan keuangan",
+                        "Pemasukan, sisa, ongkos, export Excel atau PDF", onLaporan
+                    )
+                    Spacer(Modifier.height(10.dp))
+                }
                 MenuRow(
                     Icons.Filled.Settings, "Pengaturan",
-                    if (data.settings.workspaceCode.isBlank())
-                        "Nama usaha, WA saya, reminder, sinkron multi HP"
-                    else
-                        "Kode usaha ${data.settings.workspaceCode}, reminder, backup",
+                    "Masuk sebagai ${data.settings.memberName.ifBlank { data.settings.role.label }} (${data.settings.role.label}), notifikasi, sinkron",
                     onPengaturan
                 )
                 Spacer(Modifier.height(96.dp))
@@ -464,7 +469,8 @@ fun MenuRow(
 fun Onboarding(state: AppState) {
     val scope = rememberCoroutineScope()
     var businessName by remember { mutableStateOf("") }
-    var ownerWa by remember { mutableStateOf("") }
+    var memberName by remember { mutableStateOf("") }
+    var roleIndex by remember { mutableStateOf(0) } // 0 owner, 1 karyawan
     var mode by remember { mutableStateOf(0) } // 0 baru, 1 gabung, 2 offline
     var joinText by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
@@ -491,9 +497,20 @@ fun Onboarding(state: AppState) {
                     TextFieldS("Nama usaha kamu", businessName, { businessName = it }, helper = "Bisa diganti kapan saja di Pengaturan")
                     Spacer(Modifier.height(14.dp))
                     TextFieldS(
-                        "Nomor WA saya sendiri", ownerWa, { ownerWa = it },
-                        keyboard = KeyboardType.Phone,
-                        helper = "Reminder WA dikirim ke nomor ini"
+                        "Nama kamu", memberName, { memberName = it },
+                        helper = "Tampil di Pengaturan sebagai akun yang masuk di HP ini"
+                    )
+                    Spacer(Modifier.height(14.dp))
+                    Text("Peran kamu", style = MaterialTheme.typography.titleMedium)
+                    Spacer(Modifier.height(10.dp))
+                    ChoiceChips(listOf("Owner", "Karyawan"), roleIndex) { roleIndex = it }
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        if (roleIndex == 0)
+                            "Owner bisa semua: laporan keuangan, harga barang, hapus data, backup, dan pengaturan usaha."
+                        else
+                            "Karyawan bisa catat sewa, pembayaran, tambah hari, dan pengembalian. Laporan keuangan dan pengaturan usaha terkunci.",
+                        style = MaterialTheme.typography.bodyMedium, color = Palette.Muted
                     )
                     Spacer(Modifier.height(20.dp))
                     Text("HP ini sebagai apa?", style = MaterialTheme.typography.titleMedium)
@@ -534,7 +551,8 @@ fun Onboarding(state: AppState) {
                                             d.copy(
                                                 settings = d.settings.copy(
                                                     businessName = businessName.trim(),
-                                                    ownerWa = ownerWa.trim(),
+                                                    memberName = memberName.trim(),
+                                                    role = if (roleIndex == 0) Role.OWNER else Role.EMPLOYEE,
                                                     workspaceCode = code, syncKey = key,
                                                     updatedAt = nowMs()
                                                 )
@@ -549,7 +567,8 @@ fun Onboarding(state: AppState) {
                                             d.copy(
                                                 settings = d.settings.copy(
                                                     businessName = name.ifBlank { businessName.trim() },
-                                                    ownerWa = ownerWa.trim(),
+                                                    memberName = memberName.trim(),
+                                                    role = if (roleIndex == 0) Role.OWNER else Role.EMPLOYEE,
                                                     workspaceCode = parts[0].trim().uppercase(),
                                                     syncKey = parts[1].trim()
                                                 )
@@ -561,7 +580,8 @@ fun Onboarding(state: AppState) {
                                         d.copy(
                                             settings = d.settings.copy(
                                                 businessName = businessName.trim(),
-                                                ownerWa = ownerWa.trim(),
+                                                memberName = memberName.trim(),
+                                                    role = if (roleIndex == 0) Role.OWNER else Role.EMPLOYEE,
                                                 updatedAt = nowMs()
                                             )
                                         )
