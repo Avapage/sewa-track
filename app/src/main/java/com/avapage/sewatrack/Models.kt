@@ -38,6 +38,8 @@ data class Settings(
     val businessName: String = "",
     val memberName: String = "",
     val accountEmail: String = "",
+    val googleConnected: Boolean = false,
+    val emailConnected: Boolean = false,
     val pendingLegacyCode: String = "",
     val pendingLegacyKey: String = "",
     val pendingLegacyBusiness: String = "",

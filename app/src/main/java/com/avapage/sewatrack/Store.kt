@@ -15,6 +15,8 @@ object Json {
         put("businessName", s.businessName)
         put("memberName", s.memberName)
         put("accountEmail", s.accountEmail)
+        put("googleConnected", s.googleConnected)
+        put("emailConnected", s.emailConnected)
         put("pendingLegacyCode", s.pendingLegacyCode)
         put("pendingLegacyKey", s.pendingLegacyKey)
         put("pendingLegacyBusiness", s.pendingLegacyBusiness)
@@ -37,6 +39,8 @@ object Json {
         businessName = o.optString("businessName"),
         memberName = o.optString("memberName"),
         accountEmail = o.optString("accountEmail"),
+        googleConnected = o.optBoolean("googleConnected"),
+        emailConnected = o.optBoolean("emailConnected"),
         pendingLegacyCode = o.optString("pendingLegacyCode"),
         pendingLegacyKey = o.optString("pendingLegacyKey"),
         pendingLegacyBusiness = o.optString("pendingLegacyBusiness"),

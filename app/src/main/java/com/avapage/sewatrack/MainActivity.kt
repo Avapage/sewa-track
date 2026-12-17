@@ -197,6 +197,34 @@ fun AppRoot(state: AppState) {
         return
     }
 
+    // Google linking from Settings returns through the same deep link.
+    LaunchedEffect(state.supabaseToken) {
+        val token = state.supabaseToken
+        if (token.isBlank() || !Supabase.configured) return@LaunchedEffect
+        if (state.data.settings.businessName.isBlank()) return@LaunchedEffect
+        try {
+            val session = withContext(Dispatchers.IO) { Supabase.me(token) }
+            val settings = state.data.settings
+            if (settings.workspaceCode.isNotBlank() && settings.syncKey.isNotBlank()) {
+                withContext(Dispatchers.IO) {
+                    Supabase.saveWorkspace(
+                        session, settings.workspaceCode, settings.syncKey, settings.businessName
+                    )
+                }
+            }
+            state.update { d ->
+                d.copy(settings = d.settings.copy(
+                    accountEmail = session.email.ifBlank { d.settings.accountEmail },
+                    googleConnected = true
+                ))
+            }
+        } catch (e: Exception) {
+            // Linking can be retried from Settings.
+        } finally {
+            state.supabaseToken = ""
+        }
+    }
+
     val ownMember = state.data.members.firstOrNull { it.id == state.data.settings.memberId }
     if (ownMember != null && !ownMember.active && !ownMember.deleted) {
         Box(Modifier.fillMaxSize().background(Palette.Paper).padding(24.dp)) {
@@ -552,7 +580,7 @@ fun Onboarding(state: AppState) {
 
     fun finish(
         account: Sync.Account?, role: Role, accountEmail: String = "",
-        recovery: String = ""
+        recovery: String = "", google: Boolean = false, emailAccount: Boolean = false
     ) {
         if (recovery.isNotBlank()) {
             // Show the recovery code before entering the app, otherwise the
@@ -571,6 +599,8 @@ fun Onboarding(state: AppState) {
                         .ifBlank { businessName.trim() },
                     memberName = memberName.trim(),
                     accountEmail = accountEmail.trim().lowercase(),
+                    googleConnected = google || d.settings.googleConnected,
+                    emailConnected = emailAccount || d.settings.emailConnected,
                     role = role,
                     ownerPinHash = if (role == Role.OWNER && pin.length >= 4) hashPin(pin)
                     else d.settings.ownerPinHash,
@@ -605,7 +635,7 @@ fun Onboarding(state: AppState) {
                 session.code.isNotBlank() && session.syncKey.isNotBlank() -> {
                     finish(
                         Sync.Account(session.code, session.syncKey, session.businessName),
-                        Role.OWNER, session.email
+                        Role.OWNER, session.email, google = true
                     )
                 }
                 legacyAccount != null ||
@@ -621,7 +651,7 @@ fun Onboarding(state: AppState) {
                     withContext(Dispatchers.IO) {
                         Supabase.saveWorkspace(session, legacy.code, legacy.syncKey, legacy.businessName)
                     }
-                    finish(legacy, Role.OWNER, session.email)
+                    finish(legacy, Role.OWNER, session.email, google = true)
                 }
                 else -> {
                     error = "Akun Google ${session.email} belum terhubung ke usaha. " +
@@ -745,7 +775,8 @@ fun Onboarding(state: AppState) {
                                     } else {
                                         finish(
                                             Sync.Account(session.code, session.syncKey, session.businessName),
-                                            Role.OWNER, session.email.ifBlank { email }
+                                            Role.OWNER, session.email.ifBlank { email },
+                                            emailAccount = true
                                         )
                                     }
                                 } catch (e: Exception) {
@@ -796,7 +827,7 @@ fun Onboarding(state: AppState) {
                                         Supabase.saveWorkspace(session, code, key, businessName.trim())
                                         Sync.Account(code, key, businessName.trim())
                                     }
-                                    finish(account, Role.OWNER, email)
+                                    finish(account, Role.OWNER, email, emailAccount = true)
                                 } catch (e: Exception) {
                                     error = e.message ?: "Sign up gagal."
                                     busy = false

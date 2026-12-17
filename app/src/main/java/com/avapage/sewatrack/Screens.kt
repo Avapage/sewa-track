@@ -1457,13 +1457,49 @@ fun SettingsScreen(state: AppState, onBack: (() -> Unit)? = null) {
                             "Akses",
                             if (isOwner) "Semua fitur" else "Operasional, tanpa laporan"
                         )
+                        Spacer(Modifier.height(10.dp))
+                        Text("Terhubung ke", style = MaterialTheme.typography.titleMedium)
+                        Spacer(Modifier.height(8.dp))
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text("Google", Modifier.weight(1f),
+                                style = MaterialTheme.typography.bodyLarge)
+                            StatusPill(
+                                if (data.settings.googleConnected) "Connected" else "Not connected",
+                                if (data.settings.googleConnected) Palette.Green else Palette.Muted,
+                                if (data.settings.googleConnected) Palette.GreenSoft else Palette.Paper
+                            )
+                        }
+                        Spacer(Modifier.height(8.dp))
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(
+                                "Email" + if (data.settings.accountEmail.isNotBlank())
+                                    " ${data.settings.accountEmail}" else "",
+                                Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge
+                            )
+                            StatusPill(
+                                if (data.settings.emailConnected) "Connected" else "Not connected",
+                                if (data.settings.emailConnected) Palette.Green else Palette.Muted,
+                                if (data.settings.emailConnected) Palette.GreenSoft else Palette.Paper
+                            )
+                        }
+                        if (isOwner && !data.settings.googleConnected && Supabase.configured) {
+                            Spacer(Modifier.height(12.dp))
+                            PrimaryButton("Hubungkan Google") {
+                                settingsContext.startActivity(
+                                    android.content.Intent(
+                                        android.content.Intent.ACTION_VIEW,
+                                        android.net.Uri.parse(Supabase.googleAuthorizeUrl())
+                                    )
+                                )
+                            }
+                        }
                     }
                 }
                 TextFieldS("Nama kamu", memberName, {
                     memberName = it
                     state.update { d -> d.copy(settings = d.settings.copy(memberName = it)) }
                 }, helper = "Tersimpan otomatis, tampil di struktur perusahaan")
-                if (isOwner && data.settings.accountEmail.isBlank()) {
+                if (isOwner && !data.settings.emailConnected) {
                     LedgerCard {
                         Column {
                             Text("Hubungkan email untuk sign in", style = MaterialTheme.typography.titleMedium)
@@ -1491,16 +1527,29 @@ fun SettingsScreen(state: AppState, onBack: (() -> Unit)? = null) {
                                     busy = true
                                     scope.launch {
                                         try {
-                                            val recovery = withContext(Dispatchers.IO) {
-                                                Sync.linkEmail(data, linkEmail.trim(), linkPassword)
+                                            withContext(Dispatchers.IO) {
+                                                val session = try {
+                                                    Supabase.signUp(linkEmail.trim(), linkPassword)
+                                                } catch (e: Exception) {
+                                                    Supabase.signIn(linkEmail.trim(), linkPassword)
+                                                }
+                                                if (session.accessToken.isBlank()) {
+                                                    throw IllegalStateException(
+                                                        "Akun dibuat, coba Hubungkan email sekali lagi untuk masuk."
+                                                    )
+                                                }
+                                                Supabase.saveWorkspace(
+                                                    session, data.settings.workspaceCode,
+                                                    data.settings.syncKey, data.settings.businessName
+                                                )
                                             }
                                             state.update { d ->
                                                 d.copy(settings = d.settings.copy(
-                                                    accountEmail = linkEmail.trim().lowercase()
+                                                    accountEmail = linkEmail.trim().lowercase(),
+                                                    emailConnected = true
                                                 ))
                                             }
-                                            linkRecovery = recovery
-                                            message = "Email terhubung. Simpan kode pemulihan di bawah."
+                                            message = "Email terhubung. Sign in berikutnya cukup email dan password ini."
                                         } catch (e: Exception) {
                                             message = "Gagal menghubungkan email: ${e.message}"
                                         } finally { busy = false }
