@@ -1485,7 +1485,7 @@ fun SettingsScreen(state: AppState, onBack: (() -> Unit)? = null) {
                         if (isOwner && !data.settings.googleConnected && Supabase.configured) {
                             Spacer(Modifier.height(12.dp))
                             PrimaryButton("Hubungkan Google") {
-                                settingsContext.startActivity(
+                                context.startActivity(
                                     android.content.Intent(
                                         android.content.Intent.ACTION_VIEW,
                                         android.net.Uri.parse(Supabase.googleAuthorizeUrl())
