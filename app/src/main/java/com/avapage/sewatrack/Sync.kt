@@ -64,6 +64,7 @@ object Sync {
         data.items.forEach { add("item", it.id, it.updatedAt, it.deleted, Json.itemToJson(it)) }
         data.customers.forEach { add("customer", it.id, it.updatedAt, it.deleted, Json.customerToJson(it)) }
         data.rentals.forEach { add("rental", it.id, it.updatedAt, it.deleted, Json.rentalToJson(it)) }
+        data.expenses.forEach { add("expense", it.id, it.updatedAt, it.deleted, Json.expenseToJson(it)) }
         return arr
     }
 
@@ -122,6 +123,13 @@ object Sync {
                     if (local == null) data = data.copy(customers = data.customers + customer)
                     else if (customer.updatedAt > local.updatedAt)
                         data = data.copy(customers = data.customers.map { if (it.id == customer.id) customer else it })
+                }
+                "expense" -> {
+                    val expense = Json.expenseFromJson(payload)
+                    val local = data.expenses.firstOrNull { it.id == expense.id }
+                    if (local == null) data = data.copy(expenses = data.expenses + expense)
+                    else if (expense.updatedAt > local.updatedAt)
+                        data = data.copy(expenses = data.expenses.map { if (it.id == expense.id) expense else it })
                 }
                 "rental" -> {
                     val rental = Json.rentalFromJson(payload)

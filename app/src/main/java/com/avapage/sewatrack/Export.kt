@@ -52,7 +52,7 @@ object Export {
 
     fun writeExcel(
         context: Context, business: String, periodLabel: String, rentals: List<Rental>,
-        ongkosCompanyPercent: Int = 50
+        ongkosCompanyPercent: Int = 50, expenses: List<Expense> = emptyList()
     ): File {
         val headers = listOf(
             "Kode", "Customer", "No WA", "Barang", "Mulai", "Kembali", "Hari",
@@ -166,7 +166,16 @@ object Export {
             sRowXml(listOf("    Ongkos ${method.label}", list.sumOf { it.ongkos }))
         }
         sRowXml(listOf(""))
-        sRowXml(listOf("V. CATATAN"), bold = true)
+        sRowXml(listOf("V. PENGELUARAN DAN LABA BERSIH"), bold = true)
+        val expenseTotal = expenses.sumOf { it.amount }
+        for ((category, list) in expenses.groupBy { it.category }) {
+            sRowXml(listOf("    $category", list.sumOf { it.amount }))
+        }
+        sRowXml(listOf("Total pengeluaran", expenseTotal), bold = true)
+        sRowXml(listOf("Bersih dari uang masuk", paidAll - expenseTotal), bold = true)
+        sRowXml(listOf("Bersih dari nilai sewa", totalAll - expenseTotal), bold = true)
+        sRowXml(listOf(""))
+        sRowXml(listOf("VI. CATATAN"), bold = true)
         sRowXml(listOf("DP yang sudah dibayarkan", rentals.filter { it.dpPaid }.sumOf { it.dpAmount }))
         sRowXml(listOf(
             "Deposit sedang dipegang (bukan pemasukan)",
@@ -189,13 +198,14 @@ object Export {
         val workbook = """<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
             <workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"
             xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">
-            <sheets><sheet name="Ringkasan" sheetId="1" r:id="rId1"/><sheet name="Transaksi" sheetId="2" r:id="rId3"/></sheets></workbook>""".trimIndent()
+            <sheets><sheet name="Ringkasan" sheetId="1" r:id="rId1"/><sheet name="Transaksi" sheetId="2" r:id="rId3"/><sheet name="Pengeluaran" sheetId="3" r:id="rId4"/></sheets></workbook>""".trimIndent()
 
         val workbookRels = """<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
             <Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
             <Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/>
             <Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>
             <Relationship Id="rId3" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet2.xml"/>
+            <Relationship Id="rId4" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet3.xml"/>
             </Relationships>""".trimIndent()
 
         val contentTypes = """<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
@@ -205,6 +215,7 @@ object Export {
             <Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>
             <Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>
             <Override PartName="/xl/worksheets/sheet2.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>
+            <Override PartName="/xl/worksheets/sheet3.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>
             <Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>
             </Types>""".trimIndent()
 
@@ -212,6 +223,30 @@ object Export {
             <Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
             <Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/>
             </Relationships>""".trimIndent()
+
+        val expenseSheet = StringBuilder()
+        expenseSheet.append("<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>")
+        expenseSheet.append("<worksheet xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\"><sheetData>")
+        fun eRowXml(rowIndex: Int, cells: List<Any>, bold: Boolean = false) {
+            expenseSheet.append("<row r=\"$rowIndex\">")
+            cells.forEachIndexed { i, cell ->
+                val ref = colName(i) + rowIndex
+                val style = if (bold) " s=\"1\"" else ""
+                when (cell) {
+                    is Number -> expenseSheet.append("<c r=\"$ref\"$style><v>$cell</v></c>")
+                    else -> expenseSheet.append(
+                        "<c r=\"$ref\"$style t=\"inlineStr\"><is><t xml:space=\"preserve\">${xmlEscape(cell.toString())}</t></is></c>"
+                    )
+                }
+            }
+            expenseSheet.append("</row>")
+        }
+        eRowXml(1, listOf("Tanggal", "Untuk apa", "Kategori", "Nominal", "Dicatat oleh", "Catatan"), bold = true)
+        expenses.sortedBy { it.day }.forEachIndexed { i, e ->
+            eRowXml(2 + i, listOf(fmtDate(e.day), e.title, e.category, e.amount, e.createdBy, e.note))
+        }
+        eRowXml(2 + expenses.size, listOf("TOTAL", "", "", expenses.sumOf { it.amount }, "", ""), bold = true)
+        expenseSheet.append("</sheetData></worksheet>")
 
         val file = File(exportDir(context), "laporan-sewa-${stamp()}.xlsx")
         ZipOutputStream(FileOutputStream(file)).use { zip ->
@@ -227,6 +262,7 @@ object Export {
             entry("xl/styles.xml", styles)
             entry("xl/worksheets/sheet1.xml", summary.toString())
             entry("xl/worksheets/sheet2.xml", sheet.toString())
+            entry("xl/worksheets/sheet3.xml", expenseSheet.toString())
         }
         return file
     }
@@ -235,7 +271,7 @@ object Export {
 
     fun writePdf(
         context: Context, business: String, periodLabel: String, rentals: List<Rental>,
-        ongkosCompanyPercent: Int = 50
+        ongkosCompanyPercent: Int = 50, expenses: List<Expense> = emptyList()
     ): File {
         // Formal portrait A4 financial statement, vertical like a printed report.
         val doc = PdfDocument()
@@ -387,7 +423,16 @@ object Export {
             y += 19f
         }
 
-        section("V", "CATATAN")
+        section("V", "PENGELUARAN DAN LABA BERSIH")
+        val expenseTotal = expenses.sumOf { it.amount }
+        for ((category, list) in expenses.groupBy { it.category }) {
+            row(category, fmtRp(list.sumOf { it.amount }), indent = 16f)
+        }
+        row("Total pengeluaran", fmtRp(expenseTotal), isBold = true)
+        row("Bersih dari uang masuk", fmtRp(paid - expenseTotal), isBold = true)
+        row("Bersih dari nilai sewa", fmtRp(total - expenseTotal), isBold = true)
+
+        section("VI", "CATATAN")
         row("DP yang sudah dibayarkan", fmtRp(rentals.filter { it.dpPaid }.sumOf { it.dpAmount }))
         row(
             "Deposit sedang dipegang",

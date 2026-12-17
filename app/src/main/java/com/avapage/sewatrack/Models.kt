@@ -178,12 +178,38 @@ fun minuteNow(): Int {
     return t.hour * 60 + t.minute
 }
 
+data class Expense(
+    val id: String = newId(),
+    val title: String = "",
+    val category: String = "Operasional",
+    val amount: Long = 0L,
+    val day: Long = today().toEpochDay(),
+    val note: String = "",
+    val createdBy: String = "",
+    val createdAt: Long = nowMs(),
+    val updatedAt: Long = nowMs(),
+    val deleted: Boolean = false
+)
+
+val EXPENSE_CATEGORIES = listOf(
+    "Operasional", "Transport", "Perawatan", "Gaji", "Listrik dan air", "Lainnya"
+)
+
 data class AppData(
     val settings: Settings = Settings(),
     val items: List<Item> = emptyList(),
     val customers: List<Customer> = emptyList(),
-    val rentals: List<Rental> = emptyList()
+    val rentals: List<Rental> = emptyList(),
+    val expenses: List<Expense> = emptyList()
 ) {
+    val liveExpenses: List<Expense>
+        get() = expenses.filter { !it.deleted }.sortedWith(
+            compareByDescending<Expense> { it.day }.thenByDescending { it.createdAt }
+        )
+
+    fun expensesBetween(fromDay: Long, toDay: Long = Long.MAX_VALUE): List<Expense> =
+        liveExpenses.filter { it.day in fromDay..toDay }
+
     val liveItems: List<Item> get() = items.filter { !it.deleted }.sortedBy { it.name.lowercase() }
     val liveCustomers: List<Customer> get() = customers.filter { !it.deleted }.sortedBy { it.name.lowercase() }
     val liveRentals: List<Rental> get() = rentals.filter { !it.deleted }

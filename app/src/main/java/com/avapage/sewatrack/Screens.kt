@@ -772,6 +772,186 @@ fun CustomerScreen(
     }
 }
 
+
+@Composable
+fun PengeluaranScreen(state: AppState) {
+    val data = state.data
+    val isOwner = data.settings.role == Role.OWNER
+    var period by remember { mutableStateOf(1) } // 0 minggu ini, 1 bulan ini, 2 semua
+    var editing by remember { mutableStateOf<Expense?>(null) }
+    var adding by remember { mutableStateOf(false) }
+    var deleteTarget by remember { mutableStateOf<Expense?>(null) }
+    val t = today()
+    val fromDay = when (period) {
+        0 -> t.minusDays(6).toEpochDay()
+        1 -> t.withDayOfMonth(1).toEpochDay()
+        else -> Long.MIN_VALUE
+    }
+    val expenses = data.expensesBetween(fromDay)
+    val total = expenses.sumOf { it.amount }
+    val byCategory = expenses.groupBy { it.category }
+        .mapValues { (_, list) -> list.sumOf { it.amount } }
+        .entries.sortedByDescending { it.value }
+
+    LazyColumn(Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
+        item {
+            TopBar("Pengeluaran", "Tercatat terpisah, tersinkron ke laporan keuangan")
+            ChoiceChips(listOf("7 hari", "Bulan ini", "Semua"), period) { period = it }
+            Spacer(Modifier.height(14.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                StatTile("Total pengeluaran", fmtRpShort(total), "${expenses.size} catatan", Palette.Red, Modifier.weight(1f))
+                StatTile(
+                    "Hari ini",
+                    fmtRpShort(data.expensesBetween(t.toEpochDay(), t.toEpochDay()).sumOf { it.amount }),
+                    fmtDate(t.toEpochDay()), Palette.Amber, Modifier.weight(1f)
+                )
+            }
+            if (byCategory.isNotEmpty()) {
+                Spacer(Modifier.height(14.dp))
+                LedgerCard {
+                    Column {
+                        byCategory.forEach { (category, amount) ->
+                            KvRow(category, fmtRp(amount))
+                        }
+                    }
+                }
+            }
+            Spacer(Modifier.height(14.dp))
+            PrimaryButton("Catat pengeluaran") { adding = true }
+            Spacer(Modifier.height(14.dp))
+        }
+        if (expenses.isEmpty()) {
+            item {
+                EmptyState(
+                    "Belum ada pengeluaran di periode ini",
+                    "Catat bensin, perawatan, gaji, dan biaya operasional lain. Totalnya otomatis mengurangi laba bersih di Laporan keuangan."
+                )
+            }
+        }
+        items(expenses, key = { it.id }) { expense ->
+            LedgerCard(
+                modifier = Modifier.animateItem(),
+                onClick = if (isOwner) ({ editing = expense }) else null
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(
+                        Modifier.size(46.dp).clip(RoundedCornerShape(12.dp)).background(Palette.RedSoft),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text("Rp", style = MaterialTheme.typography.labelLarge, color = Palette.Red)
+                    }
+                    Spacer(Modifier.width(12.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text(expense.title, style = MaterialTheme.typography.titleMedium)
+                        Text(
+                            listOf(
+                                expense.category, fmtDate(expense.day),
+                                expense.createdBy.takeIf { it.isNotBlank() }?.let { "oleh $it" } ?: "",
+                                expense.note
+                            ).filter { it.isNotBlank() }.joinToString(" • "),
+                            style = MaterialTheme.typography.bodySmall, color = Palette.Muted
+                        )
+                    }
+                    Spacer(Modifier.width(10.dp))
+                    Text(
+                        "-" + fmtRp(expense.amount),
+                        style = MaterialTheme.typography.titleMedium,
+                        color = Palette.Red, fontFamily = Tabular,
+                        textAlign = androidx.compose.ui.text.style.TextAlign.End
+                    )
+                    if (isOwner) {
+                        IconButton(onClick = { deleteTarget = expense }) {
+                            Icon(Icons.Filled.Delete, contentDescription = "Hapus pengeluaran", tint = Palette.Red)
+                        }
+                    }
+                }
+            }
+            Spacer(Modifier.height(10.dp))
+        }
+        item { Spacer(Modifier.height(96.dp)) }
+    }
+
+    if (adding || editing != null) {
+        ExpenseDialog(
+            initial = editing,
+            onDismiss = { adding = false; editing = null },
+            onSave = { raw ->
+                val saved = if (raw.createdBy.isBlank())
+                    raw.copy(createdBy = data.settings.memberName.ifBlank { data.settings.role.label })
+                else raw
+                state.update { d ->
+                    val exists = d.expenses.any { it.id == saved.id }
+                    d.copy(
+                        expenses = if (exists) d.expenses.map { if (it.id == saved.id) saved else it }
+                        else d.expenses + saved
+                    )
+                }
+                adding = false; editing = null
+            }
+        )
+    }
+    deleteTarget?.let { target ->
+        AlertDialog(
+            onDismissRequest = { deleteTarget = null },
+            title = { Text("Hapus pengeluaran?") },
+            text = { Text("${target.title} ${fmtRp(target.amount)} dihapus dan ikut terhapus di HP lain yang tersinkron.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    state.update { d ->
+                        d.copy(expenses = d.expenses.map {
+                            if (it.id == target.id) it.copy(deleted = true, updatedAt = nowMs()) else it
+                        })
+                    }
+                    deleteTarget = null
+                }) { Text("Ya, hapus", color = Palette.Red) }
+            },
+            dismissButton = {
+                TextButton(onClick = { deleteTarget = null }) { Text("Tidak") }
+            }
+        )
+    }
+}
+
+@Composable
+fun ExpenseDialog(initial: Expense?, onDismiss: () -> Unit, onSave: (Expense) -> Unit) {
+    var title by remember { mutableStateOf(initial?.title ?: "") }
+    var categoryIndex by remember {
+        mutableStateOf(EXPENSE_CATEGORIES.indexOf(initial?.category).coerceAtLeast(0))
+    }
+    var amount by remember { mutableStateOf(initial?.amount ?: 0L) }
+    var day by remember { mutableStateOf(initial?.day ?: today().toEpochDay()) }
+    var note by remember { mutableStateOf(initial?.note ?: "") }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(if (initial == null) "Catat pengeluaran" else "Edit pengeluaran") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                TextFieldS("Untuk apa", title, { title = it }, helper = "Contoh: bensin antar, servis kompor, gaji")
+                WrapChips(EXPENSE_CATEGORIES, categoryIndex) { categoryIndex = it }
+                MoneyField("Nominal", amount, { amount = it })
+                DateField("Tanggal", day, { day = it })
+                TextFieldS("Catatan", note, { note = it }, singleLine = false)
+            }
+        },
+        confirmButton = {
+            TextButton(
+                enabled = title.isNotBlank() && amount > 0,
+                onClick = {
+                    onSave(
+                        (initial ?: Expense()).copy(
+                            title = title.trim(),
+                            category = EXPENSE_CATEGORIES[categoryIndex],
+                            amount = amount, day = day, note = note.trim(),
+                            updatedAt = nowMs()
+                        )
+                    )
+                }
+            ) { Text("Simpan") }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Batal") } }
+    )
+}
+
 @Composable
 fun LaporanScreen(state: AppState, onOpenRental: (String) -> Unit) {
     val context = LocalContext.current
@@ -807,6 +987,10 @@ fun LaporanScreen(state: AppState, onOpenRental: (String) -> Unit) {
         .map { (name, lines) -> name to lines.sumOf { it.qty } }
         .sortedByDescending { it.second }.take(5)
     val unpaidList = rentals.filter { it.sisa > 0 }.sortedByDescending { it.sisa }
+    val expenses = data.expensesBetween(fromDay)
+    val expenseTotal = expenses.sumOf { it.amount }
+    val netCash = paid - expenseTotal
+    val netAccrual = total - expenseTotal
     val companyPercent = data.settings.ongkosCompanyPercent.coerceIn(0, 100)
     val driverPercent = 100 - companyPercent
     val (ongkosCompany, ongkosDriver) = ongkosSplit(ongkos, companyPercent)
@@ -835,8 +1019,19 @@ fun LaporanScreen(state: AppState, onOpenRental: (String) -> Unit) {
                 StatTile("Ongkos terkumpul", fmtRpShort(ongkos), "antar dan COD", Palette.Blue, Modifier.weight(1f))
             }
             Spacer(Modifier.height(10.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                StatTile("Pengeluaran", fmtRpShort(expenseTotal), "${expenses.size} catatan", Palette.Red, Modifier.weight(1f))
+                StatTile("Bersih masuk", fmtRpShort(netCash), "masuk dikurangi pengeluaran",
+                    if (netCash >= 0) Palette.Green else Palette.Red, Modifier.weight(1f))
+            }
+            Spacer(Modifier.height(10.dp))
             LedgerCard {
                 Column {
+                    KvRow("Pengeluaran periode ini", fmtRp(expenseTotal), valueColor = Palette.Red)
+                    KvRow("Bersih dari uang masuk", fmtRp(netCash), bold = true,
+                        valueColor = if (netCash >= 0) Palette.Green else Palette.Red)
+                    KvRow("Bersih dari nilai sewa", fmtRp(netAccrual), bold = true,
+                        valueColor = if (netAccrual >= 0) Palette.Green else Palette.Red)
                     KvRow("DP yang sudah dibayarkan", fmtRp(dpIn))
                     KvRow("Subtotal sewa barang", fmtRp(subtotalBarang))
                     if (extensionFees > 0) KvRow("Biaya tambah hari", fmtRp(extensionFees))
@@ -965,7 +1160,7 @@ fun LaporanScreen(state: AppState, onOpenRental: (String) -> Unit) {
                 Box(Modifier.weight(1f)) {
                     GhostButton("Preview PDF") {
                         previewFile = Export.writePdf(
-                            context, data.settings.businessName, label, rentals, companyPercent
+                            context, data.settings.businessName, label, rentals, companyPercent, expenses
                         )
                     }
                 }
@@ -1000,7 +1195,7 @@ fun LaporanScreen(state: AppState, onOpenRental: (String) -> Unit) {
                     PrimaryButton("Preview PDF dulu") {
                         exportChoice = false
                         previewFile = Export.writePdf(
-                            context, data.settings.businessName, label, rentals, companyPercent
+                            context, data.settings.businessName, label, rentals, companyPercent, expenses
                         )
                     }
                     Text(
@@ -1013,7 +1208,7 @@ fun LaporanScreen(state: AppState, onOpenRental: (String) -> Unit) {
             confirmButton = {
                 TextButton(onClick = {
                     exportChoice = false
-                    val file = Export.writeExcel(context, data.settings.businessName, label, rentals, companyPercent)
+                    val file = Export.writeExcel(context, data.settings.businessName, label, rentals, companyPercent, expenses)
                     Export.shareFile(
                         context, file,
                         "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
@@ -1025,7 +1220,7 @@ fun LaporanScreen(state: AppState, onOpenRental: (String) -> Unit) {
                 Row {
                     TextButton(onClick = {
                         exportChoice = false
-                        val file = Export.writePdf(context, data.settings.businessName, label, rentals, companyPercent)
+                        val file = Export.writePdf(context, data.settings.businessName, label, rentals, companyPercent, expenses)
                         Export.shareFile(context, file, "application/pdf", "Laporan keuangan PDF")
                     }) { Text("PDF") }
                     TextButton(onClick = { exportChoice = false }) { Text("Batal") }

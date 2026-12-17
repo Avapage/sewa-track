@@ -165,11 +165,28 @@ object Json {
         )
     }
 
+    fun expenseToJson(e: Expense): JSONObject = JSONObject().apply {
+        put("id", e.id); put("title", e.title); put("category", e.category)
+        put("amount", e.amount); put("day", e.day); put("note", e.note)
+        put("createdBy", e.createdBy); put("createdAt", e.createdAt)
+        put("updatedAt", e.updatedAt); put("deleted", e.deleted)
+    }
+
+    fun expenseFromJson(o: JSONObject): Expense = Expense(
+        id = o.optString("id", newId()), title = o.optString("title"),
+        category = o.optString("category", "Operasional"),
+        amount = o.optLong("amount"), day = o.optLong("day", today().toEpochDay()),
+        note = o.optString("note"), createdBy = o.optString("createdBy"),
+        createdAt = o.optLong("createdAt"), updatedAt = o.optLong("updatedAt"),
+        deleted = o.optBoolean("deleted")
+    )
+
     fun dataToJson(d: AppData): JSONObject = JSONObject().apply {
         put("settings", settingsToJson(d.settings))
         put("items", JSONArray().apply { d.items.forEach { put(itemToJson(it)) } })
         put("customers", JSONArray().apply { d.customers.forEach { put(customerToJson(it)) } })
         put("rentals", JSONArray().apply { d.rentals.forEach { put(rentalToJson(it)) } })
+        put("expenses", JSONArray().apply { d.expenses.forEach { put(expenseToJson(it)) } })
     }
 
     fun dataFromJson(o: JSONObject): AppData {
@@ -183,7 +200,8 @@ object Json {
             settings = o.optJSONObject("settings")?.let { settingsFromJson(it) } ?: Settings(),
             items = list("items", ::itemFromJson),
             customers = list("customers", ::customerFromJson),
-            rentals = list("rentals", ::rentalFromJson)
+            rentals = list("rentals", ::rentalFromJson),
+            expenses = list("expenses", ::expenseFromJson)
         )
     }
 }

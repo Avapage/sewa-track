@@ -127,4 +127,16 @@ class LogicTest {
         assertFalse(sha256Hex("1234") == sha256Hex("9999"))
         assertEquals(64, sha256Hex("1234").length)
     }
+
+    @Test
+    fun expensesFilterByPeriodAndReduceNet() {
+        val data = AppData(expenses = listOf(
+            Expense(title = "Bensin", amount = 50_000, day = day.toEpochDay()),
+            Expense(title = "Servis", amount = 200_000, day = day.minusDays(40).toEpochDay()),
+            Expense(title = "Dihapus", amount = 999_000, day = day.toEpochDay(), deleted = true)
+        ))
+        val month = data.expensesBetween(day.withDayOfMonth(1).toEpochDay())
+        assertEquals(50_000L, month.sumOf { it.amount })
+        assertEquals(250_000L, data.liveExpenses.sumOf { it.amount })
+    }
 }

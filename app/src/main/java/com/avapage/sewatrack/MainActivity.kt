@@ -77,6 +77,7 @@ sealed interface Route {
     data object HariIni : Route
     data object Jadwal : Route
     data object Sewa : Route
+    data object Pengeluaran : Route
     data object Barang : Route
     data object Lainnya : Route
     data object Customer : Route
@@ -119,12 +120,13 @@ private fun routeDepth(route: Route): Int = when (route) {
     Route.HariIni -> 0
     Route.Jadwal -> 1
     Route.Sewa -> 2
-    Route.Barang -> 3
-    Route.Lainnya -> 4
-    Route.Customer, Route.Laporan, Route.Pengaturan -> 5
-    is Route.RentalDetail -> 6
+    Route.Pengeluaran -> 3
+    Route.Barang -> 4
+    Route.Lainnya -> 5
+    Route.Customer, Route.Laporan, Route.Pengaturan -> 6
+    is Route.RentalDetail -> 7
     Route.NewRental, Route.NewItem, Route.NewCustomer,
-    is Route.EditRental, is Route.EditItem, is Route.EditCustomer -> 7
+    is Route.EditRental, is Route.EditItem, is Route.EditCustomer -> 8
 }
 
 @Composable
@@ -162,7 +164,7 @@ fun AppRoot(state: AppState) {
         return
     }
 
-    val mainRoutes = listOf(Route.HariIni, Route.Jadwal, Route.Sewa, Route.Barang, Route.Lainnya)
+    val mainRoutes = listOf(Route.HariIni, Route.Jadwal, Route.Sewa, Route.Pengeluaran, Route.Barang, Route.Lainnya)
     val showChrome = route in mainRoutes || route == Route.Customer ||
         route == Route.Laporan || route == Route.Pengaturan
     BackHandler(enabled = !showChrome || route != Route.HariIni) {
@@ -182,7 +184,7 @@ fun AppRoot(state: AppState) {
         containerColor = Palette.Paper,
         floatingActionButton = {
             AnimatedVisibility(
-                visible = showChrome &&
+                visible = showChrome && route != Route.Pengeluaran &&
                     !(route == Route.Barang && state.data.settings.role == Role.EMPLOYEE),
                 enter = scaleIn(tween(220)) + fadeIn(tween(220)),
                 exit = scaleOut(tween(160)) + fadeOut(tween(160))
@@ -221,6 +223,7 @@ fun AppRoot(state: AppState) {
                         Triple(Route.HariIni, Icons.Filled.Home, "Hari Ini"),
                         Triple(Route.Jadwal, Icons.Filled.CalendarMonth, "Jadwal"),
                         Triple(Route.Sewa, Icons.Filled.ReceiptLong, "Sewa"),
+                        Triple(Route.Pengeluaran, Icons.Filled.BarChart, "Keluar"),
                         Triple(Route.Barang, Icons.Filled.Inventory2, "Barang"),
                         Triple(Route.Lainnya, Icons.Filled.MoreHoriz, "Lainnya")
                     )
@@ -292,6 +295,7 @@ fun AppRoot(state: AppState) {
                     onOpenRental = { route = Route.RentalDetail(it) },
                     onNewRental = { route = Route.NewRental }
                 )
+                Route.Pengeluaran -> PengeluaranScreen(state)
                 Route.Barang -> BarangScreen(
                     state,
                     onAddItem = { route = Route.NewItem },
