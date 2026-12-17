@@ -523,11 +523,20 @@ fun MenuRow(
 fun Onboarding(state: AppState) {
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
-    var legacyAccount by remember { mutableStateOf<Sync.Account?>(null) }
+    var legacyAccount by remember {
+        mutableStateOf(
+            state.data.settings.pendingLegacyCode.takeIf { it.isNotBlank() }?.let {
+                Sync.Account(
+                    it, state.data.settings.pendingLegacyKey,
+                    state.data.settings.pendingLegacyBusiness
+                )
+            }
+        )
+    }
 
     var screen by remember { mutableStateOf(0) }
     var businessName by remember { mutableStateOf("") }
-    var memberName by remember { mutableStateOf("") }
+    var memberName by remember { mutableStateOf(state.data.settings.pendingMemberName) }
     var email by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
     var pin by remember { mutableStateOf("") }
@@ -567,6 +576,8 @@ fun Onboarding(state: AppState) {
                     else d.settings.ownerPinHash,
                     workspaceCode = account?.code ?: "",
                     syncKey = account?.syncKey ?: "",
+                    pendingLegacyCode = "", pendingLegacyKey = "",
+                    pendingLegacyBusiness = "", pendingMemberName = "",
                     updatedAt = nowMs()
                 )
             )
@@ -597,8 +608,16 @@ fun Onboarding(state: AppState) {
                         Role.OWNER, session.email
                     )
                 }
-                legacyAccount != null -> {
-                    val legacy = legacyAccount!!
+                legacyAccount != null ||
+                    state.data.settings.pendingLegacyCode.isNotBlank() -> {
+                    val legacy = legacyAccount ?: Sync.Account(
+                        state.data.settings.pendingLegacyCode,
+                        state.data.settings.pendingLegacyKey,
+                        state.data.settings.pendingLegacyBusiness
+                    )
+                    if (memberName.isBlank()) {
+                        memberName = state.data.settings.pendingMemberName.ifBlank { "Owner" }
+                    }
                     withContext(Dispatchers.IO) {
                         Supabase.saveWorkspace(session, legacy.code, legacy.syncKey, legacy.businessName)
                     }
@@ -667,6 +686,11 @@ fun Onboarding(state: AppState) {
                         if (Supabase.configured) {
                             PrimaryButton("Sign in with Google", enabled = !busy) {
                                 if (memberName.isBlank()) memberName = "Owner"
+                                state.update { d ->
+                                    d.copy(settings = d.settings.copy(
+                                        pendingMemberName = memberName.trim()
+                                    ))
+                                }
                                 context.startActivity(
                                     android.content.Intent(
                                         android.content.Intent.ACTION_VIEW,
@@ -878,6 +902,16 @@ fun Onboarding(state: AppState) {
                                     legacyAccount = Sync.Account(
                                         parts[0].trim().uppercase(), parts[1].trim(), name
                                     )
+                                    // Persist before leaving for Google sign-in:
+                                    // Android may recreate the activity on return.
+                                    state.update { d ->
+                                        d.copy(settings = d.settings.copy(
+                                            pendingLegacyCode = parts[0].trim().uppercase(),
+                                            pendingLegacyKey = parts[1].trim(),
+                                            pendingLegacyBusiness = name,
+                                            pendingMemberName = memberName.trim()
+                                        ))
+                                    }
                                     busy = false
                                 } catch (e: Exception) {
                                     error = e.message ?: "Kode lama tidak berlaku."
