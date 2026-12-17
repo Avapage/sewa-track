@@ -1494,6 +1494,7 @@ fun SettingsScreen(state: AppState, onBack: (() -> Unit)? = null) {
                             Spacer(Modifier.height(12.dp))
                             PrimaryButton("Hubungkan Google") {
                                 busy = true
+                                state.linkMessage = "Membuka pemilih akun Google..."
                                 scope.launch {
                                     try {
                                         val idToken = GoogleSignIn.idToken(context)
