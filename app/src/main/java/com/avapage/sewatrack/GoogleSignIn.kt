@@ -1,6 +1,8 @@
 package com.avapage.sewatrack
 
+import android.app.Activity
 import android.content.Context
+import android.content.ContextWrapper
 import androidx.credentials.CredentialManager
 import androidx.credentials.CustomCredential
 import androidx.credentials.GetCredentialRequest
@@ -13,6 +15,8 @@ import java.util.UUID
 /**
  * Native Google sign-in through Android Credential Manager. No browser, no
  * redirect, no deep link: the ID token is exchanged with Supabase directly.
+ * The button flow is primary because GetGoogleIdOption is known to hang
+ * without UI on some Play services versions with multiple accounts.
  */
 object GoogleSignIn {
     // Web OAuth client ID, used as the ID token audience for Supabase.
@@ -26,24 +30,29 @@ object GoogleSignIn {
         val nonce = MessageDigest.getInstance("SHA-256")
             .digest(UUID.randomUUID().toString().toByteArray())
             .joinToString("") { "%02x".format(it) }
-        val manager = CredentialManager.create(context)
+        // Interactive credential UI needs a real Activity, and Compose
+        // LocalContext can be a ContextThemeWrapper around it.
+        var ctx: Context = context
+        while (ctx is ContextWrapper && ctx !is Activity) {
+            ctx = ctx.baseContext
+        }
+        val manager = CredentialManager.create(ctx)
         val result = try {
+            val option = GetSignInWithGoogleOption.Builder(WEB_CLIENT_ID)
+                .setNonce(nonce)
+                .build()
+            manager.getCredential(
+                ctx,
+                GetCredentialRequest.Builder().addCredentialOption(option).build()
+            )
+        } catch (e: Exception) {
             val option = GetGoogleIdOption.Builder()
                 .setFilterByAuthorizedAccounts(false)
                 .setServerClientId(WEB_CLIENT_ID)
                 .setNonce(nonce)
                 .build()
             manager.getCredential(
-                context,
-                GetCredentialRequest.Builder().addCredentialOption(option).build()
-            )
-        } catch (e: Exception) {
-            // Button flow always shows the account picker UI.
-            val option = GetSignInWithGoogleOption.Builder(WEB_CLIENT_ID)
-                .setNonce(nonce)
-                .build()
-            manager.getCredential(
-                context,
+                ctx,
                 GetCredentialRequest.Builder().addCredentialOption(option).build()
             )
         }
