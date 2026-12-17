@@ -102,6 +102,14 @@ object Supabase {
         )
     }
 
+    fun signInWithGoogleIdToken(idToken: String): Session =
+        sessionFrom(
+            request(
+                "POST", "/auth/v1/token?grant_type=id_token",
+                JSONObject().put("provider", "google").put("id_token", idToken)
+            )
+        )
+
     fun me(accessToken: String): Session {
         val user = request("GET", "/auth/v1/user", null, accessToken)
         val meta = user.optJSONObject("user_metadata") ?: JSONObject()

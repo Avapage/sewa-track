@@ -1493,23 +1493,35 @@ fun SettingsScreen(state: AppState, onBack: (() -> Unit)? = null) {
                         if (isOwner && !data.settings.googleConnected && Supabase.configured) {
                             Spacer(Modifier.height(12.dp))
                             PrimaryButton("Hubungkan Google") {
-                                context.startActivity(
-                                    android.content.Intent(
-                                        android.content.Intent.ACTION_VIEW,
-                                        android.net.Uri.parse(
-                                            Supabase.googleAuthorizeUrl(
-                                                newId().also { id ->
-                                                    state.googleHandoff = id
-                                                    state.update { d ->
-                                                        d.copy(settings = d.settings.copy(
-                                                            pendingGoogleHandoff = id
-                                                        ))
-                                                    }
-                                                }
+                                busy = true
+                                scope.launch {
+                                    try {
+                                        val idToken = GoogleSignIn.idToken(context)
+                                        val session = withContext(Dispatchers.IO) {
+                                            Supabase.signInWithGoogleIdToken(idToken)
+                                        }
+                                        withContext(Dispatchers.IO) {
+                                            Supabase.saveWorkspace(
+                                                session, data.settings.workspaceCode,
+                                                data.settings.syncKey, data.settings.businessName
                                             )
-                                        )
-                                    )
-                                )
+                                        }
+                                        state.update { d ->
+                                            d.copy(settings = d.settings.copy(
+                                                accountEmail = session.email
+                                                    .ifBlank { d.settings.accountEmail },
+                                                googleConnected = true
+                                            ))
+                                        }
+                                        state.linkMessage =
+                                            "Google terhubung ke ${session.email}."
+                                    } catch (e: Exception) {
+                                        state.linkMessage =
+                                            "Hubungkan Google gagal: ${e.message}"
+                                    } finally {
+                                        busy = false
+                                    }
+                                }
                             }
                         }
                     }

@@ -703,6 +703,52 @@ fun Onboarding(state: AppState) {
     }
     // 0 pilih, 1 sign in, 2 sign up, 3 guest, 4 karyawan undangan, 5 lupa password
 
+
+    fun googleNative() {
+        if (memberName.isBlank()) memberName = "Owner"
+        busy = true
+        error = ""
+        scope.launch {
+            try {
+                val idToken = GoogleSignIn.idToken(context)
+                val session = withContext(Dispatchers.IO) {
+                    Supabase.signInWithGoogleIdToken(idToken)
+                }
+                when {
+                    session.code.isNotBlank() && session.syncKey.isNotBlank() -> {
+                        finish(
+                            Sync.Account(session.code, session.syncKey, session.businessName),
+                            Role.OWNER, session.email, google = true
+                        )
+                    }
+                    legacyAccount != null ||
+                        state.data.settings.pendingLegacyCode.isNotBlank() -> {
+                        val legacy = legacyAccount ?: Sync.Account(
+                            state.data.settings.pendingLegacyCode,
+                            state.data.settings.pendingLegacyKey,
+                            state.data.settings.pendingLegacyBusiness
+                        )
+                        withContext(Dispatchers.IO) {
+                            Supabase.saveWorkspace(
+                                session, legacy.code, legacy.syncKey, legacy.businessName
+                            )
+                        }
+                        finish(legacy, Role.OWNER, session.email, google = true)
+                    }
+                    else -> {
+                        error = "Akun Google ${session.email} belum terhubung ke usaha. " +
+                            "Pilih Owner lama untuk memasukkan kode usaha lama, atau Sign up untuk usaha baru."
+                        screen = 6
+                        busy = false
+                    }
+                }
+            } catch (e: Exception) {
+                error = "Sign in Google gagal: ${e.message}"
+                busy = false
+            }
+        }
+    }
+
     Box(Modifier.fillMaxSize().background(Palette.Paper)) {
         LazyColumn(Modifier.fillMaxSize().padding(horizontal = 20.dp)) {
             item {
@@ -755,23 +801,7 @@ fun Onboarding(state: AppState) {
                                         pendingMemberName = memberName.trim()
                                     ))
                                 }
-                                context.startActivity(
-                                    android.content.Intent(
-                                        android.content.Intent.ACTION_VIEW,
-                                        android.net.Uri.parse(
-                                            Supabase.googleAuthorizeUrl(
-                                                newId().also { id ->
-                                                    state.googleHandoff = id
-                                                    state.update { d ->
-                                                        d.copy(settings = d.settings.copy(
-                                                            pendingGoogleHandoff = id
-                                                        ))
-                                                    }
-                                                }
-                                            )
-                                        )
-                                    )
-                                )
+                                googleNative()
                             }
                             Spacer(Modifier.height(12.dp))
                         }
@@ -1005,23 +1035,7 @@ fun Onboarding(state: AppState) {
                             Spacer(Modifier.height(12.dp))
                             if (Supabase.configured) {
                                 PrimaryButton("Hubungkan dan sign in with Google") {
-                                    context.startActivity(
-                                        android.content.Intent(
-                                            android.content.Intent.ACTION_VIEW,
-                                            android.net.Uri.parse(
-                                            Supabase.googleAuthorizeUrl(
-                                                newId().also { id ->
-                                                    state.googleHandoff = id
-                                                    state.update { d ->
-                                                        d.copy(settings = d.settings.copy(
-                                                            pendingGoogleHandoff = id
-                                                        ))
-                                                    }
-                                                }
-                                            )
-                                        )
-                                        )
-                                    )
+                                    googleNative()
                                 }
                                 Spacer(Modifier.height(12.dp))
                             }
