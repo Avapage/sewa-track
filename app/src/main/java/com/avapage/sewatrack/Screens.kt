@@ -1353,7 +1353,6 @@ fun SettingsScreen(state: AppState, onBack: (() -> Unit)? = null) {
     var linkPassword by remember { mutableStateOf("") }
     var linkRecovery by remember { mutableStateOf("") }
     var showSignOutDialog by remember { mutableStateOf(false) }
-    var showEmployeeDialog by remember { mutableStateOf(false) }
     var reminderHour by remember(data.settings.reminderHour) { mutableStateOf(data.settings.reminderHour) }
     var joinText by remember { mutableStateOf("") }
     var message by remember { mutableStateOf("") }
@@ -1680,11 +1679,6 @@ fun SettingsScreen(state: AppState, onBack: (() -> Unit)? = null) {
                         Box(Modifier.weight(1f)) {
                             GhostButton(if (data.settings.ownerPinHash.isBlank()) "Buat PIN owner" else "Ganti PIN owner") {
                                 pinInput = ""; showSetPinDialog = true
-                            }
-                        }
-                        Box(Modifier.weight(1f)) {
-                            GhostButton("Jadikan HP karyawan") {
-                                showEmployeeDialog = true
                             }
                         }
                     }
@@ -2170,52 +2164,6 @@ fun SettingsScreen(state: AppState, onBack: (() -> Unit)? = null) {
                     )
                 }
 
-                if (showEmployeeDialog) {
-                    AlertDialog(
-                        onDismissRequest = { showEmployeeDialog = false },
-                        title = { Text("Jadikan HP karyawan?") },
-                        text = {
-                            Text(
-                                if (data.settings.ownerPinHash.isBlank()) {
-                                    "Buat PIN owner dulu, supaya nanti bisa masuk lagi " +
-                                        "sebagai owner. Tanpa PIN, HP ini terkunci sebagai karyawan."
-                                } else {
-                                    "HP ini turun jadi karyawan: laporan keuangan, edit " +
-                                        "barang, hapus transaksi, sinkron, dan backup terkunci. " +
-                                        "Catat sewa, pembayaran, tambah hari, pengembalian, " +
-                                        "dan pengeluaran tetap bisa. Masuk lagi sebagai owner " +
-                                        "butuh PIN owner."
-                                }
-                            )
-                        },
-                        confirmButton = {
-                            if (data.settings.ownerPinHash.isBlank()) {
-                                TextButton(onClick = {
-                                    showEmployeeDialog = false
-                                    pinInput = ""; showSetPinDialog = true
-                                }) { Text("Buat PIN owner") }
-                            } else {
-                                TextButton(onClick = {
-                                    showEmployeeDialog = false
-                                    saveSettings()
-                                    state.update { d ->
-                                        d.copy(settings = d.settings.copy(
-                                            role = Role.EMPLOYEE, ownerUnlockedAt = 0L
-                                        ))
-                                    }
-                                    state.ensureMember()
-                                    state.linkMessage =
-                                        "HP ini sekarang karyawan. Laporan terkunci."
-                                }) { Text("Ya, jadikan karyawan") }
-                            }
-                        },
-                        dismissButton = {
-                            TextButton(onClick = { showEmployeeDialog = false }) {
-                                Text("Batal")
-                            }
-                        }
-                    )
-                }
                 if (showSignOutDialog) {
                     AlertDialog(
                         onDismissRequest = { showSignOutDialog = false },
