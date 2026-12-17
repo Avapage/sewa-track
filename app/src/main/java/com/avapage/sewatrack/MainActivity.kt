@@ -104,7 +104,7 @@ class MainActivity : ComponentActivity() {
     private fun handleAuthIntent(intent: android.content.Intent?, state: AppState) {
         val data = intent?.data ?: return
         if (data.scheme != "sewatrack" || data.host != "auth-callback") return
-        val fragment = data.fragment ?: return
+        val fragment = data.fragment ?: data.query ?: return
         val token = fragment.split("&")
             .firstOrNull { it.startsWith("access_token=") }
             ?.substringAfter("access_token=")
@@ -218,8 +218,9 @@ fun AppRoot(state: AppState) {
                     googleConnected = true
                 ))
             }
+            state.linkMessage = "Google terhubung ke ${session.email}."
         } catch (e: Exception) {
-            // Linking can be retried from Settings.
+            state.linkMessage = "Hubungkan Google gagal: ${e.message}. Coba lagi."
         } finally {
             state.supabaseToken = ""
         }

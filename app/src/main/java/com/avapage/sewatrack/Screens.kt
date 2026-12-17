@@ -1482,6 +1482,14 @@ fun SettingsScreen(state: AppState, onBack: (() -> Unit)? = null) {
                                 if (data.settings.emailConnected) Palette.GreenSoft else Palette.Paper
                             )
                         }
+                        if (state.linkMessage.isNotBlank()) {
+                            Spacer(Modifier.height(10.dp))
+                            Text(
+                                state.linkMessage,
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = if (data.settings.googleConnected) Palette.Green else Palette.Red
+                            )
+                        }
                         if (isOwner && !data.settings.googleConnected && Supabase.configured) {
                             Spacer(Modifier.height(12.dp))
                             PrimaryButton("Hubungkan Google") {
