@@ -137,6 +137,7 @@ object Supabase {
             request(
                 "POST", "/auth/v1/token?grant_type=id_token",
                 JSONObject().put("provider", "google").put("id_token", idToken)
+                    .apply { if (nonce.isNotBlank()) put("nonce", nonce) }
             )
         )
 
