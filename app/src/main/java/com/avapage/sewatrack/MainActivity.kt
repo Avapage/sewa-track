@@ -8,7 +8,16 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.animation.Crossfade
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -105,6 +114,19 @@ class MainActivity : ComponentActivity() {
     }
 }
 
+/** Navigation depth, used to slide screens in the right direction. */
+private fun routeDepth(route: Route): Int = when (route) {
+    Route.HariIni -> 0
+    Route.Jadwal -> 1
+    Route.Sewa -> 2
+    Route.Barang -> 3
+    Route.Lainnya -> 4
+    Route.Customer, Route.Laporan, Route.Pengaturan -> 5
+    is Route.RentalDetail -> 6
+    Route.NewRental, Route.NewItem, Route.NewCustomer,
+    is Route.EditRental, is Route.EditItem, is Route.EditCustomer -> 7
+}
+
 @Composable
 fun AppRoot(state: AppState) {
     val scope = rememberCoroutineScope()
@@ -159,7 +181,11 @@ fun AppRoot(state: AppState) {
     Scaffold(
         containerColor = Palette.Paper,
         floatingActionButton = {
-            if (showChrome) {
+            AnimatedVisibility(
+                visible = showChrome,
+                enter = scaleIn(tween(220)) + fadeIn(tween(220)),
+                exit = scaleOut(tween(160)) + fadeOut(tween(160))
+            ) {
                 FloatingActionButton(
                     onClick = {
                         route = when (route) {
@@ -240,7 +266,18 @@ fun AppRoot(state: AppState) {
         }
     ) { padding ->
         Box(Modifier.fillMaxSize().padding(padding).background(Palette.Paper)) {
-          Crossfade(targetState = route, label = "route") { currentRoute ->
+          AnimatedContent(
+              targetState = route,
+              label = "route",
+              transitionSpec = {
+                  val forward = routeDepth(targetState) >= routeDepth(initialState)
+                  val dir = if (forward) 1 else -1
+                  (slideInHorizontally(tween(280)) { it / 6 * dir } + fadeIn(tween(280)))
+                      .togetherWith(
+                          slideOutHorizontally(tween(280)) { -it / 6 * dir } + fadeOut(tween(200))
+                      )
+              }
+          ) { currentRoute ->
             when (val r = currentRoute) {
                 Route.HariIni -> HariIniScreen(
                     state,

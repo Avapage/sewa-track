@@ -4,6 +4,16 @@ import android.content.Intent
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -71,7 +81,7 @@ import java.time.LocalDate
 import java.time.YearMonth
 
 @Composable
-fun RentalRow(rental: Rental, stockWarning: Boolean = false, onDelete: (() -> Unit)? = null, onClick: () -> Unit) {
+fun RentalRow(rental: Rental, stockWarning: Boolean = false, onDelete: (() -> Unit)? = null, modifier: Modifier = Modifier, onClick: () -> Unit) {
     val (pillText, pillColors) = rentalPill(rental)
     val accent = when {
         stockWarning -> Palette.Red
@@ -81,7 +91,7 @@ fun RentalRow(rental: Rental, stockWarning: Boolean = false, onDelete: (() -> Un
         rental.status == RentalStatus.SELESAI -> Palette.Green
         else -> Palette.Line
     }
-    LedgerCard(onClick = onClick) {
+    LedgerCard(modifier = modifier, onClick = onClick) {
         Row {
             AccentBar(accent)
             Spacer(Modifier.width(12.dp))
@@ -170,7 +180,15 @@ fun StatTile(label: String, value: String, sub: String, color: Color, modifier: 
             Column(Modifier.padding(12.dp)) {
                 Text(label.uppercase(), style = MaterialTheme.typography.labelSmall, color = Palette.Muted)
                 Spacer(Modifier.height(4.dp))
-                Text(value, style = MaterialTheme.typography.titleLarge, color = color, fontFamily = Tabular)
+                AnimatedContent(
+                    targetState = value, label = "statValue",
+                    transitionSpec = {
+                        (slideInVertically(tween(260)) { it / 2 } + fadeIn(tween(260)))
+                            .togetherWith(slideOutVertically(tween(200)) { -it / 2 } + fadeOut(tween(160)))
+                    }
+                ) { shown ->
+                    Text(shown, style = MaterialTheme.typography.titleLarge, color = color, fontFamily = Tabular)
+                }
                 Text(sub, style = MaterialTheme.typography.bodySmall, color = Palette.Muted)
             }
         }
@@ -261,21 +279,21 @@ fun HariIniScreen(
         if (overdue.isNotEmpty()) {
             item { SectionTitle("Telat kembali", "${overdue.size} transaksi") }
             items(overdue, key = { it.id }) { r ->
-                RentalRow(r, stockWarning = data.hasStockConflict(r)) { onOpenRental(r.id) }
+                RentalRow(r, stockWarning = data.hasStockConflict(r), modifier = Modifier.animateItem()) { onOpenRental(r.id) }
                 Spacer(Modifier.height(10.dp))
             }
         }
         if (outToday.isNotEmpty()) {
             item { SectionTitle("Keluar hari ini", "urut jam") }
             items(outToday, key = { it.id }) { r ->
-                RentalRow(r, stockWarning = data.hasStockConflict(r)) { onOpenRental(r.id) }
+                RentalRow(r, stockWarning = data.hasStockConflict(r), modifier = Modifier.animateItem()) { onOpenRental(r.id) }
                 Spacer(Modifier.height(10.dp))
             }
         }
         if (dueToday.isNotEmpty()) {
             item { SectionTitle("Kembali hari ini", "urut jam") }
             items(dueToday, key = { it.id }) { r ->
-                RentalRow(r, stockWarning = data.hasStockConflict(r)) { onOpenRental(r.id) }
+                RentalRow(r, stockWarning = data.hasStockConflict(r), modifier = Modifier.animateItem()) { onOpenRental(r.id) }
                 Spacer(Modifier.height(10.dp))
             }
         }
@@ -302,7 +320,7 @@ fun HariIniScreen(
         if (tomorrow.isNotEmpty()) {
             item { SectionTitle("Besok", "${tomorrow.size} agenda") }
             items(tomorrow, key = { it.id }) { r ->
-                RentalRow(r, stockWarning = data.hasStockConflict(r)) { onOpenRental(r.id) }
+                RentalRow(r, stockWarning = data.hasStockConflict(r), modifier = Modifier.animateItem()) { onOpenRental(r.id) }
                 Spacer(Modifier.height(10.dp))
             }
         }
@@ -494,7 +512,7 @@ fun JadwalScreen(state: AppState, onOpenRental: (String) -> Unit) {
             item { Text("Tidak ada transaksi yang menyentuh tanggal ini.", color = Palette.Muted, style = MaterialTheme.typography.bodyMedium) }
         }
         items(dayRentals, key = { it.id }) { r ->
-            RentalRow(r, stockWarning = data.hasStockConflict(r)) { onOpenRental(r.id) }
+            RentalRow(r, stockWarning = data.hasStockConflict(r), modifier = Modifier.animateItem()) { onOpenRental(r.id) }
             Spacer(Modifier.height(10.dp))
         }
         item { Spacer(Modifier.height(96.dp)) }
@@ -577,7 +595,7 @@ fun SewaListScreen(state: AppState, onOpenRental: (String) -> Unit, onNewRental:
             }
         }
         items(rentals, key = { it.id }) { r ->
-            RentalRow(r, stockWarning = data.hasStockConflict(r), onDelete = { deleteTarget = r }) { onOpenRental(r.id) }
+            RentalRow(r, stockWarning = data.hasStockConflict(r), onDelete = { deleteTarget = r }, modifier = Modifier.animateItem()) { onOpenRental(r.id) }
             Spacer(Modifier.height(10.dp))
         }
         item { Spacer(Modifier.height(96.dp)) }
@@ -644,7 +662,7 @@ fun BarangScreen(state: AppState, onAddItem: () -> Unit, onEditItem: (String) ->
         items(itemsList, key = { it.id }) { item ->
             val availToday = data.availableOn(item, today())
             val out = data.outToday(item)
-            LedgerCard(onClick = { onEditItem(item.id) }) {
+            LedgerCard(modifier = Modifier.animateItem(), onClick = { onEditItem(item.id) }) {
               Column {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Box(
@@ -728,7 +746,7 @@ fun CustomerScreen(
                 .sortedByDescending { it.startDay }
             val unpaid = history.filter { it.sisa > 0 && it.status != RentalStatus.BATAL }.sumOf { it.sisa }
             val lateCount = history.count { it.isOverdue() }
-            LedgerCard(onClick = { expandedId = if (expandedId == c.id) null else c.id }) {
+            LedgerCard(modifier = Modifier.animateItem(), onClick = { expandedId = if (expandedId == c.id) null else c.id }) {
                 Column {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Box(
@@ -751,7 +769,12 @@ fun CustomerScreen(
                         }
                         if (unpaid > 0) StatusPill("sisa ${fmtRpShort(unpaid)}", Palette.Red, Palette.RedSoft)
                     }
-                    if (expandedId == c.id) {
+                    AnimatedVisibility(
+                        visible = expandedId == c.id,
+                        enter = expandVertically(tween(280)) + fadeIn(tween(280)),
+                        exit = shrinkVertically(tween(220)) + fadeOut(tween(180))
+                    ) {
+                      Column {
                         Spacer(Modifier.height(12.dp))
                         if (c.note.isNotBlank()) {
                             Text(c.note, style = MaterialTheme.typography.bodySmall, color = Palette.Amber)
@@ -769,6 +792,7 @@ fun CustomerScreen(
                             Spacer(Modifier.height(10.dp))
                             RentalRow(r, stockWarning = data.hasStockConflict(r)) { onOpenRental(r.id) }
                         }
+                      }
                     }
                 }
             }
@@ -989,7 +1013,7 @@ fun LaporanScreen(state: AppState, onOpenRental: (String) -> Unit) {
             }
         }
         items(unpaidList, key = { it.id }) { r ->
-            RentalRow(r, stockWarning = data.hasStockConflict(r)) { onOpenRental(r.id) }
+            RentalRow(r, stockWarning = data.hasStockConflict(r), modifier = Modifier.animateItem()) { onOpenRental(r.id) }
             Spacer(Modifier.height(10.dp))
         }
         item { Spacer(Modifier.height(96.dp)) }

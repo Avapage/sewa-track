@@ -1,5 +1,14 @@
 package com.avapage.sewatrack
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -94,6 +103,24 @@ fun SewaTrackTheme(content: @Composable () -> Unit) {
 
 val Tabular = FontFamily.Monospace
 
+/**
+ * Subtle press feedback: the surface dips to 98.5 percent while pressed and
+ * springs back. Pass the same interaction source to clickable.
+ */
+@Composable
+fun Modifier.pressScale(interaction: MutableInteractionSource): Modifier {
+    val pressed by interaction.collectIsPressedAsState()
+    val scale by animateFloatAsState(
+        targetValue = if (pressed) 0.985f else 1f,
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioMediumBouncy,
+            stiffness = Spring.StiffnessMedium
+        ),
+        label = "pressScale"
+    )
+    return this.graphicsLayer { scaleX = scale; scaleY = scale }
+}
+
 @Composable
 fun StatusPill(text: String, fg: Color, bg: Color) {
     Box(
@@ -139,9 +166,15 @@ fun LedgerCard(
     onClick: (() -> Unit)? = null,
     content: @Composable () -> Unit
 ) {
+    val interaction = remember { MutableInteractionSource() }
     Surface(
         modifier = modifier.fillMaxWidth()
-            .then(if (onClick != null) Modifier.clickable { onClick() } else Modifier),
+            .then(if (onClick != null) Modifier.pressScale(interaction) else Modifier)
+            .then(
+                if (onClick != null)
+                    Modifier.clickable(interactionSource = interaction, indication = null) { onClick() }
+                else Modifier
+            ),
         shape = RoundedCornerShape(16.dp),
         color = Palette.Card,
         shadowElevation = 1.dp,
@@ -219,17 +252,24 @@ fun ChoiceChips(
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
         options.forEachIndexed { i, label ->
             val active = i == selected
+            val chipInteraction = remember { MutableInteractionSource() }
+            val chipBg by animateColorAsState(
+                if (active) Palette.Green else Palette.Card, label = "chipBg"
+            )
+            val chipFg by animateColorAsState(
+                if (active) Color.White else Palette.Ink, label = "chipFg"
+            )
             Box(
-                Modifier.weight(1f).clip(RoundedCornerShape(12.dp))
-                    .background(if (active) Palette.Green else Palette.Card)
+                Modifier.weight(1f).pressScale(chipInteraction).clip(RoundedCornerShape(12.dp))
+                    .background(chipBg)
                     .border(1.dp, if (active) Palette.Green else Palette.Line, RoundedCornerShape(12.dp))
-                    .clickable { onSelect(i) }
+                    .clickable(interactionSource = chipInteraction, indication = null) { onSelect(i) }
                     .padding(vertical = 11.dp),
                 contentAlignment = Alignment.Center
             ) {
                 Text(
                     label, style = MaterialTheme.typography.labelLarge,
-                    color = if (active) Color.White else Palette.Ink
+                    color = chipFg
                 )
             }
         }
@@ -246,17 +286,24 @@ fun WrapChips(
                 row.forEachIndexed { colIndex, label ->
                     val i = rowIndex * 3 + colIndex
                     val active = i == selected
+                    val chipInteraction = remember { MutableInteractionSource() }
+                    val chipBg by animateColorAsState(
+                        if (active) Palette.Green else Palette.Card, label = "wrapChipBg"
+                    )
+                    val chipFg by animateColorAsState(
+                        if (active) Color.White else Palette.Ink, label = "wrapChipFg"
+                    )
                     Box(
-                        Modifier.weight(1f).clip(RoundedCornerShape(12.dp))
-                            .background(if (active) Palette.Green else Palette.Card)
+                        Modifier.weight(1f).pressScale(chipInteraction).clip(RoundedCornerShape(12.dp))
+                            .background(chipBg)
                             .border(1.dp, if (active) Palette.Green else Palette.Line, RoundedCornerShape(12.dp))
-                            .clickable { onSelect(i) }
+                            .clickable(interactionSource = chipInteraction, indication = null) { onSelect(i) }
                             .padding(vertical = 10.dp),
                         contentAlignment = Alignment.Center
                     ) {
                         Text(
                             label, style = MaterialTheme.typography.labelLarge,
-                            color = if (active) Color.White else Palette.Ink
+                            color = chipFg
                         )
                     }
                 }
@@ -268,9 +315,10 @@ fun WrapChips(
 
 @Composable
 fun PrimaryButton(text: String, enabled: Boolean = true, onClick: () -> Unit) {
+    val interaction = remember { MutableInteractionSource() }
     Button(
-        onClick = onClick, enabled = enabled,
-        modifier = Modifier.fillMaxWidth().height(52.dp),
+        onClick = onClick, enabled = enabled, interactionSource = interaction,
+        modifier = Modifier.fillMaxWidth().height(52.dp).pressScale(interaction),
         shape = RoundedCornerShape(14.dp),
         colors = ButtonDefaults.buttonColors(containerColor = Palette.Green)
     ) { Text(text, style = MaterialTheme.typography.labelLarge) }
