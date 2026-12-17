@@ -40,6 +40,7 @@ data class Settings(
     val accountEmail: String = "",
     val googleConnected: Boolean = false,
     val emailConnected: Boolean = false,
+    val emailVerified: Boolean = false,
     val pendingLegacyCode: String = "",
     val pendingLegacyKey: String = "",
     val pendingLegacyBusiness: String = "",

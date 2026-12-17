@@ -23,7 +23,8 @@ object Supabase {
         val email: String,
         val code: String = "",
         val syncKey: String = "",
-        val businessName: String = ""
+        val businessName: String = "",
+        val emailVerified: Boolean = false
     )
 
     private fun request(
@@ -68,7 +69,9 @@ object Supabase {
             email = user.optString("email"),
             code = meta.optString("sewatrack_code"),
             syncKey = meta.optString("sewatrack_key"),
-            businessName = meta.optString("sewatrack_business")
+            businessName = meta.optString("sewatrack_business"),
+            emailVerified = user.optString("email_confirmed_at").isNotBlank() ||
+                user.optString("confirmed_at").isNotBlank()
         )
     }
 
@@ -149,7 +152,17 @@ object Supabase {
             email = user.optString("email"),
             code = meta.optString("sewatrack_code"),
             syncKey = meta.optString("sewatrack_key"),
-            businessName = meta.optString("sewatrack_business")
+            businessName = meta.optString("sewatrack_business"),
+            emailVerified = user.optString("email_confirmed_at").isNotBlank() ||
+                user.optString("confirmed_at").isNotBlank()
+        )
+    }
+
+    /** Resend the email verification message. */
+    fun resendVerification(email: String) {
+        request(
+            "POST", "/auth/v1/resend",
+            JSONObject().put("type", "signup").put("email", email)
         )
     }
 

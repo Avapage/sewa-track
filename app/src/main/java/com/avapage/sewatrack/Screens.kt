@@ -1482,6 +1482,44 @@ fun SettingsScreen(state: AppState, onBack: (() -> Unit)? = null) {
                                 if (data.settings.emailConnected) Palette.GreenSoft else Palette.Paper
                             )
                         }
+                        Spacer(Modifier.height(8.dp))
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text("Verifikasi email", Modifier.weight(1f),
+                                style = MaterialTheme.typography.bodyLarge)
+                            StatusPill(
+                                if (data.settings.emailVerified) "Verified" else "Not verified",
+                                if (data.settings.emailVerified) Palette.Green else Palette.Red,
+                                if (data.settings.emailVerified) Palette.GreenSoft else Palette.Paper
+                            )
+                        }
+                        if (data.settings.googleConnected && !data.settings.emailVerified &&
+                            data.settings.accountEmail.isNotBlank()
+                        ) {
+                            Spacer(Modifier.height(8.dp))
+                            Text(
+                                "Wajib verifikasi email sesudah sign in Google. " +
+                                    "Cek inbox ${data.settings.accountEmail}, lalu sign in ulang.",
+                                style = MaterialTheme.typography.bodyMedium, color = Palette.Red
+                            )
+                            Spacer(Modifier.height(8.dp))
+                            PrimaryButton("Kirim ulang email verifikasi") {
+                                state.scope.launch {
+                                    try {
+                                        withContext(Dispatchers.IO) {
+                                            Supabase.resendVerification(
+                                                data.settings.accountEmail
+                                            )
+                                        }
+                                        state.linkMessage =
+                                            "Email verifikasi dikirim ke " +
+                                                data.settings.accountEmail + "."
+                                    } catch (e: Exception) {
+                                        state.linkMessage =
+                                            "Kirim verifikasi gagal: ${e.message}"
+                                    }
+                                }
+                            }
+                        }
                         if (state.linkMessage.isNotBlank()) {
                             Spacer(Modifier.height(10.dp))
                             Text(
@@ -1511,11 +1549,16 @@ fun SettingsScreen(state: AppState, onBack: (() -> Unit)? = null) {
                                             d.copy(settings = d.settings.copy(
                                                 accountEmail = session.email
                                                     .ifBlank { d.settings.accountEmail },
-                                                googleConnected = true
+                                                googleConnected = true,
+                                                emailVerified = session.emailVerified
                                             ))
                                         }
-                                        state.linkMessage =
-                                            "Google terhubung ke ${session.email}."
+                                        state.linkMessage = if (session.emailVerified) {
+                                            "Google terhubung ke ${session.email}, email terverifikasi."
+                                        } else {
+                                            "Google terhubung ke ${session.email}. " +
+                                                "Wajib verifikasi email, cek inbox kamu."
+                                        }
                                     } catch (e: Exception) {
                                         state.linkMessage =
                                             "Hubungkan Google gagal: ${e.message}"
