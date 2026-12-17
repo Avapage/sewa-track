@@ -1348,6 +1348,7 @@ fun SettingsScreen(state: AppState, onBack: (() -> Unit)? = null) {
     var showSetPinDialog by remember { mutableStateOf(false) }
     var editingMember by remember { mutableStateOf<Member?>(null) }
     var showRotateDialog by remember { mutableStateOf(false) }
+    var inviteCode by remember { mutableStateOf("") }
     var reminderHour by remember(data.settings.reminderHour) { mutableStateOf(data.settings.reminderHour) }
     var joinText by remember { mutableStateOf("") }
     var message by remember { mutableStateOf("") }
@@ -1648,26 +1649,28 @@ fun SettingsScreen(state: AppState, onBack: (() -> Unit)? = null) {
                     }
                     TextFieldS(
                         "Gabung dari HP utama: tempel kode gabung", joinText, { joinText = it },
-                        helper = "Formatnya KODE:KUNCI dari HP utama"
+                        helper = "Kode undangan 8 karakter dari Owner, atau format lama KODE:KUNCI"
                     )
                     Button(
                         onClick = {
                             val parts = joinText.trim().split(":", limit = 2)
-                            if (parts.size != 2) {
-                                message = "Format kode gabung salah. Harusnya KODE:KUNCI."
-                                return@Button
-                            }
                             busy = true
                             scope.launch {
                                 try {
-                                    val name = withContext(Dispatchers.IO) { Sync.join(parts[0], parts[1]) }
+                                    val joined = withContext(Dispatchers.IO) {
+                                        if (parts.size == 2) Triple(
+                                            parts[0].trim().uppercase(), parts[1].trim(),
+                                            Sync.join(parts[0], parts[1])
+                                        ) else Sync.joinInvite(parts[0])
+                                    }
+                                    val name = joined.third
                                     state.update { d ->
                                         d.copy(
                                             settings = d.settings.copy(
                                                 businessName = name.ifBlank { businessName.trim() },
                                                 memberName = memberName.trim(),
-                                                workspaceCode = parts[0].trim().uppercase(),
-                                                syncKey = parts[1].trim()
+                                                workspaceCode = joined.first,
+                                                syncKey = joined.second
                                             )
                                         )
                                     }
@@ -1698,7 +1701,7 @@ fun SettingsScreen(state: AppState, onBack: (() -> Unit)? = null) {
                                     .format(java.util.Date(data.settings.lastSyncAt))
                             )
                             Text(
-                                "Kode gabung untuk HP lain berisi kunci rahasia. Simpan baik baik, siapa pun yang punya kode ini bisa melihat dan mengubah data usaha.",
+                                "Untuk HP karyawan pakai kode undangan pendek di bawah. Kode panjang berisi kunci utama usaha, jangan disebar.",
                                 style = MaterialTheme.typography.bodySmall, color = Palette.Amber
                             )
                         }
@@ -1717,7 +1720,7 @@ fun SettingsScreen(state: AppState, onBack: (() -> Unit)? = null) {
                         ) {
                             Icon(Icons.Filled.ContentCopy, contentDescription = null)
                             Spacer(Modifier.width(8.dp))
-                            Text("Salin kode gabung", style = MaterialTheme.typography.labelLarge)
+                            Text("Salin kode panjang", style = MaterialTheme.typography.labelLarge)
                         }
                         Button(
                             onClick = {
@@ -1742,6 +1745,34 @@ fun SettingsScreen(state: AppState, onBack: (() -> Unit)? = null) {
                     }
                 }
                 if (isOwner && data.settings.workspaceCode.isNotBlank()) {
+                    PrimaryButton("Buat kode undangan karyawan") {
+                        busy = true
+                        scope.launch {
+                            try {
+                                inviteCode = withContext(Dispatchers.IO) { Sync.createInvite(data) }
+                                message = "Kode undangan dibuat, berlaku 24 jam dan hanya bisa dipakai sekali."
+                            } catch (e: Exception) {
+                                message = "Gagal membuat undangan: ${e.message}"
+                            } finally { busy = false }
+                        }
+                    }
+                    if (inviteCode.isNotBlank()) {
+                        LedgerCard {
+                            Column(horizontalAlignment = Alignment.CenterHorizontally,
+                                modifier = Modifier.fillMaxWidth()) {
+                                Text("Kode undangan karyawan", style = MaterialTheme.typography.bodyMedium,
+                                    color = Palette.Muted)
+                                Text(inviteCode, style = MaterialTheme.typography.headlineMedium)
+                                Text("Ketik kode pendek ini di HP karyawan saat gabung. Berlaku 24 jam, sekali pakai.",
+                                    style = MaterialTheme.typography.bodySmall, color = Palette.Muted)
+                                Spacer(Modifier.height(10.dp))
+                                GhostButton("Salin kode undangan") {
+                                    clipboard.setText(AnnotatedString(inviteCode))
+                                    message = "Kode undangan disalin."
+                                }
+                            }
+                        }
+                    }
                     GhostButton("Ganti kunci sinkron (putuskan HP lama)", Palette.Red) {
                         showRotateDialog = true
                     }

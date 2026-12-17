@@ -562,7 +562,7 @@ fun Onboarding(state: AppState) {
                     )
                     if (mode == 1) {
                         Spacer(Modifier.height(14.dp))
-                        TextFieldS("Kode gabung dari HP utama", joinText, { joinText = it }, helper = "Formatnya KODE:KUNCI")
+                        TextFieldS("Kode gabung dari HP utama", joinText, { joinText = it }, helper = "Kode undangan 8 karakter dari Owner, atau format lama KODE:KUNCI")
                     }
                     if (roleIndex == 0 && mode == 1) {
                         Spacer(Modifier.height(14.dp))
@@ -594,7 +594,7 @@ fun Onboarding(state: AppState) {
                     PrimaryButton(
                         if (busy) "Menyiapkan..." else "Mulai pakai SewaTrack",
                         enabled = !busy && businessName.isNotBlank() && memberName.isNotBlank() &&
-                            (mode != 1 || joinText.contains(":")) &&
+                            (mode != 1 || joinText.isNotBlank()) &&
                             (roleIndex != 0 || mode == 1 || (pin.length >= 4 && pin == pinConfirm))
                     ) {
                         busy = true
@@ -623,15 +623,25 @@ fun Onboarding(state: AppState) {
                                     }
                                     1 -> {
                                         val parts = joinText.trim().split(":", limit = 2)
-                                        val name = withContext(Dispatchers.IO) { Sync.join(parts[0], parts[1]) }
+                                        val joined = withContext(Dispatchers.IO) {
+                                            if (parts.size == 2) {
+                                                Triple(
+                                                    parts[0].trim().uppercase(), parts[1].trim(),
+                                                    Sync.join(parts[0], parts[1])
+                                                )
+                                            } else {
+                                                Sync.joinInvite(parts[0])
+                                            }
+                                        }
+                                        val name = joined.third
                                         state.update { d ->
                                             d.copy(
                                                 settings = d.settings.copy(
                                                     businessName = name.ifBlank { businessName.trim() },
                                                     memberName = memberName.trim(),
                                                     role = Role.EMPLOYEE,
-                                                    workspaceCode = parts[0].trim().uppercase(),
-                                                    syncKey = parts[1].trim()
+                                                    workspaceCode = joined.first,
+                                                    syncKey = joined.second
                                                 )
                                             )
                                         }

@@ -110,8 +110,15 @@ async function authenticate(env, code, syncKey) {
   ).bind(cleanCode).first();
   if (!row) return null;
   const hash = await sha256Hex(syncKey);
-  if (!timingSafeEqual(hash, row.key_hash)) return null;
-  return row;
+  if (timingSafeEqual(hash, row.key_hash)) return row;
+  // Member tokens issued through short invite codes also authenticate.
+  try {
+    const token = await env.DB.prepare(
+      "SELECT code FROM member_tokens WHERE code = ? AND token_hash = ? AND revoked = 0"
+    ).bind(cleanCode, hash).first();
+    if (token) return row;
+  } catch (err) { /* table may not exist yet */ }
+  return null;
 }
 
 async function createWorkspace(env, body) {
@@ -272,6 +279,66 @@ async function appPublish(request, env, url) {
   return json({ ok: true, ...meta });
 }
 
+async function ensureInviteTables(env) {
+  await env.DB.prepare(
+    "CREATE TABLE IF NOT EXISTS invites (invite_hash TEXT PRIMARY KEY, code TEXT, token_hash TEXT, expires_at INTEGER, used INTEGER DEFAULT 0)"
+  ).run();
+  await env.DB.prepare(
+    "CREATE TABLE IF NOT EXISTS member_tokens (token_hash TEXT PRIMARY KEY, code TEXT, created_at INTEGER, revoked INTEGER DEFAULT 0)"
+  ).run();
+}
+
+async function createInvite(env, body) {
+  const workspace = await authenticate(env, body.code, body.syncKey);
+  if (!workspace) return fail(401, "invalid code or syncKey");
+  await ensureInviteTables(env);
+  const invite = randomCode();
+  const token = randomSyncKey();
+  await env.DB.prepare(
+    "INSERT INTO invites (invite_hash, code, token_hash, expires_at, used) VALUES (?, ?, ?, ?, 0)"
+  ).bind(await sha256Hex(invite), workspace.code, await sha256Hex(token),
+    Date.now() + 24 * 3600 * 1000).run();
+  // The token itself is only revealed to the joining phone, once.
+  await env.DB.prepare(
+    "INSERT INTO member_tokens (token_hash, code, created_at, revoked) VALUES (?, ?, ?, 0)"
+  ).bind(await sha256Hex(token), workspace.code, Date.now()).run();
+  // Stash the token encrypted-at-rest is overkill here; store it in the
+  // invite row payload column via a second table keyed by invite hash.
+  await env.DB.prepare(
+    "CREATE TABLE IF NOT EXISTS invite_tokens (invite_hash TEXT PRIMARY KEY, token TEXT)"
+  ).run();
+  await env.DB.prepare(
+    "INSERT INTO invite_tokens (invite_hash, token) VALUES (?, ?)"
+  ).bind(await sha256Hex(invite), token).run();
+  return json({ ok: true, invite, expiresInHours: 24 });
+}
+
+async function joinInvite(env, body) {
+  const invite = typeof body.invite === "string" ? body.invite.trim().toUpperCase() : "";
+  if (!/^[A-Z2-9]{8}$/.test(invite)) return fail(400, "invalid invite code");
+  await ensureInviteTables(env);
+  const inviteHash = await sha256Hex(invite);
+  const row = await env.DB.prepare(
+    "SELECT code, expires_at, used FROM invites WHERE invite_hash = ?"
+  ).bind(inviteHash).first();
+  if (!row || row.used || row.expires_at < Date.now()) {
+    return fail(401, "invite expired or already used");
+  }
+  const tokenRow = await env.DB.prepare(
+    "SELECT token FROM invite_tokens WHERE invite_hash = ?"
+  ).bind(inviteHash).first();
+  if (!tokenRow) return fail(401, "invite expired or already used");
+  await env.DB.prepare("UPDATE invites SET used = 1 WHERE invite_hash = ?").bind(inviteHash).run();
+  await env.DB.prepare("DELETE FROM invite_tokens WHERE invite_hash = ?").bind(inviteHash).run();
+  const workspace = await env.DB.prepare(
+    "SELECT business_name FROM workspaces WHERE code = ?"
+  ).bind(row.code).first();
+  return json({
+    ok: true, code: row.code, syncKey: tokenRow.token,
+    businessName: workspace ? workspace.business_name : ""
+  });
+}
+
 async function rotate(env, body) {
   const workspace = await authenticate(env, body.code, body.syncKey);
   if (!workspace) return fail(401, "invalid code or syncKey");
@@ -312,6 +379,8 @@ export default {
         "/v1/sync": sync,
         "/v1/join": join,
         "/v1/rotate": rotate,
+        "/v1/invite": createInvite,
+        "/v1/invite-join": joinInvite,
       };
       const handler = routes[url.pathname];
       if (!handler) return fail(404, "not found");

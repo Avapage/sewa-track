@@ -69,6 +69,26 @@ object Sync {
         return arr
     }
 
+    /** Short one-time invite code for an employee phone, valid 24 hours. */
+    fun createInvite(data: AppData): String {
+        val res = post(
+            "/v1/invite",
+            JSONObject()
+                .put("code", data.settings.workspaceCode)
+                .put("syncKey", data.settings.syncKey)
+        )
+        return res.getString("invite")
+    }
+
+    /** Join with a short invite code. Returns code, member token, business name. */
+    fun joinInvite(invite: String): Triple<String, String, String> {
+        val res = post("/v1/invite-join", JSONObject().put("invite", invite.trim().uppercase()))
+        return Triple(
+            res.getString("code"), res.getString("syncKey"),
+            res.optString("businessName")
+        )
+    }
+
     /** Rotate the workspace sync key. Other phones must rejoin with the new code. */
     fun rotateKey(data: AppData): String {
         val res = post(
