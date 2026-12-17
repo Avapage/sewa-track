@@ -802,17 +802,7 @@ fun Onboarding(state: AppState) {
                     }
                 }
             } catch (e: Exception) {
-                error = "Pemilih akun tidak muncul, membuka login Google di browser..."
-                val (verifier, challenge) = Supabase.pkcePair()
-                state.update { d ->
-                    d.copy(settings = d.settings.copy(pendingPkceVerifier = verifier))
-                }
-                context.startActivity(
-                    android.content.Intent(
-                        android.content.Intent.ACTION_VIEW,
-                        android.net.Uri.parse(Supabase.googlePkceUrl(challenge))
-                    )
-                )
+                error = "Sign in Google gagal: ${e.message}"
                 busy = false
             }
         }
