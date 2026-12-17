@@ -175,7 +175,48 @@ object Export {
         sRowXml(listOf("Bersih dari uang masuk", paidAll - expenseTotal), bold = true)
         sRowXml(listOf("Bersih dari nilai sewa", totalAll - expenseTotal), bold = true)
         sRowXml(listOf(""))
-        sRowXml(listOf("VI. CATATAN"), bold = true)
+        val fin = financeReport(rentals, expenses, ongkosCompanyPercent)
+        sRowXml(listOf("VI. LAPORAN LABA RUGI"), bold = true)
+        sRowXml(listOf("Pendapatan sewa barang", fin.revenueRental))
+        sRowXml(listOf("Pendapatan tambah hari", fin.revenueExtension))
+        sRowXml(listOf("Pendapatan ongkos antar dan COD", fin.revenueOngkos))
+        sRowXml(listOf("Pendapatan denda dan biaya rusak", fin.revenueFees))
+        sRowXml(listOf("Diskon diberikan", -fin.discounts))
+        sRowXml(listOf("Total pendapatan", fin.revenueTotal), bold = true)
+        sRowXml(listOf("Beban bagian driver dari ongkos", fin.ongkosDriver))
+        for ((category, amount) in fin.expensesByCategory) {
+            sRowXml(listOf("Beban $category", amount))
+        }
+        sRowXml(listOf("Total beban usaha", fin.expenseTotal + fin.ongkosDriver), bold = true)
+        sRowXml(listOf(if (fin.netProfit >= 0) "Laba bersih" else "Rugi bersih", fin.netProfit), bold = true)
+        sRowXml(listOf("Margin laba bersih (%)", String.format(java.util.Locale.US, "%.1f", fin.netMarginPercent)))
+        sRowXml(listOf(""))
+        sRowXml(listOf("VII. ARUS KAS OPERASI"), bold = true)
+        sRowXml(listOf("Penerimaan dari customer", fin.cashReceived))
+        sRowXml(listOf("    termasuk DP diterima", fin.dpReceived))
+        sRowXml(listOf("Pembayaran pengeluaran", -fin.expenseTotal))
+        sRowXml(listOf("Bagian driver dari ongkos", -fin.ongkosDriver))
+        sRowXml(listOf("Kas bersih dari operasi", fin.cashFromOperations), bold = true)
+        sRowXml(listOf(""))
+        sRowXml(listOf("VIII. POSISI KEUANGAN RINGKAS"), bold = true)
+        sRowXml(listOf("Piutang usaha (sisa tagihan)", fin.receivables))
+        sRowXml(listOf("Transaksi belum lunas", fin.unpaidCount))
+        sRowXml(listOf("Deposit customer dipegang (kewajiban)", fin.depositHeld))
+        sRowXml(listOf(""))
+        sRowXml(listOf("IX. RASIO DAN INDIKATOR"), bold = true)
+        sRowXml(listOf("Margin laba bersih (%)", String.format(java.util.Locale.US, "%.1f", fin.netMarginPercent)))
+        sRowXml(listOf("Tingkat penagihan (%)", String.format(java.util.Locale.US, "%.1f", fin.collectionPercent)))
+        sRowXml(listOf("Rasio beban terhadap pendapatan (%)", String.format(java.util.Locale.US, "%.1f", fin.expenseRatioPercent)))
+        sRowXml(listOf("Rata rata nilai transaksi", fin.averageTransaction))
+        sRowXml(listOf(""))
+        sRowXml(listOf("X. CATATAN ATAS LAPORAN KEUANGAN"), bold = true)
+        sRowXml(listOf("Laporan manajemen sederhana mengacu struktur SAK EMKM, bukan laporan audit."))
+        sRowXml(listOf("Pendapatan diakui dari nilai transaksi pada periode mulai sewa."))
+        sRowXml(listOf("Bagian driver dari ongkos dicatat sebagai beban usaha."))
+        sRowXml(listOf("Deposit customer adalah titipan, bukan pendapatan."))
+        sRowXml(listOf("Modal awal, nilai aset tetap, pajak, dan penyusutan belum dicatat di aplikasi."))
+        sRowXml(listOf(""))
+        sRowXml(listOf("XI. CATATAN TAMBAHAN"), bold = true)
         sRowXml(listOf("DP yang sudah dibayarkan", rentals.filter { it.dpPaid }.sumOf { it.dpAmount }))
         sRowXml(listOf(
             "Deposit sedang dipegang (bukan pemasukan)",
@@ -432,7 +473,52 @@ object Export {
         row("Bersih dari uang masuk", fmtRp(paid - expenseTotal), isBold = true)
         row("Bersih dari nilai sewa", fmtRp(total - expenseTotal), isBold = true)
 
-        section("VI", "CATATAN")
+        val fin = financeReport(rentals, expenses, ongkosCompanyPercent)
+        fun pct(value: Double) = String.format(java.util.Locale.US, "%.1f%%", value)
+        section("VI", "LAPORAN LABA RUGI")
+        row("Pendapatan sewa barang", fmtRp(fin.revenueRental))
+        if (fin.revenueExtension > 0) row("Pendapatan tambah hari", fmtRp(fin.revenueExtension))
+        row("Pendapatan ongkos antar dan COD", fmtRp(fin.revenueOngkos))
+        if (fin.revenueFees > 0) row("Pendapatan denda dan biaya rusak", fmtRp(fin.revenueFees))
+        if (fin.discounts > 0) row("Diskon diberikan", "(" + fmtRp(fin.discounts) + ")")
+        row("Total pendapatan", fmtRp(fin.revenueTotal), isBold = true)
+        row("Beban bagian driver dari ongkos", fmtRp(fin.ongkosDriver), indent = 16f)
+        for ((category, amount) in fin.expensesByCategory) {
+            row("Beban $category", fmtRp(amount), indent = 16f)
+        }
+        row("Total beban usaha", fmtRp(fin.expenseTotal + fin.ongkosDriver), isBold = true)
+        row(if (fin.netProfit >= 0) "Laba bersih" else "Rugi bersih",
+            fmtRp(fin.netProfit), isBold = true)
+        row("Margin laba bersih", pct(fin.netMarginPercent))
+
+        section("VII", "ARUS KAS OPERASI")
+        row("Penerimaan dari customer", fmtRp(fin.cashReceived))
+        row("termasuk DP diterima", fmtRp(fin.dpReceived), indent = 16f)
+        row("Pembayaran pengeluaran", "(" + fmtRp(fin.expenseTotal) + ")")
+        row("Bagian driver dari ongkos", "(" + fmtRp(fin.ongkosDriver) + ")")
+        row("Kas bersih dari operasi", fmtRp(fin.cashFromOperations), isBold = true)
+
+        section("VIII", "POSISI KEUANGAN RINGKAS")
+        row("Piutang usaha (sisa tagihan)", fmtRp(fin.receivables))
+        row("Transaksi belum lunas", "${fin.unpaidCount} transaksi", indent = 16f)
+        row("Deposit customer dipegang (kewajiban)", fmtRp(fin.depositHeld))
+
+        section("IX", "RASIO DAN INDIKATOR")
+        row("Margin laba bersih", pct(fin.netMarginPercent))
+        row("Tingkat penagihan", pct(fin.collectionPercent))
+        row("Rasio beban terhadap pendapatan", pct(fin.expenseRatioPercent))
+        row("Rata rata nilai transaksi", fmtRp(fin.averageTransaction))
+
+        section("X", "CATATAN ATAS LAPORAN KEUANGAN")
+        ensure(90f)
+        canvas.drawText("Laporan manajemen sederhana mengacu struktur SAK EMKM,", left, y, small); y += 15f
+        canvas.drawText("bukan laporan audit. Pendapatan diakui dari nilai transaksi", left, y, small); y += 15f
+        canvas.drawText("pada periode mulai sewa. Bagian driver dari ongkos dicatat", left, y, small); y += 15f
+        canvas.drawText("sebagai beban usaha. Deposit customer adalah titipan,", left, y, small); y += 15f
+        canvas.drawText("bukan pendapatan. Modal awal, nilai aset tetap, pajak,", left, y, small); y += 15f
+        canvas.drawText("dan penyusutan belum dicatat di aplikasi.", left, y, small); y += 24f
+
+        section("XI", "CATATAN TAMBAHAN")
         row("DP yang sudah dibayarkan", fmtRp(rentals.filter { it.dpPaid }.sumOf { it.dpAmount }))
         row(
             "Deposit sedang dipegang",

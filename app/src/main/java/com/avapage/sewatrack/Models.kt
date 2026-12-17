@@ -478,3 +478,74 @@ fun verifyPin(pin: String, stored: String): Boolean {
     val actual = pbkdf2(pin, unhex(parts[2]), iterations)
     return java.security.MessageDigest.isEqual(expected, actual)
 }
+
+/**
+ * Corporate style financial statement figures, computed once and shared by
+ * the in-app report, the PDF and the Excel summary so they always agree.
+ * Revenue is accrual (total billed), the driver share of ongkos is an
+ * operating expense, deposit held is a liability and never revenue.
+ */
+data class FinanceReport(
+    val revenueRental: Long,
+    val revenueExtension: Long,
+    val revenueOngkos: Long,
+    val revenueFees: Long,
+    val discounts: Long,
+    val revenueTotal: Long,
+    val ongkosCompany: Long,
+    val ongkosDriver: Long,
+    val expensesByCategory: Map<String, Long>,
+    val expenseTotal: Long,
+    val netProfit: Long,
+    val cashReceived: Long,
+    val receivables: Long,
+    val dpReceived: Long,
+    val depositHeld: Long,
+    val cashFromOperations: Long,
+    val transactionCount: Int,
+    val unpaidCount: Int
+) {
+    val netMarginPercent: Double
+        get() = if (revenueTotal > 0) netProfit * 100.0 / revenueTotal else 0.0
+    val collectionPercent: Double
+        get() = if (revenueTotal > 0) cashReceived * 100.0 / revenueTotal else 0.0
+    val expenseRatioPercent: Double
+        get() = if (revenueTotal > 0)
+            (expenseTotal + ongkosDriver) * 100.0 / revenueTotal else 0.0
+    val averageTransaction: Long
+        get() = if (transactionCount > 0) revenueTotal / transactionCount else 0L
+}
+
+fun financeReport(
+    rentals: List<Rental>, expenses: List<Expense>, ongkosCompanyPercent: Int,
+    depositHeld: Long = rentals.filter { it.status == RentalStatus.KELUAR }
+        .sumOf { it.depositAmount }
+): FinanceReport {
+    val ongkos = rentals.sumOf { it.ongkos }
+    val (company, driver) = ongkosSplit(ongkos, ongkosCompanyPercent)
+    val revenue = rentals.sumOf { it.total }
+    val expenseTotal = expenses.sumOf { it.amount }
+    val cash = rentals.sumOf { it.paidAmount }
+    return FinanceReport(
+        revenueRental = rentals.sumOf { it.subtotal },
+        revenueExtension = rentals.sumOf { it.extensionFee },
+        revenueOngkos = ongkos,
+        revenueFees = rentals.sumOf { it.lateFee + it.damageFee },
+        discounts = rentals.sumOf { it.discount },
+        revenueTotal = revenue,
+        ongkosCompany = company,
+        ongkosDriver = driver,
+        expensesByCategory = expenses.groupBy { it.category }
+            .mapValues { (_, list) -> list.sumOf { it.amount } }
+            .toSortedMap(),
+        expenseTotal = expenseTotal,
+        netProfit = revenue - driver - expenseTotal,
+        cashReceived = cash,
+        receivables = rentals.sumOf { it.sisa },
+        dpReceived = rentals.filter { it.dpPaid }.sumOf { it.dpAmount },
+        depositHeld = depositHeld,
+        cashFromOperations = cash - expenseTotal - driver,
+        transactionCount = rentals.size,
+        unpaidCount = rentals.count { it.sisa > 0 }
+    )
+}

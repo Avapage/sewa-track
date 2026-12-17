@@ -141,4 +141,24 @@ class LogicTest {
         assertEquals(50_000L, month.sumOf { it.amount })
         assertEquals(250_000L, data.liveExpenses.sumOf { it.amount })
     }
+
+    @Test
+    fun financeReportCorporateFigures() {
+        val r = rental(listOf(RentalLine("tenda", "Tenda", 1, 200_000)))
+            .copy(ongkos = 50_000, discount = 10_000, paidAmount = 240_000,
+                dpPaid = true, dpAmount = 100_000)
+        val report = financeReport(
+            listOf(r),
+            listOf(Expense(title = "Bensin", category = "Transport", amount = 30_000)),
+            ongkosCompanyPercent = 60
+        )
+        assertEquals(240_000L, report.revenueTotal)
+        assertEquals(30_000L, report.ongkosCompany)
+        assertEquals(20_000L, report.ongkosDriver)
+        // Laba bersih: pendapatan - bagian driver - pengeluaran.
+        assertEquals(190_000L, report.netProfit)
+        assertEquals(190_000L, report.cashFromOperations)
+        assertEquals(0L, report.receivables)
+        assertEquals(100.0, report.collectionPercent, 0.01)
+    }
 }

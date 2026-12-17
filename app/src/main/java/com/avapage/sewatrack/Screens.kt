@@ -994,6 +994,35 @@ fun LaporanScreen(state: AppState, onOpenRental: (String) -> Unit) {
     val companyPercent = data.settings.ongkosCompanyPercent.coerceIn(0, 100)
     val driverPercent = 100 - companyPercent
     val (ongkosCompany, ongkosDriver) = ongkosSplit(ongkos, companyPercent)
+    val fin = financeReport(rentals, expenses, companyPercent, depositHeld)
+    // Previous comparable period for growth comparison.
+    val prevRange: Pair<Long, Long>? = when (period) {
+        0 -> (fromDay - 7) to (fromDay - 1)
+        1 -> {
+            val prevMonth = t.minusMonths(1)
+            prevMonth.withDayOfMonth(1).toEpochDay() to
+                prevMonth.withDayOfMonth(prevMonth.lengthOfMonth()).toEpochDay()
+        }
+        else -> null
+    }
+    val prevFin = prevRange?.let { (from, to) ->
+        financeReport(
+            data.liveRentals.filter {
+                it.status != RentalStatus.BATAL && it.startDay in from..to
+            },
+            data.liveExpenses.filter { it.day in from..to },
+            companyPercent, depositHeld = 0
+        )
+    }
+    fun pctText(value: Double) = String.format(java.util.Locale.US, "%.1f%%", value)
+    fun growthText(current: Long, previous: Long): String = when {
+        previous == 0L -> if (current == 0L) "tetap" else "baru"
+        else -> {
+            val change = (current - previous) * 100.0 / kotlin.math.abs(previous)
+            (if (change >= 0) "+" else "") +
+                String.format(java.util.Locale.US, "%.1f%%", change) + " dari periode lalu"
+        }
+    }
     fun setCompanyPercent(pct: Int) {
         state.update { d ->
             d.copy(settings = d.settings.copy(
@@ -1043,6 +1072,79 @@ fun LaporanScreen(state: AppState, onOpenRental: (String) -> Unit) {
                         "Deposit tidak dihitung pemasukan karena harus dikembalikan.",
                         style = MaterialTheme.typography.bodySmall, color = Palette.Muted
                     )
+                }
+            }
+            SectionTitle("Laporan laba rugi")
+            LedgerCard {
+                Column {
+                    Text("Pendapatan", style = MaterialTheme.typography.labelLarge, color = Palette.Muted)
+                    KvRow("Pendapatan sewa barang", fmtRp(fin.revenueRental))
+                    if (fin.revenueExtension > 0) KvRow("Pendapatan tambah hari", fmtRp(fin.revenueExtension))
+                    KvRow("Pendapatan ongkos antar dan COD", fmtRp(fin.revenueOngkos))
+                    if (fin.revenueFees > 0) KvRow("Pendapatan denda dan biaya rusak", fmtRp(fin.revenueFees))
+                    if (fin.discounts > 0) KvRow("Diskon diberikan", "(" + fmtRp(fin.discounts) + ")", valueColor = Palette.Red)
+                    KvRow("Total pendapatan", fmtRp(fin.revenueTotal), bold = true)
+                    Spacer(Modifier.height(6.dp))
+                    Text("Beban usaha", style = MaterialTheme.typography.labelLarge, color = Palette.Muted)
+                    KvRow("Bagian driver dari ongkos", fmtRp(fin.ongkosDriver), valueColor = Palette.Red)
+                    fin.expensesByCategory.forEach { (category, amount) ->
+                        KvRow("Beban $category", fmtRp(amount), valueColor = Palette.Red)
+                    }
+                    KvRow("Total beban usaha", fmtRp(fin.expenseTotal + fin.ongkosDriver), bold = true)
+                    Spacer(Modifier.height(6.dp))
+                    KvRow(
+                        if (fin.netProfit >= 0) "Laba bersih" else "Rugi bersih",
+                        fmtRp(fin.netProfit), bold = true,
+                        valueColor = if (fin.netProfit >= 0) Palette.Green else Palette.Red
+                    )
+                    KvRow("Margin laba bersih", pctText(fin.netMarginPercent))
+                    if (prevFin != null) {
+                        KvRow("Pendapatan periode lalu", fmtRp(prevFin.revenueTotal))
+                        KvRow("Pertumbuhan pendapatan", growthText(fin.revenueTotal, prevFin.revenueTotal))
+                        KvRow("Laba bersih periode lalu", fmtRp(prevFin.netProfit))
+                        KvRow("Pertumbuhan laba", growthText(fin.netProfit, prevFin.netProfit))
+                    }
+                }
+            }
+            SectionTitle("Arus kas operasi")
+            LedgerCard {
+                Column {
+                    KvRow("Penerimaan dari customer", fmtRp(fin.cashReceived), valueColor = Palette.Green)
+                    KvRow("    termasuk DP diterima", fmtRp(fin.dpReceived))
+                    KvRow("Pembayaran pengeluaran", "(" + fmtRp(fin.expenseTotal) + ")", valueColor = Palette.Red)
+                    KvRow("Bagian driver dari ongkos", "(" + fmtRp(fin.ongkosDriver) + ")", valueColor = Palette.Red)
+                    KvRow("Kas bersih dari operasi", fmtRp(fin.cashFromOperations), bold = true,
+                        valueColor = if (fin.cashFromOperations >= 0) Palette.Green else Palette.Red)
+                    Text(
+                        "Deposit customer tidak masuk arus kas operasi karena titipan yang wajib dikembalikan.",
+                        style = MaterialTheme.typography.bodySmall, color = Palette.Muted
+                    )
+                }
+            }
+            SectionTitle("Posisi keuangan ringkas")
+            LedgerCard {
+                Column {
+                    KvRow("Piutang usaha (sisa tagihan)", fmtRp(fin.receivables),
+                        valueColor = if (fin.receivables > 0) Palette.Red else Palette.Green)
+                    KvRow("Transaksi belum lunas", "${fin.unpaidCount} transaksi")
+                    KvRow("Deposit customer dipegang (kewajiban)", fmtRp(fin.depositHeld))
+                    KvRow("Barang satuan terdaftar", "${data.liveItems.count { it.kind == ItemKind.SATUAN }} jenis, " +
+                        "${data.liveItems.filter { it.kind == ItemKind.SATUAN }.sumOf { it.totalQty }} unit")
+                    KvRow("Paket terdaftar", "${data.liveItems.count { it.kind == ItemKind.PAKET }} paket")
+                    Text(
+                        "Ringkasan posisi dari data aplikasi. Modal awal dan nilai aset tetap belum dicatat di aplikasi, jadi ini bukan neraca penuh.",
+                        style = MaterialTheme.typography.bodySmall, color = Palette.Muted
+                    )
+                }
+            }
+            SectionTitle("Rasio dan indikator")
+            LedgerCard {
+                Column {
+                    KvRow("Margin laba bersih", pctText(fin.netMarginPercent))
+                    KvRow("Tingkat penagihan (terbayar dari tagihan)", pctText(fin.collectionPercent))
+                    KvRow("Rasio beban terhadap pendapatan", pctText(fin.expenseRatioPercent))
+                    KvRow("Rata rata nilai transaksi", fmtRp(fin.averageTransaction))
+                    KvRow("Jumlah transaksi", "${fin.transactionCount} transaksi")
                 }
             }
             SectionTitle("Pembagian uang ongkos", "perusahaan $companyPercent% \u2022 driver $driverPercent%")
