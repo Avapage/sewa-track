@@ -78,14 +78,16 @@ object Export {
 
         val sheet = StringBuilder()
         sheet.append("""<?xml version="1.0" encoding="UTF-8" standalone="yes"?>""")
-        sheet.append("""<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData>""")
+        sheet.append("""<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetViews><sheetView workbookViewId="0"><pane ySplit="3" topLeftCell="A4" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><sheetData>""")
         fun rowXml(rowIndex: Int, cells: List<Any>, bold: Boolean = false) {
             sheet.append("""<row r="$rowIndex">""")
             cells.forEachIndexed { i, cell ->
                 val ref = colName(i) + rowIndex
                 val style = if (bold) """ s="1"""" else ""
-                when (cell) {
-                    is Number -> sheet.append("""<c r="$ref"$style><v>$cell</v></c>""")
+                when {
+                    cell is String && cell.startsWith("=") ->
+                        sheet.append("""<c r="$ref"$style><f>${cell.drop(1)}</f></c>""")
+                    cell is Number -> sheet.append("""<c r="$ref"$style><v>$cell</v></c>""")
                     else -> sheet.append(
                         """<c r="$ref"$style t="inlineStr"><is><t xml:space="preserve">${xmlEscape(cell.toString())}</t></is></c>"""
                     )
@@ -100,7 +102,8 @@ object Export {
         val totalRow = 4 + rows.size
         rowXml(
             totalRow,
-            listOf("TOTAL", "", "", "", "", "", "", "", rentals.sumOf { it.ongkos },
+            listOf("TOTAL", "", "", "", "", "", "", "",
+                if (rows.isEmpty()) 0L else "=SUM(I4:I${3 + rows.size})",
                 ongkosSplit(rentals.sumOf { it.ongkos }, ongkosCompanyPercent).first,
                 ongkosSplit(rentals.sumOf { it.ongkos }, ongkosCompanyPercent).second,
                 rentals.sumOf { it.subtotal }, rentals.sumOf { it.discount },
@@ -108,7 +111,7 @@ object Export {
                 rentals.filter { it.dpPaid }.sumOf { it.dpAmount }, paidAll, sisaAll, "", "", ""),
             bold = true
         )
-        sheet.append("</sheetData></worksheet>")
+        sheet.append("</sheetData><autoFilter ref=\"A3:U${3 + rows.size}\"/></worksheet>")
 
 
         // Formal vertical summary sheet, then the transaction detail sheet.
@@ -117,7 +120,7 @@ object Export {
         val summary = StringBuilder()
         summary.append("""<?xml version="1.0" encoding="UTF-8" standalone="yes"?>""")
         summary.append("""<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">""")
-        summary.append("""<cols><col min="1" max="1" width="46" customWidth="1"/><col min="2" max="2" width="24" customWidth="1"/></cols><sheetData>""")
+        summary.append("""<sheetViews><sheetView workbookViewId="0"><pane ySplit="4" topLeftCell="A5" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><cols><col min="1" max="1" width="46" customWidth="1"/><col min="2" max="2" width="24" customWidth="1"/></cols><sheetData>""")
         var sRow = 0
         fun sRowXml(cells: List<Any>, bold: Boolean = false) {
             sRow++
@@ -125,8 +128,10 @@ object Export {
             cells.forEachIndexed { i, cell ->
                 val ref = colName(i) + sRow
                 val style = if (bold) """ s="1"""" else ""
-                when (cell) {
-                    is Number -> summary.append("""<c r="$ref"$style><v>$cell</v></c>""")
+                when {
+                    cell is String && cell.startsWith("=") ->
+                        summary.append("""<c r="$ref"$style><f>${cell.drop(1)}</f></c>""")
+                    cell is Number -> summary.append("""<c r="$ref"$style><v>$cell</v></c>""")
                     else -> summary.append(
                         """<c r="$ref"$style t="inlineStr"><is><t xml:space="preserve">${xmlEscape(cell.toString())}</t></is></c>"""
                     )
@@ -267,14 +272,16 @@ object Export {
 
         val expenseSheet = StringBuilder()
         expenseSheet.append("<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>")
-        expenseSheet.append("<worksheet xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\"><sheetData>")
+        expenseSheet.append("<worksheet xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\"><sheetViews><sheetView workbookViewId=\"0\"><pane ySplit=\"1\" topLeftCell=\"A2\" activePane=\"bottomLeft\" state=\"frozen\"/></sheetView></sheetViews><sheetData>")
         fun eRowXml(rowIndex: Int, cells: List<Any>, bold: Boolean = false) {
             expenseSheet.append("<row r=\"$rowIndex\">")
             cells.forEachIndexed { i, cell ->
                 val ref = colName(i) + rowIndex
                 val style = if (bold) " s=\"1\"" else ""
-                when (cell) {
-                    is Number -> expenseSheet.append("<c r=\"$ref\"$style><v>$cell</v></c>")
+                when {
+                    cell is String && cell.startsWith("=") ->
+                        expenseSheet.append("<c r=\"$ref\"$style><f>${cell.drop(1)}</f></c>")
+                    cell is Number -> expenseSheet.append("<c r=\"$ref\"$style><v>$cell</v></c>")
                     else -> expenseSheet.append(
                         "<c r=\"$ref\"$style t=\"inlineStr\"><is><t xml:space=\"preserve\">${xmlEscape(cell.toString())}</t></is></c>"
                     )
@@ -286,8 +293,9 @@ object Export {
         expenses.sortedBy { it.day }.forEachIndexed { i, e ->
             eRowXml(2 + i, listOf(fmtDate(e.day), e.title, e.category, e.amount, e.createdBy, e.note))
         }
-        eRowXml(2 + expenses.size, listOf("TOTAL", "", "", expenses.sumOf { it.amount }, "", ""), bold = true)
-        expenseSheet.append("</sheetData></worksheet>")
+        eRowXml(2 + expenses.size, listOf("TOTAL", "", "",
+            if (expenses.isEmpty()) 0L else "=SUM(D2:D${1 + expenses.size})", "", ""), bold = true)
+        expenseSheet.append("</sheetData><autoFilter ref=\"A1:F${1 + expenses.size}\"/></worksheet>")
 
         val file = File(exportDir(context), "laporan-sewa-${stamp()}.xlsx")
         ZipOutputStream(FileOutputStream(file)).use { zip ->
