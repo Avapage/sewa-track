@@ -124,7 +124,7 @@ object Supabase {
 
     fun googleAuthorizeUrl(handoff: String = ""): String {
         val redirect = "https://sewa-track-sync.taatpribadi600.workers.dev/auth-callback" +
-            if (handoff.isNotBlank()) "?handoff=$handoff" else ""
+            if (handoff.isNotBlank()) "/$handoff" else ""
         return "$URL_BASE/auth/v1/authorize?provider=google&redirect_to=" +
             java.net.URLEncoder.encode(redirect, "UTF-8")
     }

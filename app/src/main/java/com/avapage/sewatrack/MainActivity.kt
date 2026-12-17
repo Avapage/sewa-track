@@ -743,7 +743,18 @@ fun Onboarding(state: AppState) {
                     }
                 }
             } catch (e: Exception) {
-                error = "Sign in Google gagal: ${e.message}"
+                error = "Pemilih akun tidak muncul, membuka login Google di browser..."
+                val handoff = newId()
+                state.googleHandoff = handoff
+                state.update { d ->
+                    d.copy(settings = d.settings.copy(pendingGoogleHandoff = handoff))
+                }
+                context.startActivity(
+                    android.content.Intent(
+                        android.content.Intent.ACTION_VIEW,
+                        android.net.Uri.parse(Supabase.googleAuthorizeUrl(handoff))
+                    )
+                )
                 busy = false
             }
         }

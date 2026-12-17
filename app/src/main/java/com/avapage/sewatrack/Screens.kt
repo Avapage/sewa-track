@@ -1517,8 +1517,25 @@ fun SettingsScreen(state: AppState, onBack: (() -> Unit)? = null) {
                                         state.linkMessage =
                                             "Google terhubung ke ${session.email}."
                                     } catch (e: Exception) {
+                                        // Native picker unavailable or timed out:
+                                        // fall back to browser with handoff polling.
                                         state.linkMessage =
-                                            "Hubungkan Google gagal: ${e.message}"
+                                            "Pemilih akun tidak muncul, membuka login Google di browser..."
+                                        val handoff = newId()
+                                        state.googleHandoff = handoff
+                                        state.update { d ->
+                                            d.copy(settings = d.settings.copy(
+                                                pendingGoogleHandoff = handoff
+                                            ))
+                                        }
+                                        context.startActivity(
+                                            android.content.Intent(
+                                                android.content.Intent.ACTION_VIEW,
+                                                android.net.Uri.parse(
+                                                    Supabase.googleAuthorizeUrl(handoff)
+                                                )
+                                            )
+                                        )
                                     } finally {
                                         busy = false
                                     }

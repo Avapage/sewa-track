@@ -514,7 +514,7 @@ export default {
     const url = new URL(request.url);
     try {
       if (request.method === "OPTIONS") return json({ ok: true });
-      if (url.pathname === "/auth-callback" && request.method === "GET") {
+      if (url.pathname.startsWith("/auth-callback") && request.method === "GET") {
         // Browsers often block a direct https to custom-scheme redirect.
         // This page hands the token fragment to the app with a user tap.
         const html = `<!doctype html><html lang="id"><head><meta charset="utf-8">
@@ -531,7 +531,7 @@ var target = "sewatrack://auth-callback" + window.location.search + window.locat
 document.getElementById("open").href = target;
 var params = new URLSearchParams(window.location.hash.slice(1));
 var query = new URLSearchParams(window.location.search);
-var handoff = query.get("handoff");
+var handoff = query.get("handoff") || window.location.pathname.split("/").pop();
 var token = params.get("access_token");
 function go(){ window.location.href = target; }
 if (handoff && token) {

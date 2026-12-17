@@ -19,7 +19,10 @@ object GoogleSignIn {
     private const val WEB_CLIENT_ID =
         "288330634938-urtqnmov7amhpt8v2edh6hqh1ecccr7v.apps.googleusercontent.com"
 
-    suspend fun idToken(context: Context): String {
+    suspend fun idToken(context: Context): String =
+        kotlinx.coroutines.withTimeout(20_000) { idTokenInner(context) }
+
+    private suspend fun idTokenInner(context: Context): String {
         val nonce = MessageDigest.getInstance("SHA-256")
             .digest(UUID.randomUUID().toString().toByteArray())
             .joinToString("") { "%02x".format(it) }
