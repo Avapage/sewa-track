@@ -708,7 +708,7 @@ fun Onboarding(state: AppState) {
         if (memberName.isBlank()) memberName = "Owner"
         busy = true
         error = ""
-        scope.launch {
+        state.scope.launch {
             try {
                 val idToken = GoogleSignIn.idToken(context)
                 val session = withContext(Dispatchers.IO) {

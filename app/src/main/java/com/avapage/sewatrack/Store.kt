@@ -247,6 +247,10 @@ object Json {
 }
 
 class AppState(private val context: Context) {
+    /** Survives screen changes and the Google account picker UI. */
+    val scope = kotlinx.coroutines.CoroutineScope(
+        kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.Main
+    )
     private val file = File(context.filesDir, "sewatrack-data.json")
     var data: AppData by mutableStateOf(load())
         private set
