@@ -132,7 +132,7 @@ object Supabase {
             )
         )
 
-    fun signInWithGoogleIdToken(idToken: String): Session =
+    fun signInWithGoogleIdToken(idToken: String, nonce: String = ""): Session =
         sessionFrom(
             request(
                 "POST", "/auth/v1/token?grant_type=id_token",

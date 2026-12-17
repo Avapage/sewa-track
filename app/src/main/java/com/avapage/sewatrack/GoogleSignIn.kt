@@ -23,12 +23,15 @@ object GoogleSignIn {
     private const val WEB_CLIENT_ID =
         "288330634938-urtqnmov7amhpt8v2edh6hqh1ecccr7v.apps.googleusercontent.com"
 
-    suspend fun idToken(context: Context): String =
+    /** Returns ID token to raw nonce; Supabase needs the raw nonce because
+     * the token carries its hash. */
+    suspend fun idToken(context: Context): Pair<String, String> =
         kotlinx.coroutines.withTimeout(120_000) { idTokenInner(context) }
 
-    private suspend fun idTokenInner(context: Context): String {
+    private suspend fun idTokenInner(context: Context): Pair<String, String> {
+        val rawNonce = UUID.randomUUID().toString()
         val nonce = MessageDigest.getInstance("SHA-256")
-            .digest(UUID.randomUUID().toString().toByteArray())
+            .digest(rawNonce.toByteArray())
             .joinToString("") { "%02x".format(it) }
         // Interactive credential UI needs a real Activity, and Compose
         // LocalContext can be a ContextThemeWrapper around it.
@@ -60,7 +63,7 @@ object GoogleSignIn {
         if (credential is CustomCredential &&
             credential.type == GoogleIdTokenCredential.TYPE_GOOGLE_ID_TOKEN_CREDENTIAL
         ) {
-            return GoogleIdTokenCredential.createFrom(credential.data).idToken
+            return GoogleIdTokenCredential.createFrom(credential.data).idToken to rawNonce
         }
         throw IllegalStateException("Kredensial Google tidak dikenali.")
     }

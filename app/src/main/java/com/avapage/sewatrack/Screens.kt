@@ -1497,9 +1497,9 @@ fun SettingsScreen(state: AppState, onBack: (() -> Unit)? = null) {
                                 state.linkMessage = "Membuka pemilih akun Google..."
                                 state.scope.launch {
                                     try {
-                                        val idToken = GoogleSignIn.idToken(context)
+                                        val (idToken, nonce) = GoogleSignIn.idToken(context)
                                         val session = withContext(Dispatchers.IO) {
-                                            Supabase.signInWithGoogleIdToken(idToken)
+                                            Supabase.signInWithGoogleIdToken(idToken, nonce)
                                         }
                                         withContext(Dispatchers.IO) {
                                             Supabase.saveWorkspace(

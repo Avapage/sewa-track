@@ -769,9 +769,9 @@ fun Onboarding(state: AppState) {
         error = ""
         state.scope.launch {
             try {
-                val idToken = GoogleSignIn.idToken(context)
+                val (idToken, nonce) = GoogleSignIn.idToken(context)
                 val session = withContext(Dispatchers.IO) {
-                    Supabase.signInWithGoogleIdToken(idToken)
+                    Supabase.signInWithGoogleIdToken(idToken, nonce)
                 }
                 when {
                     session.code.isNotBlank() && session.syncKey.isNotBlank() -> {
