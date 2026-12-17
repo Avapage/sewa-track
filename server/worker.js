@@ -527,9 +527,23 @@ export default {
 padding:16px 28px;border-radius:14px;text-decoration:none;font-weight:700">
 Buka SewaTrack</a></p>
 <script>
-var target = "sewatrack://auth-callback" + window.location.hash + window.location.search;
+var target = "sewatrack://auth-callback" + window.location.search + window.location.hash;
 document.getElementById("open").href = target;
-setTimeout(function(){ window.location.href = target; }, 600);
+var params = new URLSearchParams(window.location.hash.slice(1));
+var query = new URLSearchParams(window.location.search);
+var handoff = query.get("handoff");
+var token = params.get("access_token");
+function go(){ window.location.href = target; }
+if (handoff && token) {
+  fetch("/auth-handoff", {
+    method: "POST", keepalive: true,
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ handoff: handoff, token: token })
+  }).then(function(){ setTimeout(go, 400); })
+    .catch(function(){ setTimeout(go, 400); });
+} else {
+  setTimeout(go, 900);
+}
 </script></body></html>`;
         return new Response(html, {
           headers: { "Content-Type": "text/html; charset=utf-8" }

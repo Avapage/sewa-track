@@ -1498,7 +1498,14 @@ fun SettingsScreen(state: AppState, onBack: (() -> Unit)? = null) {
                                         android.content.Intent.ACTION_VIEW,
                                         android.net.Uri.parse(
                                             Supabase.googleAuthorizeUrl(
-                                                newId().also { state.googleHandoff = it }
+                                                newId().also { id ->
+                                                    state.googleHandoff = id
+                                                    state.update { d ->
+                                                        d.copy(settings = d.settings.copy(
+                                                            pendingGoogleHandoff = id
+                                                        ))
+                                                    }
+                                                }
                                             )
                                         )
                                     )

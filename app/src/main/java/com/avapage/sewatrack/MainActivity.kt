@@ -192,15 +192,12 @@ fun AppRoot(state: AppState) {
         }
     }
 
-    if (needsSetup) {
-        Onboarding(state)
-        return
-    }
-
     // Poll for the Google token handed off through the bridge page, in case
     // the browser strips the deep link fragment.
     LaunchedEffect(state.googleHandoff) {
-        val handoff = state.googleHandoff
+        val handoff = state.googleHandoff.ifBlank {
+            state.data.settings.pendingGoogleHandoff
+        }
         if (handoff.isBlank()) return@LaunchedEffect
         repeat(100) {
             kotlinx.coroutines.delay(3000)
@@ -211,11 +208,26 @@ fun AppRoot(state: AppState) {
             }
             if (token.isNotBlank()) {
                 state.googleHandoff = ""
+                state.update { d ->
+                    d.copy(settings = d.settings.copy(pendingGoogleHandoff = ""))
+                }
                 state.supabaseToken = token
                 return@LaunchedEffect
             }
         }
         state.googleHandoff = ""
+        state.update { d ->
+            d.copy(settings = d.settings.copy(pendingGoogleHandoff = ""))
+        }
+        if (state.linkMessage.isBlank()) {
+            state.linkMessage = "Hubungkan Google belum menerima token. Coba lagi."
+        }
+    }
+
+
+    if (needsSetup) {
+        Onboarding(state)
+        return
     }
 
     // Google linking from Settings returns through the same deep link.
@@ -748,7 +760,14 @@ fun Onboarding(state: AppState) {
                                         android.content.Intent.ACTION_VIEW,
                                         android.net.Uri.parse(
                                             Supabase.googleAuthorizeUrl(
-                                                newId().also { state.googleHandoff = it }
+                                                newId().also { id ->
+                                                    state.googleHandoff = id
+                                                    state.update { d ->
+                                                        d.copy(settings = d.settings.copy(
+                                                            pendingGoogleHandoff = id
+                                                        ))
+                                                    }
+                                                }
                                             )
                                         )
                                     )
@@ -991,7 +1010,14 @@ fun Onboarding(state: AppState) {
                                             android.content.Intent.ACTION_VIEW,
                                             android.net.Uri.parse(
                                             Supabase.googleAuthorizeUrl(
-                                                newId().also { state.googleHandoff = it }
+                                                newId().also { id ->
+                                                    state.googleHandoff = id
+                                                    state.update { d ->
+                                                        d.copy(settings = d.settings.copy(
+                                                            pendingGoogleHandoff = id
+                                                        ))
+                                                    }
+                                                }
                                             )
                                         )
                                         )

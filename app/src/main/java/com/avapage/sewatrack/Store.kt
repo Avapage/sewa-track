@@ -21,6 +21,7 @@ object Json {
         put("pendingLegacyKey", s.pendingLegacyKey)
         put("pendingLegacyBusiness", s.pendingLegacyBusiness)
         put("pendingMemberName", s.pendingMemberName)
+        put("pendingGoogleHandoff", s.pendingGoogleHandoff)
         put("memberId", s.memberId)
         put("role", s.role.name)
         put("ownerPinHash", s.ownerPinHash)
@@ -45,6 +46,7 @@ object Json {
         pendingLegacyKey = o.optString("pendingLegacyKey"),
         pendingLegacyBusiness = o.optString("pendingLegacyBusiness"),
         pendingMemberName = o.optString("pendingMemberName"),
+        pendingGoogleHandoff = o.optString("pendingGoogleHandoff"),
         memberId = o.optString("memberId"),
         role = runCatching { Role.valueOf(o.optString("role", "OWNER")) }.getOrDefault(Role.OWNER),
         ownerPinHash = o.optString("ownerPinHash"),

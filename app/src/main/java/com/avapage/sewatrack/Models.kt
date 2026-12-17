@@ -44,6 +44,7 @@ data class Settings(
     val pendingLegacyKey: String = "",
     val pendingLegacyBusiness: String = "",
     val pendingMemberName: String = "",
+    val pendingGoogleHandoff: String = "",
     val memberId: String = "",
     val role: Role = Role.OWNER,
     val ownerPinHash: String = "",
