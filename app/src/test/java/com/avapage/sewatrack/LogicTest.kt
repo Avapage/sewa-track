@@ -161,4 +161,20 @@ class LogicTest {
         assertEquals(0L, report.receivables)
         assertEquals(100.0, report.collectionPercent, 0.01)
     }
+
+    @Test
+    fun extensionNotDoubleChargedAndAggregateConflict() {
+        val line = RentalLine("tenda", "Tenda", 1, 100_000)
+        val extended = rental(listOf(line), start = day, end = day.plusDays(2))
+            .copy(extensionFee = 100_000)
+        assertEquals(200_000L, extended.total)
+        val data = AppData(items = listOf(tenda, kursi, paket))
+        val paketLine = RentalLine("paket", "Paket Hajatan", 2, 500_000,
+            isPaket = true, components = paket.components)
+        val kursiLine = RentalLine("kursi", "Kursi", 10, 5_000)
+        val conflicts = data.aggregateConflicts(
+            listOf(paketLine, kursiLine), day.toEpochDay(), day.plusDays(1).toEpochDay()
+        )
+        assertTrue(conflicts.any { it.contains("Kursi") })
+    }
 }

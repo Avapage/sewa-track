@@ -159,7 +159,7 @@ data class Rental(
 ) {
     val days: Long get() = maxOf(1L, endDay - startDay)
     val subtotal: Long get() = lines.sumOf { it.qty * it.pricePerDay * days }
-    val total: Long get() = subtotal + extensionFee + ongkos - discount + lateFee + damageFee
+    val total: Long get() = subtotal + ongkos - discount + lateFee + damageFee
     val sisa: Long get() = maxOf(0L, total - paidAmount)
     val lunas: Boolean get() = sisa == 0L && total > 0L
     val totalQty: Int get() = lines.sumOf { it.qty }
@@ -169,6 +169,8 @@ data class Rental(
     fun occupies(date: LocalDate): Boolean {
         if (status != RentalStatus.BOOKING && status != RentalStatus.KELUAR) return false
         val d = date.toEpochDay()
+        // Still out past the return date: units stay blocked until returned.
+        if (status == RentalStatus.KELUAR && d >= startDay && endDay <= d) return true
         return if (endDay > startDay) d in startDay until endDay else d == startDay
     }
 
@@ -254,7 +256,7 @@ data class AppData(
         for (r in liveRentals) {
             if (r.id == excludeRentalId) continue
             if (!r.occupies(date)) continue
-            for (line in r.lines) used += line.unitsOf(itemId)
+            for (line in r.lines) used += line.unitsOf(itemId) - line.returnedUnitsOf(itemId)
         }
         return used
     }
@@ -330,21 +332,42 @@ data class AppData(
         if (rental.status == RentalStatus.BATAL || rental.status == RentalStatus.SELESAI) {
             return emptyList()
         }
-        return rental.lines.flatMap { line ->
-            val item = liveItems.firstOrNull { it.id == line.itemId }
-                ?: return@flatMap listOf("${line.itemName}: barang sudah dihapus")
-            val avail = minAvailable(item, rental.startDay, rental.endDay, rental.id)
-            if (line.qty <= avail) return@flatMap emptyList()
-            val head = "${item.name}: minta ${line.qty}, sisa $avail, kurang ${line.qty - avail}"
-            if (item.isPaket) {
-                listOf(head) + packageShortagesInRange(
-                    item, rental.startDay, rental.endDay, line.qty, rental.id
-                ).map { "  " + it.describe() }
-            } else listOf(head)
-        }
+        return aggregateConflicts(
+            rental.lines, rental.startDay, rental.endDay, rental.id
+        )
     }
 
     fun hasStockConflict(rental: Rental): Boolean = stockConflicts(rental).isNotEmpty()
+
+    /**
+     * Combined physical demand of [lines] per satuan item against the
+     * tightest date in range. Paket plus satuan lines are summed, so a
+     * combination that overbooks together is caught even when each line
+     * alone fits.
+     */
+    fun aggregateConflicts(
+        lines: List<RentalLine>, startDay: Long, endDay: Long,
+        excludeRentalId: String? = null
+    ): List<String> {
+        val demand = mutableMapOf<String, Int>()
+        for (line in lines) {
+            if (line.components.isEmpty()) {
+                demand[line.itemId] = (demand[line.itemId] ?: 0) + line.qty
+            } else {
+                for (comp in line.components) {
+                    demand[comp.itemId] = (demand[comp.itemId] ?: 0) +
+                        comp.qtyPerUnit * line.qty
+                }
+            }
+        }
+        return demand.mapNotNull { (itemId, need) ->
+            val item = liveItems.firstOrNull { it.id == itemId }
+                ?: return@mapNotNull "Barang terhapus: butuh $need unit"
+            val avail = minAvailable(item, startDay, endDay, excludeRentalId)
+            if (need <= avail) null
+            else "${item.name}: butuh $need, sisa $avail, kurang ${need - avail}"
+        }
+    }
 
     /** Lowest availability across the occupied range of a prospective rental. */
     fun minAvailable(item: Item, startDay: Long, endDay: Long, excludeRentalId: String? = null): Int {
@@ -527,7 +550,7 @@ fun financeReport(
     val expenseTotal = expenses.sumOf { it.amount }
     val cash = rentals.sumOf { it.paidAmount }
     return FinanceReport(
-        revenueRental = rentals.sumOf { it.subtotal },
+        revenueRental = rentals.sumOf { it.subtotal - it.extensionFee },
         revenueExtension = rentals.sumOf { it.extensionFee },
         revenueOngkos = ongkos,
         revenueFees = rentals.sumOf { it.lateFee + it.damageFee },

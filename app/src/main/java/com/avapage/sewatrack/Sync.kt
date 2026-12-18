@@ -147,13 +147,15 @@ object Sync {
     }
 
     fun syncNow(state: AppState): String {
-        val (merged, message) = syncData(state.data)
+        // Merge into the latest local state, not the snapshot from before
+        // the network round, so edits made while syncing are never lost.
+        val (merged, message) = syncData(state.data) { state.data }
         state.replaceFromSync(merged)
         return message
     }
 
     /** Push local records, pull remote, merge per record by updatedAt. */
-    fun syncData(initial: AppData): Pair<AppData, String> {
+    fun syncData(initial: AppData, current: () -> AppData = { initial }): Pair<AppData, String> {
         val settings = initial.settings
         if (settings.workspaceCode.isBlank() || settings.syncKey.isBlank()) {
             return initial to "Belum terhubung ke kode usaha."
@@ -166,7 +168,7 @@ object Sync {
                 .put("records", recordsOf(initial))
         )
         val remote = res.optJSONArray("records") ?: JSONArray()
-        var data = initial
+        var data = current()
         for (i in 0 until remote.length()) {
             val rec = remote.optJSONObject(i) ?: continue
             val kind = rec.optString("kind")
@@ -181,9 +183,8 @@ object Sync {
                             ongkosCompanyPercent = payload.optInt(
                                 "ongkosCompanyPercent", data.settings.ongkosCompanyPercent
                             ),
-                            ownerPinHash = payload.optString(
-                                "ownerPinHash", data.settings.ownerPinHash
-                            ),
+                            ownerPinHash = payload.optString("ownerPinHash")
+                                .ifBlank { data.settings.ownerPinHash },
                             updatedAt = updatedAt
                         )
                     )

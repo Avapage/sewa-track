@@ -272,6 +272,11 @@ class AppState(private val context: Context) {
     private fun load(): AppData = try {
         if (file.exists()) Json.dataFromJson(JSONObject(file.readText())) else AppData()
     } catch (e: Exception) {
+        // Quarantine corrupt data instead of overwriting it on next persist.
+        try {
+            file.renameTo(File(context.filesDir,
+                "sewatrack-data-corrupt-${System.currentTimeMillis()}.json"))
+        } catch (_: Exception) {}
         AppData()
     }
 
@@ -338,16 +343,40 @@ class AppState(private val context: Context) {
         }.start()
     }
 
+    private var persistRunnable: Runnable? = null
+    private var lastReminderPlan: String = ""
+
+    /** Debounced persistence: typing bursts write once, not per keystroke. */
     private fun persist() {
-        try {
-            val tmp = File(context.filesDir, "sewatrack-data.tmp")
-            tmp.writeText(Json.dataToJson(data).toString())
-            tmp.renameTo(file)
-        } catch (e: Exception) {
-            // Local write failure must not crash the UI; next change retries.
-        }
-        Reminders.reschedule(context, data)
+        persistRunnable?.let { mainHandler.removeCallbacks(it) }
+        val runnable = Runnable { persistNow() }
+        persistRunnable = runnable
+        mainHandler.postDelayed(runnable, 350)
         scheduleAutoSync()
+    }
+
+    fun persistNow() {
+        val snapshot = data
+        Thread {
+            try {
+                val tmp = File(context.filesDir,
+                    "sewatrack-data-${Thread.currentThread().id}.tmp")
+                tmp.writeText(Json.dataToJson(snapshot).toString())
+                if (!tmp.renameTo(file)) {
+                    file.writeText(Json.dataToJson(snapshot).toString())
+                    tmp.delete()
+                }
+            } catch (e: Exception) {
+                // Local write failure must not crash the UI; next change retries.
+            }
+        }.start()
+        val planKey = snapshot.liveRentals.joinToString("|") {
+            "${it.id}:${it.status}:${it.startDay}:${it.endDay}:${it.updatedAt}"
+        } + "#" + snapshot.settings.reminderHour
+        if (planKey != lastReminderPlan) {
+            lastReminderPlan = planKey
+            Reminders.reschedule(context, snapshot)
+        }
     }
 
     /**

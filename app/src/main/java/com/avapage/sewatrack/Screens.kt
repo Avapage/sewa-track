@@ -967,7 +967,7 @@ fun LaporanScreen(state: AppState, onOpenRental: (String) -> Unit) {
     }
     val rentals = remember(data, period) {
         data.liveRentals
-            .filter { it.status != RentalStatus.BATAL && it.startDay >= fromDay }
+            .filter { it.status != RentalStatus.BATAL && it.startDay in fromDay..t.toEpochDay() }
             .sortedByDescending { it.startDay }
     }
     val total = rentals.sumOf { it.total }
@@ -987,7 +987,7 @@ fun LaporanScreen(state: AppState, onOpenRental: (String) -> Unit) {
         .map { (name, lines) -> name to lines.sumOf { it.qty } }
         .sortedByDescending { it.second }.take(5)
     val unpaidList = rentals.filter { it.sisa > 0 }.sortedByDescending { it.sisa }
-    val expenses = data.expensesBetween(fromDay)
+    val expenses = data.expensesBetween(fromDay, t.toEpochDay())
     val expenseTotal = expenses.sumOf { it.amount }
     val netCash = paid - expenseTotal
     val netAccrual = total - expenseTotal
@@ -1115,7 +1115,7 @@ fun LaporanScreen(state: AppState, onOpenRental: (String) -> Unit) {
                     GhostButton("Preview PDF") {
                         previewFile = Export.writePdf(
                             context, data.settings.businessName, label, rentals, companyPercent, expenses,
-                            prevRentals, prevExpenses, prevRange != null
+                            prevRentals, prevExpenses, prevRange != null, depositHeld
                         )
                     }
                 }
@@ -1151,7 +1151,7 @@ fun LaporanScreen(state: AppState, onOpenRental: (String) -> Unit) {
                         exportChoice = false
                         previewFile = Export.writePdf(
                             context, data.settings.businessName, label, rentals, companyPercent, expenses,
-                            prevRentals, prevExpenses, prevRange != null
+                            prevRentals, prevExpenses, prevRange != null, depositHeld
                         )
                     }
                     Text(
@@ -1164,7 +1164,7 @@ fun LaporanScreen(state: AppState, onOpenRental: (String) -> Unit) {
             confirmButton = {
                 TextButton(onClick = {
                     exportChoice = false
-                    val file = Export.writeExcel(context, data.settings.businessName, label, rentals, companyPercent, expenses)
+                    val file = Export.writeExcel(context, data.settings.businessName, label, rentals, companyPercent, expenses, depositHeld)
                     Export.shareFile(
                         context, file,
                         "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
@@ -1176,7 +1176,7 @@ fun LaporanScreen(state: AppState, onOpenRental: (String) -> Unit) {
                 Row {
                     TextButton(onClick = {
                         exportChoice = false
-                        val file = Export.writePdf(context, data.settings.businessName, label, rentals, companyPercent, expenses, prevRentals, prevExpenses, prevRange != null)
+                        val file = Export.writePdf(context, data.settings.businessName, label, rentals, companyPercent, expenses, prevRentals, prevExpenses, prevRange != null, depositHeld)
                         Export.shareFile(context, file, "application/pdf", "Laporan keuangan PDF")
                     }) { Text("PDF") }
                     TextButton(onClick = { exportChoice = false }) { Text("Batal") }
@@ -2136,7 +2136,8 @@ fun SettingsScreen(state: AppState, onBack: (() -> Unit)? = null) {
                                 state.update { d ->
                                     d.copy(settings = d.settings.copy(
                                         accountEmail = "", workspaceCode = "", syncKey = "",
-                                        role = Role.OWNER, ownerUnlockedAt = 0L
+                                        googleConnected = false, emailConnected = false,
+                                        emailVerified = false, ownerUnlockedAt = 0L
                                     ))
                                 }
                                 message = "Sudah sign out. Data lokal tetap ada sebagai guest."

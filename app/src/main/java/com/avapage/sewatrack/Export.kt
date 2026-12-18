@@ -37,6 +37,7 @@ object Export {
     // ---------- Excel (.xlsx, written as OpenXML directly) ----------
 
     private fun xmlEscape(s: String): String = s
+        .filter { it == '\t' || it == '\n' || it == '\r' || it.code >= 0x20 }
         .replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
         .replace("\"", "&quot;")
 
@@ -52,7 +53,8 @@ object Export {
 
     fun writeExcel(
         context: Context, business: String, periodLabel: String, rentals: List<Rental>,
-        ongkosCompanyPercent: Int = 50, expenses: List<Expense> = emptyList()
+        ongkosCompanyPercent: Int = 50, expenses: List<Expense> = emptyList(),
+        depositHeld: Long = -1L
     ): File {
         val headers = listOf(
             "Kode", "Customer", "No WA", "Barang", "Mulai", "Kembali", "Hari",
@@ -85,7 +87,7 @@ object Export {
                 val ref = colName(i) + rowIndex
                 val style = if (bold) """ s="1"""" else ""
                 when {
-                    cell is String && cell.startsWith("=") ->
+                    cell is String && cell.startsWith("=SUM(") ->
                         sheet.append("""<c r="$ref"$style><f>${cell.drop(1)}</f></c>""")
                     cell is Number -> sheet.append("""<c r="$ref"$style><v>$cell</v></c>""")
                     else -> sheet.append(
@@ -129,7 +131,7 @@ object Export {
                 val ref = colName(i) + sRow
                 val style = if (bold) """ s="1"""" else ""
                 when {
-                    cell is String && cell.startsWith("=") ->
+                    cell is String && cell.startsWith("=SUM(") ->
                         summary.append("""<c r="$ref"$style><f>${cell.drop(1)}</f></c>""")
                     cell is Number -> summary.append("""<c r="$ref"$style><v>$cell</v></c>""")
                     else -> summary.append(
@@ -180,7 +182,8 @@ object Export {
         sRowXml(listOf("Bersih dari uang masuk", paidAll - expenseTotal), bold = true)
         sRowXml(listOf("Bersih dari nilai sewa", totalAll - expenseTotal), bold = true)
         sRowXml(listOf(""))
-        val fin = financeReport(rentals, expenses, ongkosCompanyPercent)
+        val fin = financeReport(rentals, expenses, ongkosCompanyPercent,
+            depositHeld = if (depositHeld >= 0) depositHeld else rentals.filter { it.status == RentalStatus.KELUAR }.sumOf { it.depositAmount })
         sRowXml(listOf("VI. LAPORAN LABA RUGI"), bold = true)
         sRowXml(listOf("Pendapatan sewa barang", fin.revenueRental))
         sRowXml(listOf("Pendapatan tambah hari", fin.revenueExtension))
@@ -272,7 +275,7 @@ object Export {
                 val ref = colName(i) + rowIndex
                 val style = if (bold) " s=\"1\"" else ""
                 when {
-                    cell is String && cell.startsWith("=") ->
+                    cell is String && cell.startsWith("=SUM(") ->
                         expenseSheet.append("<c r=\"$ref\"$style><f>${cell.drop(1)}</f></c>")
                     cell is Number -> expenseSheet.append("<c r=\"$ref\"$style><v>$cell</v></c>")
                     else -> expenseSheet.append(
@@ -315,7 +318,7 @@ object Export {
         context: Context, business: String, periodLabel: String, rentals: List<Rental>,
         ongkosCompanyPercent: Int = 50, expenses: List<Expense> = emptyList(),
         prevRentals: List<Rental> = emptyList(), prevExpenses: List<Expense> = emptyList(),
-        hasPrev: Boolean = false
+        hasPrev: Boolean = false, depositHeld: Long = -1L
     ): File {
         // Formal portrait A4 financial statement, vertical like a printed report.
         val doc = PdfDocument()
@@ -426,7 +429,8 @@ object Export {
         canvas.drawLine(left, y, right, y, rulePaint); y += 3f
         canvas.drawLine(left, y, right, y, linePaint); y += 8f
 
-        val fin0 = financeReport(rentals, expenses, ongkosCompanyPercent)
+        val fin0 = financeReport(rentals, expenses, ongkosCompanyPercent,
+            depositHeld = if (depositHeld >= 0) depositHeld else rentals.filter { it.status == RentalStatus.KELUAR }.sumOf { it.depositAmount })
         val prevFin = if (hasPrev) financeReport(
             prevRentals, prevExpenses, ongkosCompanyPercent, depositHeld = 0
         ) else null
@@ -508,7 +512,7 @@ object Export {
         row("Bersih dari uang masuk", fmtRp(paid - expenseTotal), isBold = true)
         row("Bersih dari nilai sewa", fmtRp(total - expenseTotal), isBold = true)
 
-        val fin = financeReport(rentals, expenses, ongkosCompanyPercent)
+        val fin = fin0
         fun pct(value: Double) = String.format(java.util.Locale.US, "%.1f%%", value)
         section("VII", "LAPORAN LABA RUGI")
         row("Pendapatan sewa barang", fmtRp(fin.revenueRental))
@@ -641,8 +645,15 @@ object Export {
     }
 
     fun writeBackup(context: Context, data: AppData): File {
-        val file = File(exportDir(context), "backup-sewatrack-${stamp()}.json")
-        file.writeText(Json.dataToJson(data).toString(2))
+        // Backups never carry secrets: no sync key, PIN hash, or pending auth.
+        val safe = data.copy(settings = data.settings.copy(
+            syncKey = "", ownerPinHash = "", pendingLegacyCode = "",
+            pendingLegacyKey = "", pendingPkceVerifier = "",
+            pendingGoogleHandoff = ""
+        ))
+        val file = File(exportDir(context),
+            "backup-sewatrack-${System.currentTimeMillis()}.json")
+        file.writeText(Json.dataToJson(safe).toString(2))
         return file
     }
 }

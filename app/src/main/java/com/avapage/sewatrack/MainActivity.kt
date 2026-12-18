@@ -701,7 +701,10 @@ fun Onboarding(state: AppState) {
                     syncKey = account?.syncKey ?: "",
                     pendingLegacyCode = "", pendingLegacyKey = "",
                     pendingLegacyBusiness = "", pendingMemberName = "",
-                    updatedAt = nowMs()
+                    // Only a freshly set owner PIN is a shared-settings
+                    // change; joining must never overwrite other phones.
+                    updatedAt = if (role == Role.OWNER && pin.length >= 4) nowMs()
+                    else d.settings.updatedAt
                 )
             )
         }

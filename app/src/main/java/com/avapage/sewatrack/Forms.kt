@@ -393,17 +393,14 @@ fun RentalForm(state: AppState, existing: Rental?, onBack: () -> Unit, onSaved: 
     }
     val subtotal = selectedLines.sumOf { it.qty * it.pricePerDay * days }
     val extensionFee = existing?.extensionFee ?: 0L
-    val total = subtotal + extensionFee + ongkos - discount +
+    val total = subtotal + ongkos - discount +
         (existing?.lateFee ?: 0L) + (existing?.damageFee ?: 0L)
     val effectivePaid = if (dpPaid) maxOf(paidAmount, dpAmount) else paidAmount
     val sisa = maxOf(0L, total - effectivePaid)
-    val conflicts = selectedLines.mapNotNull { line ->
-        val item = data.liveItems.firstOrNull { it.id == line.itemId } ?: return@mapNotNull null
-        val avail = data.minAvailable(item, startDay, endDay, existing?.id)
-        if (line.qty > avail) "${item.name}: minta ${line.qty}, sisa di rentang tanggal itu $avail" else null
-    }
+    val conflicts = data.aggregateConflicts(selectedLines, startDay, endDay, existing?.id)
     val canSaveBasic = customerName.isNotBlank() && selectedLines.isNotEmpty() &&
-        endDay >= startDay
+        endDay >= startDay && total >= 0 && effectivePaid <= total &&
+        (!dpPaid || dpAmount in 1..total) && discount >= 0 && ongkos >= 0
     val canSave = canSaveBasic && conflicts.isEmpty()
 
     val saveRental: (Boolean) -> Unit = { override ->
