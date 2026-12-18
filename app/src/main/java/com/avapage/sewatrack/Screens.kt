@@ -967,7 +967,7 @@ fun LaporanScreen(state: AppState, onOpenRental: (String) -> Unit) {
     }
     val rentals = remember(data, period) {
         data.liveRentals
-            .filter { it.status != RentalStatus.BATAL && it.startDay in fromDay..t.toEpochDay() }
+            .filter { it.status != RentalStatus.BATAL && it.startDay >= fromDay }
             .sortedByDescending { it.startDay }
     }
     val total = rentals.sumOf { it.total }
@@ -987,7 +987,7 @@ fun LaporanScreen(state: AppState, onOpenRental: (String) -> Unit) {
         .map { (name, lines) -> name to lines.sumOf { it.qty } }
         .sortedByDescending { it.second }.take(5)
     val unpaidList = rentals.filter { it.sisa > 0 }.sortedByDescending { it.sisa }
-    val expenses = data.expensesBetween(fromDay, t.toEpochDay())
+    val expenses = data.expensesBetween(fromDay)
     val expenseTotal = expenses.sumOf { it.amount }
     val netCash = paid - expenseTotal
     val netAccrual = total - expenseTotal
