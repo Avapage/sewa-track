@@ -965,6 +965,8 @@ fun LaporanScreen(state: AppState, onOpenRental: (String) -> Unit) {
         1 -> fmtMonth(t) to t.withDayOfMonth(1).toEpochDay()
         else -> "Semua transaksi" to Long.MIN_VALUE
     }
+    // Period reports include upcoming bookings in the period. Never add
+    // an upper bound at today: future bookings this month must stay visible.
     val rentals = remember(data, period) {
         data.liveRentals
             .filter { it.status != RentalStatus.BATAL && it.startDay >= fromDay }
