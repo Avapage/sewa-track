@@ -84,7 +84,8 @@ class LogicTest {
         assertEquals(2L, r.days)
         assertEquals(1_000_000L, r.subtotal)
         // Deposit is held money, never part of the total.
-        assertEquals(1_000_000L + 500_000L + 50_000L - 25_000L, r.total)
+        // Extension days already grow subtotal; extensionFee is history only.
+        assertEquals(1_000_000L + 50_000L - 25_000L, r.total)
         assertEquals(r.total - 200_000L, r.sisa)
         assertFalse(r.lunas)
     }
