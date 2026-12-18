@@ -214,14 +214,7 @@ object Export {
         sRowXml(listOf("Rasio beban terhadap pendapatan (%)", String.format(java.util.Locale.US, "%.1f", fin.expenseRatioPercent)))
         sRowXml(listOf("Rata rata nilai transaksi", fin.averageTransaction))
         sRowXml(listOf(""))
-        sRowXml(listOf("X. CATATAN ATAS LAPORAN KEUANGAN"), bold = true)
-        sRowXml(listOf("Laporan manajemen sederhana mengacu struktur SAK EMKM, bukan laporan audit."))
-        sRowXml(listOf("Pendapatan diakui dari nilai transaksi pada periode mulai sewa."))
-        sRowXml(listOf("Bagian driver dari ongkos dicatat sebagai beban usaha."))
-        sRowXml(listOf("Deposit customer adalah titipan, bukan pendapatan."))
-        sRowXml(listOf("Modal awal, nilai aset tetap, pajak, dan penyusutan belum dicatat di aplikasi."))
-        sRowXml(listOf(""))
-        sRowXml(listOf("XI. CATATAN TAMBAHAN"), bold = true)
+        sRowXml(listOf("X. CATATAN"), bold = true)
         sRowXml(listOf("DP yang sudah dibayarkan", rentals.filter { it.dpPaid }.sumOf { it.dpAmount }))
         sRowXml(listOf(
             "Deposit sedang dipegang (bukan pemasukan)",
@@ -551,16 +544,7 @@ object Export {
         row("Rasio beban terhadap pendapatan", pct(fin.expenseRatioPercent))
         row("Rata rata nilai transaksi", fmtRp(fin.averageTransaction))
 
-        section("XI", "CATATAN ATAS LAPORAN KEUANGAN")
-        ensure(90f)
-        canvas.drawText("Laporan manajemen sederhana mengacu struktur SAK EMKM,", left, y, small); y += 15f
-        canvas.drawText("bukan laporan audit. Pendapatan diakui dari nilai transaksi", left, y, small); y += 15f
-        canvas.drawText("pada periode mulai sewa. Bagian driver dari ongkos dicatat", left, y, small); y += 15f
-        canvas.drawText("sebagai beban usaha. Deposit customer adalah titipan,", left, y, small); y += 15f
-        canvas.drawText("bukan pendapatan. Modal awal, nilai aset tetap, pajak,", left, y, small); y += 15f
-        canvas.drawText("dan penyusutan belum dicatat di aplikasi.", left, y, small); y += 24f
-
-        section("XII", "CATATAN TAMBAHAN")
+        section("XI", "CATATAN")
         row("DP yang sudah dibayarkan", fmtRp(rentals.filter { it.dpPaid }.sumOf { it.dpAmount }))
         row(
             "Deposit sedang dipegang",
