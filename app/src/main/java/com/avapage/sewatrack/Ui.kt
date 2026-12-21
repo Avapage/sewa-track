@@ -89,15 +89,15 @@ fun SewaTrackTheme(content: @Composable () -> Unit) {
         error = Palette.Red
     )
     val type = Typography(
-        headlineMedium = TextStyle(fontWeight = FontWeight.Bold, fontSize = 26.sp, lineHeight = 30.sp),
-        titleLarge = TextStyle(fontWeight = FontWeight.Bold, fontSize = 20.sp, lineHeight = 24.sp),
-        titleMedium = TextStyle(fontWeight = FontWeight.SemiBold, fontSize = 16.sp, lineHeight = 20.sp),
-        bodyLarge = TextStyle(fontSize = 16.sp, lineHeight = 22.sp),
-        bodyMedium = TextStyle(fontSize = 14.sp, lineHeight = 19.sp),
-        bodySmall = TextStyle(fontSize = 12.5.sp, lineHeight = 17.sp),
-        labelLarge = TextStyle(fontWeight = FontWeight.SemiBold, fontSize = 14.sp),
-        labelMedium = TextStyle(fontWeight = FontWeight.SemiBold, fontSize = 12.sp),
-        labelSmall = TextStyle(fontWeight = FontWeight.Bold, fontSize = 10.5.sp, letterSpacing = 0.8.sp)
+        headlineMedium = TextStyle(fontFeatureSettings = "tnum", fontWeight = FontWeight.Bold, fontSize = 26.sp, lineHeight = 30.sp),
+        titleLarge = TextStyle(fontFeatureSettings = "tnum", fontWeight = FontWeight.Bold, fontSize = 20.sp, lineHeight = 24.sp),
+        titleMedium = TextStyle(fontFeatureSettings = "tnum", fontWeight = FontWeight.SemiBold, fontSize = 16.sp, lineHeight = 20.sp),
+        bodyLarge = TextStyle(fontFeatureSettings = "tnum", fontSize = 16.sp, lineHeight = 22.sp),
+        bodyMedium = TextStyle(fontFeatureSettings = "tnum", fontSize = 14.sp, lineHeight = 19.sp),
+        bodySmall = TextStyle(fontFeatureSettings = "tnum", fontSize = 12.5.sp, lineHeight = 17.sp),
+        labelLarge = TextStyle(fontFeatureSettings = "tnum", fontWeight = FontWeight.SemiBold, fontSize = 14.sp),
+        labelMedium = TextStyle(fontFeatureSettings = "tnum", fontWeight = FontWeight.SemiBold, fontSize = 12.sp),
+        labelSmall = TextStyle(fontFeatureSettings = "tnum", fontWeight = FontWeight.Bold, fontSize = 10.5.sp, letterSpacing = 0.8.sp)
     )
     MaterialTheme(colorScheme = colors, typography = type, content = content)
 }
@@ -180,7 +180,7 @@ fun LedgerCard(
         shape = RoundedCornerShape(16.dp),
         color = Palette.Card,
         shadowElevation = 1.dp,
-        border = androidx.compose.foundation.BorderStroke(1.dp, Palette.Line)
+        border = androidx.compose.foundation.BorderStroke(1.dp, Palette.Line.copy(alpha = 0.55f))
     ) {
         Box(Modifier.fillMaxWidth().padding(15.dp)) { content() }
     }
@@ -318,8 +318,14 @@ fun WrapChips(
 @Composable
 fun PrimaryButton(text: String, enabled: Boolean = true, onClick: () -> Unit) {
     val interaction = remember { MutableInteractionSource() }
+    val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
     Button(
-        onClick = onClick, enabled = enabled, interactionSource = interaction,
+        onClick = {
+            haptic.performHapticFeedback(
+                androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress
+            )
+            onClick()
+        }, enabled = enabled, interactionSource = interaction,
         modifier = Modifier.fillMaxWidth().height(52.dp).pressScale(interaction),
         shape = RoundedCornerShape(14.dp),
         colors = ButtonDefaults.buttonColors(containerColor = Palette.Green)

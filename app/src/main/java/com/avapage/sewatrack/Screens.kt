@@ -683,6 +683,26 @@ fun BarangScreen(state: AppState, onAddItem: () -> Unit, onEditItem: (String) ->
                         when { availToday <= 0 -> Palette.RedSoft; availToday <= 2 -> Palette.AmberSoft; else -> Palette.GreenSoft }
                     )
                 }
+                if (!item.isPaket && item.totalQty > 0) {
+                    Spacer(Modifier.height(8.dp))
+                    val frac = (availToday.toFloat() / item.totalQty).coerceIn(0f, 1f)
+                    Box(
+                        Modifier.fillMaxWidth().height(3.dp)
+                            .clip(RoundedCornerShape(50)).background(Palette.Line.copy(alpha = 0.5f))
+                    ) {
+                        Box(
+                            Modifier.fillMaxWidth(frac).height(3.dp)
+                                .clip(RoundedCornerShape(50))
+                                .background(
+                                    when {
+                                        availToday <= 0 -> Palette.Red
+                                        availToday <= 2 -> Palette.Amber
+                                        else -> Palette.Green
+                                    }
+                                )
+                        )
+                    }
+                }
                 if (item.isPaket && availToday <= 0) {
                     ShortageLines(data.packageShortages(item, today()))
                 }

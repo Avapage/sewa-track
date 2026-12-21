@@ -2,6 +2,10 @@
 
 Every SewaTrack release, newest first. Release notes on GitHub mirror this file.
 
+## v1.17.1
+
+Roadmap batch: hairline card borders, tabular numerals across the whole type scale, thin stock utilization bar on inventory rows, haptic tick on primary actions.
+
 ## v1.17.0
 
 Export downloads first: PDF and Excel save straight to the phone Downloads folder, then an optional share dialog appears. No forced share sheet. Rental filters now start with Booking, Semua moves to the far right.
