@@ -164,6 +164,47 @@ class LogicTest {
     }
 
     @Test
+    fun financeReconciliationIdentities() {
+        // Mixed period like a real review: finished, booking with DP, unpaid.
+        val done = rental(listOf(RentalLine("tenda", "Tenda", 1, 100_000)))
+            .copy(ongkos = 20_000, paidAmount = 120_000, status = RentalStatus.SELESAI)
+        val booking = rental(listOf(RentalLine("kursi", "Kursi", 2, 50_000)))
+            .copy(ongkos = 15_000, paidAmount = 30_000, dpPaid = true,
+                dpAmount = 50_000, status = RentalStatus.BOOKING)
+        val rentals = listOf(done, booking)
+        val report = financeReport(
+            rentals,
+            listOf(Expense(title = "Bensin", category = "Transport", amount = 40_000)),
+            ongkosCompanyPercent = 30
+        )
+        // Revenue breakdown sums to total revenue.
+        assertEquals(
+            report.revenueTotal,
+            report.revenueRental + report.revenueExtension +
+                report.revenueOngkos + report.revenueFees - report.discounts
+        )
+        // Ongkos split sums back to billed ongkos.
+        assertEquals(35_000L, report.ongkosCompany + report.ongkosDriver)
+        // Net profit identity.
+        assertEquals(
+            report.revenueTotal - report.ongkosDriver - report.expenseTotal,
+            report.netProfit
+        )
+        // Cash identity.
+        assertEquals(
+            report.cashReceived - report.expenseTotal - report.ongkosDriver,
+            report.cashFromOperations
+        )
+        // Receivables are exactly total minus paid.
+        assertEquals(
+            rentals.sumOf { it.total } - rentals.sumOf { it.paidAmount },
+            report.receivables
+        )
+        // DP recorded never exceeds what was actually paid.
+        assertEquals(30_000L, report.dpReceived)
+    }
+
+    @Test
     fun extensionNotDoubleChargedAndAggregateConflict() {
         val line = RentalLine("tenda", "Tenda", 1, 100_000)
         val extended = rental(listOf(line), start = day, end = day.plusDays(2))

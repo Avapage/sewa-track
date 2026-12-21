@@ -2,6 +2,10 @@
 
 Every SewaTrack release, newest first. Release notes on GitHub mirror this file.
 
+## v1.19.1
+
+Report disclaimer in the notes section, plus reconciliation identity tests locking revenue breakdown, ongkos split, net profit, cash, receivables, and DP cap math.
+
 ## v1.19.0
 
 Privacy policy and terms of use published in the repo and linked from Settings. Owner can delete the whole workspace and every record from the sync server, master key plus explicit confirmation, tested live.

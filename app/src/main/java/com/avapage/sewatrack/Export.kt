@@ -609,7 +609,19 @@ object Export {
             "Deposit adalah titipan pelanggan dan tidak dihitung sebagai pemasukan",
             left, y, small
         ); y += 13f
-        canvas.drawText("karena wajib dikembalikan saat barang kembali.", left, y, small); y += 24f
+        canvas.drawText("karena wajib dikembalikan saat barang kembali.", left, y, small); y += 13f
+        canvas.drawText(
+            "Laporan dibuat otomatis dari data yang dimasukkan pengguna. Bukan laporan",
+            left, y, small
+        ); y += 13f
+        canvas.drawText(
+            "audit dan bukan nasihat pajak. Periksa kembali angka sebelum dipakai",
+            left, y, small
+        ); y += 13f
+        canvas.drawText(
+            "untuk pengajuan, perjanjian, atau pembagian hasil.",
+            left, y, small
+        ); y += 24f
 
         // Appendix: transaction detail, still portrait and aligned.
         // The signature block closes the report after the appendix totals,
