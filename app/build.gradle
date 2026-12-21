@@ -28,7 +28,12 @@ android {
         release {
             minifyEnabled true
             shrinkResources true
-            signingConfig System.getenv('SEWATRACK_KEYSTORE_PATH') ? signingConfigs.release : signingConfigs.debug
+            signingConfig signingConfigs.release
+            // Fail fast: a release APK signed with the debug key would
+            // break in-app updates for every existing install.
+            if (!System.getenv('SEWATRACK_KEYSTORE_PATH') && System.getenv('CI')) {
+                throw new GradleException('SEWATRACK_KEYSTORE_PATH missing in CI release build')
+            }
         }
     }
     compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }

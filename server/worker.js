@@ -43,9 +43,6 @@ function json(body, status = 200) {
     status,
     headers: {
       "Content-Type": "application/json",
-      "Access-Control-Allow-Origin": "*",
-      "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
-      "Access-Control-Allow-Headers": "Content-Type",
     },
   });
 }
@@ -134,6 +131,31 @@ async function authenticateMaster(env, code, syncKey) {
   if (!row) return null;
   const hash = await sha256Hex(syncKey);
   return timingSafeEqual(hash, row.key_hash) ? row : null;
+}
+
+// Brute-force guard for code-guessing endpoints: max 20 attempts per
+// IP hash per 10 minutes on join, invite-join, and workspace creation.
+async function rateLimited(env, request, bucket) {
+  try {
+    await env.DB.prepare(
+      "CREATE TABLE IF NOT EXISTS rate_limits (" +
+        "bucket TEXT NOT NULL, ip_hash TEXT NOT NULL, window_start INTEGER NOT NULL, " +
+        "count INTEGER NOT NULL, PRIMARY KEY (bucket, ip_hash, window_start))"
+    ).run();
+    const ip = request.headers.get("CF-Connecting-IP") || "unknown";
+    const ipHash = await sha256Hex(ip);
+    const windowStart = Math.floor(Date.now() / 600000) * 600000;
+    await env.DB.prepare(
+      "INSERT INTO rate_limits (bucket, ip_hash, window_start, count) VALUES (?, ?, ?, 1) " +
+      "ON CONFLICT(bucket, ip_hash, window_start) DO UPDATE SET count = count + 1"
+    ).bind(bucket, ipHash, windowStart).run();
+    const row = await env.DB.prepare(
+      "SELECT count FROM rate_limits WHERE bucket = ? AND ip_hash = ? AND window_start = ?"
+    ).bind(bucket, ipHash, windowStart).first();
+    return row && row.count > 20;
+  } catch (err) {
+    return false; // never break the app because the limiter hiccuped
+  }
 }
 
 async function createWorkspace(env, body) {
@@ -695,6 +717,11 @@ if (handoff && token) {
       if (!handler) return fail(404, "not found");
       if (request.method !== "POST") return fail(405, "method not allowed");
       await ensureSchema(env);
+      if (["/v1/workspaces", "/v1/join", "/v1/invite-join", "/v1/signin", "/v1/recover"]
+          .includes(url.pathname) &&
+          await rateLimited(env, request, url.pathname)) {
+        return fail(429, "too many attempts, try again later");
+      }
       const { value, error } = await readJsonBody(request);
       if (error) return fail(400, error);
       return await handler(env, value, request);

@@ -8,3 +8,5 @@ signing/
 wa-gateway/node_modules/
 wa-gateway/auth/
 wa-gateway/status.json
+__pycache__/
+*.pyc

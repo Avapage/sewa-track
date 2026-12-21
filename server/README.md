@@ -5,7 +5,12 @@ Live base URL: https://sewa-track-sync.taatpribadi600.workers.dev
 
 The app is local-first. Each business gets a workspace identified by an
 8-character join code plus a secret sync key generated on the first phone.
-Other phones join with the same code and key. Records merge per record by
+Employees join with a short one-time invite code that issues a member
+token. Member tokens can sync rentals, customers, and expenses, but cannot
+overwrite shared settings or the owner PIN hash, change roles, delete items
+or rentals, mint invites, rotate the key, or link a recovery email. Those
+are master-key only, enforced on the server and tested live. Code-guessing
+endpoints are rate limited per IP. Records merge per record by
 `updatedAt` (last write wins), and deletes travel as tombstones
 (`deleted: true`). The server stores only the SHA-256 hash of the sync key.
 
@@ -82,8 +87,7 @@ python3 server/deploy.py
 
 That uploads `server/worker.js` as the `sewa-track-sync` Worker with the D1
 binding `DB` (database `sewa-track`,
-uuid `7f2a36c7-4766-418b-bf55-47f43ce9eca3`, account
-`838e17f5cb75e798c543c5bc178b1080`), enables the workers.dev subdomain, and
+configured in deploy.py), enables the workers.dev subdomain, and
 prints the live URL. Note that a fresh upload can take a few seconds to
 propagate on workers.dev; a brief `error code: 1042` right after deploy is
 propagation, not a broken worker.
