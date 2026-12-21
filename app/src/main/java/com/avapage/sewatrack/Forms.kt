@@ -879,10 +879,27 @@ fun RentalDetail(
 
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     if (rental.phone.isNotBlank()) {
-                        ActionChip("WA customer", Icons.Filled.Chat, Modifier.weight(1f)) {
-                            val text = "Halo ${rental.customerName}, ini ${data.settings.businessName.ifBlank { "persewaan kami" }}. " +
-                                "Sewa ${rental.itemsSummary()} kembali ${fmtDate(rental.endDay)} jam ${fmtMinute(rental.endMinute)}. " +
-                                if (rental.sisa > 0) "Sisa pembayaran ${fmtRp(rental.sisa)}. Terima kasih." else "Pembayaran sudah lunas. Terima kasih."
+                        ActionChip("Rekap WA", Icons.Filled.Chat, Modifier.weight(1f)) {
+                            val lines = rental.lines.joinToString("\n") { line ->
+                                "- ${line.itemName} x${line.qty} (${rental.days} hari): " +
+                                    fmtRp(line.qty * line.pricePerDay * rental.days)
+                            }
+                            val text = buildString {
+                                append("Halo ${rental.customerName}, ini ")
+                                append(data.settings.businessName.ifBlank { "persewaan kami" })
+                                append(".\n\nRekap sewa ${rental.code}:\n")
+                                append(lines)
+                                append("\nSubtotal: ${fmtRp(rental.subtotal)}")
+                                if (rental.ongkos > 0) append("\nOngkos: ${fmtRp(rental.ongkos)}")
+                                if (rental.discount > 0) append("\nDiskon: -${fmtRp(rental.discount)}")
+                                append("\nTotal: ${fmtRp(rental.total)}")
+                                if (rental.paidAmount > 0) append("\nSudah dibayar: ${fmtRp(rental.paidAmount)}")
+                                append(
+                                    if (rental.sisa > 0) "\nSisa: ${fmtRp(rental.sisa)}"
+                                    else "\nStatus: lunas"
+                                )
+                                append("\n\nKembali ${fmtDate(rental.endDay)} jam ${fmtMinute(rental.endMinute)}. Terima kasih.")
+                            }
                             context.startActivity(Reminders.waIntent(rental.phone, text))
                         }
                         ActionChip("Telepon", Icons.Filled.Call, Modifier.weight(1f)) {

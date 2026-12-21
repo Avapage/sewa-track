@@ -2,6 +2,10 @@
 
 Every SewaTrack release, newest first. Release notes on GitHub mirror this file.
 
+## v1.16.0
+
+One-tap itemized WhatsApp booking recap from rental detail. Worker security regression test added to the repo and verified live 9 of 9.
+
 ## v1.15.2
 
 Expense totals show exact rupiah, and expense delete moved from the list row into the edit dialog so scrolling cannot tap it by accident.

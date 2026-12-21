@@ -1,0 +1,60 @@
+#!/usr/bin/env python3
+"""Live security regression test for the sync Worker.
+
+Creates a throwaway workspace and proves the authorization invariants:
+wrong keys rejected, invites one-time, member tokens cannot mint invites
+or rotate the master key, old key dies after rotation.
+
+Usage: python3 server/test/security_test.py [base_url]
+"""
+import json
+import subprocess
+import sys
+
+BASE = sys.argv[1] if len(sys.argv) > 1 else \
+    "https://sewa-track-sync.taatpribadi600.workers.dev"
+
+
+def post(path, body):
+    r = subprocess.run(
+        ["curl", "-s", "-w", "\n%{http_code}", "-X", "POST", BASE + path,
+         "-H", "Content-Type: application/json", "-d", json.dumps(body)],
+        capture_output=True, text=True, timeout=60)
+    out, _, code = r.stdout.rpartition("\n")
+    try:
+        return int(code), json.loads(out or "{}")
+    except Exception:
+        return int(code or 0), {}
+
+
+results = []
+
+
+def check(name, cond, detail=""):
+    results.append(bool(cond))
+    print(("PASS" if cond else "FAIL"), name, detail)
+
+
+s, ws = post("/v1/workspaces", {"businessName": "SecurityTest Throwaway"})
+check("create workspace", s in (200, 201) and ws.get("code"), str(s))
+code, key = ws["code"], ws["syncKey"]
+s, _ = post("/v1/sync", {"code": code, "syncKey": "wrong-key", "records": []})
+check("wrong sync key rejected", s == 401, str(s))
+s, inv = post("/v1/invite", {"code": code, "syncKey": key})
+check("owner creates invite", s == 200 and inv.get("invite"), str(s))
+s, joined = post("/v1/invite-join", {"invite": inv.get("invite", "")})
+check("invite join works once", s == 200 and joined.get("syncKey"), str(s))
+member = joined.get("syncKey", "")
+s, _ = post("/v1/invite-join", {"invite": inv.get("invite", "")})
+check("invite reuse rejected", s != 200, str(s))
+s, _ = post("/v1/invite", {"code": code, "syncKey": member})
+check("member cannot mint invites", s != 200, str(s))
+s, _ = post("/v1/rotate", {"code": code, "syncKey": member})
+check("member cannot rotate key", s != 200, str(s))
+s, rot = post("/v1/rotate", {"code": code, "syncKey": key})
+check("owner rotates key", s == 200 and rot.get("syncKey"), str(s))
+s, _ = post("/v1/sync", {"code": code, "syncKey": key, "records": []})
+check("old key dead after rotate", s == 401, str(s))
+
+print(f"SUMMARY {sum(results)}/{len(results)} workspace {code}")
+sys.exit(0 if all(results) else 1)
