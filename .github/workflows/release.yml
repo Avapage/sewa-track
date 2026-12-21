@@ -88,14 +88,29 @@ jobs:
         run: |
           set -euo pipefail
           file="release-apk/SewaTrack-${GITHUB_REF_NAME}.apk"
+          # What's new comes from CHANGELOG.md: every release must have a
+          # section there before tagging. Fallback is generated notes.
+          notes="$(awk -v v="## ${GITHUB_REF_NAME}" '
+            $0 == v {found=1; next}
+            found && /^## / {exit}
+            found {print}
+          ' CHANGELOG.md)"
+          if [ -n "$(printf '%s' "$notes" | tr -d '[:space:]')" ]; then
+            printf '## What'\''s new\n\n%s\n\nInstall: download the APK below, or update in-app. Data stays intact.\n\nFull history: [CHANGELOG.md](https://github.com/Avapage/sewa-track/blob/main/CHANGELOG.md)\n' "$notes" > release-notes.md
+            notes_args=(--notes-file release-notes.md)
+          else
+            echo "No CHANGELOG section for ${GITHUB_REF_NAME}, using generated notes."
+            notes_args=(--generate-notes)
+          fi
           if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
             echo "Release $GITHUB_REF_NAME already exists, replacing its APK asset."
             gh release upload "$GITHUB_REF_NAME" "$file" --clobber
+            gh release edit "$GITHUB_REF_NAME" "${notes_args[@]}" || true
           else
             gh release create "$GITHUB_REF_NAME" "$file" \
               --verify-tag \
               --title "SewaTrack ${GITHUB_REF_NAME}" \
-              --generate-notes
+              "${notes_args[@]}"
           fi
 
       # Publish the same APK to the sync server so installed apps see the

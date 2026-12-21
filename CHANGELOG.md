@@ -1,0 +1,176 @@
+# Changelog
+
+Every SewaTrack release, newest first. Release notes on GitHub mirror this file.
+
+## v1.14.3
+
+Employee token security hardening, tested live: member tokens cannot overwrite settings or owner PIN hash, promote themselves, demote the owner, delete items or rentals, or overwrite recovery email. Invite, rotate, and link-email are master-key only.
+
+## v1.14.2
+
+Master-key-only invite creation and key rotation. Auth deep links only accepted for a login flow the phone started.
+
+## v1.14.1
+
+Period reports again include upcoming bookings in the period.
+
+## v1.14.0
+
+Audit fixes: extension double-charge removed, sync merges into latest state, joining no longer overwrites shared settings, sign out keeps role, backups strip secrets, Excel formula injection closed, aggregate package plus unit stock conflicts, partial returns free stock, overdue blocks stock, money bounds, debounced persistence.
+
+## v1.13.1
+
+Removed explanatory notes section from formal PDF and Excel. In-app report dashboard simplified, detail lives in the PDF.
+
+## v1.13.0
+
+Company-grade financial statements: executive summary, profit and loss, operating cash flow, summary financial position, ratios, prior-period comparison. Excel freeze panes, filters, live SUM formulas.
+
+## v1.12.5
+
+Removed redundant employee-downgrade button. Compact Settings UI.
+
+## v1.12.4
+
+Email verification status after Google sign-in, with recheck and resend.
+
+## v1.12.3
+
+Native Google sign-in fixed: raw nonce sent to Supabase. Google Connected confirmed.
+
+## v1.12.2
+
+Nonce handling fix attempt for native Google sign-in.
+
+## v1.12.1
+
+Google sign-in stays in-app, no browser forward. Longer account picker wait.
+
+## v1.12.0
+
+GetSignInWithGoogleOption primary, Activity context unwrap, PKCE fallback.
+
+## v1.11.2
+
+Native Google timeout and fallback handling.
+
+## v1.11.1
+
+Google sign-in moved to application scope with button-flow fallback.
+
+## v1.11.0
+
+Native Google sign-in via Credential Manager.
+
+## v1.10.6
+
+Fixed auth bridge handoff script and persisted Google handoff.
+
+## v1.10.5
+
+Google token handoff polling.
+
+## v1.10.4
+
+Google callback https bridge page.
+
+## v1.10.3
+
+Google link diagnostics and token parsing.
+
+## v1.10.2
+
+Terhubung ke status: Google and Email Connected or Not connected in Settings.
+
+## v1.10.1
+
+Legacy workspace linking persisted across Google redirect.
+
+## v1.10.0
+
+Supabase Auth, Google sign-in, legacy owner workspace linking.
+
+## v1.9.0
+
+Sign in, sign up, continue as guest, employee invite, email accounts with recovery code.
+
+## v1.8.1
+
+Short one-time employee invite codes, valid 24 hours.
+
+## v1.8.0
+
+Login security, company structure, autosave identity fields, salted PBKDF2 owner PIN, sync key rotation.
+
+## v1.7.0
+
+Expense tab synced into financial report, without disturbing rental flow.
+
+## v1.6.0
+
+Owner and Employee roles, sign-in info, push-first reminders, WhatsApp reminders removed, public README with badges, MIT license.
+
+## v1.5.1
+
+Motion polish: directional transitions, press feedback, animated lists and stat tiles.
+
+## v1.5.0
+
+Server reminder queue groundwork, accessibility auto-send removed.
+
+## v1.4.9
+
+Reminder automation experiment, later removed.
+
+## v1.4.8
+
+Settings test buttons for reminders and notifications.
+
+## v1.4.7
+
+Timestamps in report, PDF, Excel, and rental detail.
+
+## v1.4.6
+
+Per-method report table aligned, row alignment audit.
+
+## v1.4.5
+
+Stock override: save anyway with warning shown in list and detail.
+
+## v1.4.4
+
+Package shortage explanation: needed, available, missing per component.
+
+## v1.4.3
+
+PDF appendix table fixed: no overlap, no truncation, full amounts.
+
+## v1.4.2
+
+In-app report simple again, formal style only in PDF, all black Times New Roman 12.
+
+## v1.4.1
+
+Fixed in-app update installation.
+
+## v1.4.0
+
+Formal vertical report, PDF preview, delete cancelled rentals, layout alignment.
+
+## v1.3.0
+
+Delivery fee split company versus driver, UI and performance pass.
+
+## v1.2.0
+
+Continuous sync and in-app updates without uninstall.
+
+## v1.1.0
+
+Unit and package inventory with interconnected stock logic.
+
+## v1.0.0
+
+First release: rental tracking, inventory, customers, reminders, financial report export.
+
