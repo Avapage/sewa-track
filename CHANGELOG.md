@@ -2,6 +2,10 @@
 
 Every SewaTrack release, newest first. Release notes on GitHub mirror this file.
 
+## v1.19.2
+
+Consent line on onboarding, SECURITY.md with the security model and breach response plan, legal documents linked from the README.
+
 ## v1.19.1
 
 Report disclaimer in the notes section, plus reconciliation identity tests locking revenue breakdown, ongkos split, net profit, cash, receivables, and DP cap math.

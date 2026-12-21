@@ -889,6 +889,12 @@ fun Onboarding(state: AppState) {
                                 "Guest datanya hanya di HP ini dan bisa dibuatkan akun belakangan.",
                             style = MaterialTheme.typography.bodyMedium, color = Palette.Muted
                         )
+                        Spacer(Modifier.height(12.dp))
+                        Text(
+                            "Dengan melanjutkan, kamu menyetujui Syarat Penggunaan dan " +
+                                "Kebijakan Privasi SewaTrack (tautan di Pengaturan, bagian Legal).",
+                            style = MaterialTheme.typography.bodySmall, color = Palette.Muted
+                        )
                     }
                     1 -> {
                         Text("Sign in", style = MaterialTheme.typography.titleLarge)
