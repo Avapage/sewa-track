@@ -653,7 +653,7 @@ object Export {
                 ) +
                 wrap("${r.method.label} • ${r.status.label}", ink, colWidths[1] - cellPad * 2)
             val barangLines = wrap(r.itemsDetailSummary(), ink, colWidths[2] - cellPad * 2)
-            val rowLines = maxOf(kodeLines.size, customerLines.size, barangLines.size, 2)
+            val rowLines = maxOf(kodeLines.size, customerLines.size, barangLines.size, 3)
             val rowHeight = rowLines * lineHeight + 8f
             if (y + rowHeight > pageHeight - 56f) { newPage(); tableHeader() }
             val rowTop = y - 12f
@@ -666,10 +666,13 @@ object Export {
             barangLines.forEachIndexed { i, line ->
                 canvas.drawText(line, colX[2] + cellPad, y + i * lineHeight, ink)
             }
+            val subPaint = Paint(amountPaint).apply { textSize = 9.5f }
             canvas.drawText(fmtRp(r.total), colX[3] + colWidths[3] - cellPad, y, amountPaint)
-            canvas.drawText("ongkos " + fmtRp(r.ongkos), colX[3] + colWidths[3] - cellPad, y + lineHeight, amountPaint)
+            canvas.drawText("ongkos", colX[3] + colWidths[3] - cellPad, y + lineHeight, subPaint)
+            canvas.drawText(fmtRp(r.ongkos), colX[3] + colWidths[3] - cellPad, y + lineHeight * 2, subPaint)
             canvas.drawText(fmtRp(r.sisa), right - cellPad, y, amountPaint)
-            canvas.drawText("dibayar " + fmtRp(r.paidAmount), right - cellPad, y + lineHeight, amountPaint)
+            canvas.drawText("dibayar", right - cellPad, y + lineHeight, subPaint)
+            canvas.drawText(fmtRp(r.paidAmount), right - cellPad, y + lineHeight * 2, subPaint)
             y += rowHeight
             val rowBottom = y - 4f
             canvas.drawLine(left, rowBottom, right, rowBottom, linePaint)

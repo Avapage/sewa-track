@@ -2,6 +2,10 @@
 
 Every SewaTrack release, newest first. Release notes on GitHub mirror this file.
 
+## v1.18.2
+
+Appendix ongkos and dibayar sub-lines no longer overlap: label and amount on separate small lines inside their columns.
+
 ## v1.18.1
 
 Key rotation now refreshes the Google recovery copy when a session is present, and tells the owner to relink Google when it is not, so recovery never restores a dead key.
