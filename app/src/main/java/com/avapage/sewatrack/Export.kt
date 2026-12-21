@@ -194,7 +194,7 @@ object Export {
         sRowXml(listOf("Total nilai sewa", totalAll), bold = true)
         sRowXml(listOf(""))
         sRowXml(listOf("III. PEMBAGIAN UANG ONGKOS"), bold = true)
-        sRowXml(listOf("Total ongkos terkumpul", ongkosTotal))
+        sRowXml(listOf("Total ongkos ditagihkan", ongkosTotal))
         sRowXml(listOf("    Bagian perusahaan ($ongkosCompanyPercent%)", ongkosCompany))
         sRowXml(listOf("    Bagian driver (${100 - ongkosCompanyPercent}%)", ongkosDriver))
         sRowXml(listOf(""))
@@ -211,8 +211,8 @@ object Export {
             sRowXml(listOf("    $category", list.sumOf { it.amount }))
         }
         sRowXml(listOf("Total pengeluaran", expenseTotal), bold = true)
-        sRowXml(listOf("Bersih dari uang masuk", paidAll - expenseTotal), bold = true)
-        sRowXml(listOf("Bersih dari nilai sewa", totalAll - expenseTotal), bold = true)
+        sRowXml(listOf("Bersih dari uang masuk", paidAll - expenseTotal - ongkosDriver), bold = true)
+        sRowXml(listOf("Bersih dari nilai sewa", totalAll - expenseTotal - ongkosDriver), bold = true)
         sRowXml(listOf(""))
         val fin = financeReport(rentals, expenses, ongkosCompanyPercent,
             depositHeld = if (depositHeld >= 0) depositHeld else rentals.filter { it.status == RentalStatus.KELUAR }.sumOf { it.depositAmount })
@@ -232,22 +232,22 @@ object Export {
         sRowXml(listOf("Margin laba bersih (%)", String.format(java.util.Locale.US, "%.1f", fin.netMarginPercent)))
         sRowXml(listOf(""))
         sRowXml(listOf("VII. ARUS KAS OPERASI"), bold = true)
-        sRowXml(listOf("Penerimaan dari customer", fin.cashReceived))
+        sRowXml(listOf("Penerimaan dari pelanggan", fin.cashReceived))
         sRowXml(listOf("    termasuk DP diterima", fin.dpReceived))
-        sRowXml(listOf("Pembayaran pengeluaran", -fin.expenseTotal))
+        sRowXml(listOf("Pembayaran biaya operasional", -fin.expenseTotal))
         sRowXml(listOf("Bagian driver dari ongkos", -fin.ongkosDriver))
         sRowXml(listOf("Kas bersih dari operasi", fin.cashFromOperations), bold = true)
         sRowXml(listOf(""))
         sRowXml(listOf("VIII. POSISI KEUANGAN RINGKAS"), bold = true)
         sRowXml(listOf("Piutang usaha (sisa tagihan)", fin.receivables))
         sRowXml(listOf("Transaksi belum lunas", fin.unpaidCount))
-        sRowXml(listOf("Deposit customer dipegang (kewajiban)", fin.depositHeld))
+        sRowXml(listOf("Deposit pelanggan dipegang (kewajiban)", fin.depositHeld))
         sRowXml(listOf(""))
         sRowXml(listOf("IX. RASIO DAN INDIKATOR"), bold = true)
         sRowXml(listOf("Margin laba bersih (%)", String.format(java.util.Locale.US, "%.1f", fin.netMarginPercent)))
         sRowXml(listOf("Tingkat penagihan (%)", String.format(java.util.Locale.US, "%.1f", fin.collectionPercent)))
         sRowXml(listOf("Rasio beban terhadap pendapatan (%)", String.format(java.util.Locale.US, "%.1f", fin.expenseRatioPercent)))
-        sRowXml(listOf("Rata rata nilai transaksi", fin.averageTransaction))
+        sRowXml(listOf("Rata-rata nilai transaksi", fin.averageTransaction))
         sRowXml(listOf(""))
         sRowXml(listOf("X. CATATAN"), bold = true)
         sRowXml(listOf("DP yang sudah dibayarkan", rentals.filter { it.dpPaid }.sumOf { it.dpAmount }))
@@ -466,7 +466,7 @@ object Export {
         val prevFin = if (hasPrev) financeReport(
             prevRentals, prevExpenses, ongkosCompanyPercent, depositHeld = 0
         ) else null
-        fun pct0(value: Double) = String.format(java.util.Locale.US, "%.1f%%", value)
+        fun pct0(value: Double) = String.format(java.util.Locale("id", "ID"), "%.1f%%", value)
         section("I", "RINGKASAN EKSEKUTIF")
         row("Total pendapatan", fmtRp(fin0.revenueTotal), isBold = true)
         row(if (fin0.netProfit >= 0) "Laba bersih" else "Rugi bersih",
@@ -477,12 +477,12 @@ object Export {
         row("Tingkat penagihan", pct0(fin0.collectionPercent), indent = 16f)
         if (prevFin != null) {
             fun growth(current: Long, previous: Long): String = when {
-                previous == 0L -> if (current == 0L) "tetap" else "baru"
+                previous == 0L -> if (current == 0L) "-" else "Baru (tanpa pembanding)"
                 else -> {
                     val change = (current - previous) * 100.0 /
                         kotlin.math.abs(previous)
                     (if (change >= 0) "+" else "") +
-                        String.format(java.util.Locale.US, "%.1f%%", change)
+                        String.format(java.util.Locale("id", "ID"), "%.1f%%", change)
                 }
             }
             row("Pendapatan periode sebelumnya", fmtRp(prevFin.revenueTotal), indent = 16f)
@@ -499,6 +499,19 @@ object Export {
         row("Sudah diterima", fmtRp(paid), indent = 16f)
         row("Sisa tagihan (piutang)", fmtRp(sisa), indent = 16f)
         row("Transaksi belum lunas", "${rentals.count { it.sisa > 0 }} transaksi", indent = 16f)
+        val bookingList = rentals.filter { it.status == RentalStatus.BOOKING }
+        if (bookingList.isNotEmpty()) {
+            row("Pesanan belum berjalan (Booking)", fmtRp(bookingList.sumOf { it.total }), indent = 16f)
+            row(
+                "Uang muka pesanan belum berjalan (kewajiban)",
+                fmtRp(bookingList.sumOf { it.paidAmount }), indent = 32f
+            )
+            row(
+                "Sewa sudah berjalan atau selesai",
+                fmtRp(rentals.filter { it.status != RentalStatus.BOOKING }.sumOf { it.total }),
+                indent = 16f
+            )
+        }
 
         section("III", "RINCIAN PEMASUKAN")
         row("Sewa barang", fmtRp(rentals.sumOf { it.subtotal }))
@@ -512,7 +525,7 @@ object Export {
         row("Total nilai sewa", fmtRp(total), isBold = true)
 
         section("IV", "PEMBAGIAN UANG ONGKOS")
-        row("Total ongkos terkumpul", fmtRp(ongkosTotal))
+        row("Total ongkos ditagihkan", fmtRp(ongkosTotal))
         row("Bagian perusahaan ($ongkosCompanyPercent%)", fmtRp(ongkosCompany), indent = 16f)
         row("Bagian driver (${100 - ongkosCompanyPercent}%)", fmtRp(ongkosDriver), indent = 16f)
 
@@ -541,11 +554,11 @@ object Export {
             row(category, fmtRp(list.sumOf { it.amount }), indent = 16f)
         }
         row("Total pengeluaran", fmtRp(expenseTotal), isBold = true)
-        row("Bersih dari uang masuk", fmtRp(paid - expenseTotal), isBold = true)
-        row("Bersih dari nilai sewa", fmtRp(total - expenseTotal), isBold = true)
+        row("Bersih dari uang masuk", fmtRp(paid - expenseTotal - ongkosDriver), isBold = true)
+        row("Bersih dari nilai sewa", fmtRp(total - expenseTotal - ongkosDriver), isBold = true)
 
         val fin = fin0
-        fun pct(value: Double) = String.format(java.util.Locale.US, "%.1f%%", value)
+        fun pct(value: Double) = String.format(java.util.Locale("id", "ID"), "%.1f%%", value)
         section("VII", "LAPORAN LABA RUGI")
         row("Pendapatan sewa barang", fmtRp(fin.revenueRental))
         if (fin.revenueExtension > 0) row("Pendapatan tambah hari", fmtRp(fin.revenueExtension))
@@ -563,32 +576,37 @@ object Export {
         row("Margin laba bersih", pct(fin.netMarginPercent))
 
         section("VIII", "ARUS KAS OPERASI")
-        row("Penerimaan dari customer", fmtRp(fin.cashReceived))
+        row("Penerimaan dari pelanggan", fmtRp(fin.cashReceived))
         row("termasuk DP diterima", fmtRp(fin.dpReceived), indent = 16f)
-        row("Pembayaran pengeluaran", "(" + fmtRp(fin.expenseTotal) + ")")
+        row("Pembayaran biaya operasional", "(" + fmtRp(fin.expenseTotal) + ")")
         row("Bagian driver dari ongkos", "(" + fmtRp(fin.ongkosDriver) + ")")
         row("Kas bersih dari operasi", fmtRp(fin.cashFromOperations), isBold = true)
 
         section("IX", "POSISI KEUANGAN RINGKAS")
         row("Piutang usaha (sisa tagihan)", fmtRp(fin.receivables))
         row("Transaksi belum lunas", "${fin.unpaidCount} transaksi", indent = 16f)
-        row("Deposit customer dipegang (kewajiban)", fmtRp(fin.depositHeld))
+        row("Deposit pelanggan dipegang (kewajiban)", fmtRp(fin.depositHeld))
+        row(
+            "Uang muka pesanan belum berjalan (kewajiban)",
+            fmtRp(rentals.filter { it.status == RentalStatus.BOOKING }.sumOf { it.paidAmount })
+        )
+        row("Bagian driver dari ongkos ditagihkan", fmtRp(fin.ongkosDriver))
 
         section("X", "RASIO DAN INDIKATOR")
         row("Margin laba bersih", pct(fin.netMarginPercent))
         row("Tingkat penagihan", pct(fin.collectionPercent))
         row("Rasio beban terhadap pendapatan", pct(fin.expenseRatioPercent))
-        row("Rata rata nilai transaksi", fmtRp(fin.averageTransaction))
+        row("Rata-rata nilai transaksi", fmtRp(fin.averageTransaction))
 
         section("XI", "CATATAN")
-        row("DP yang sudah dibayarkan", fmtRp(rentals.filter { it.dpPaid }.sumOf { it.dpAmount }))
+        row("Uang muka (DP) tercatat diterima", fmtRp(rentals.filter { it.dpPaid }.sumOf { minOf(it.dpAmount, it.paidAmount) }))
         row(
             "Deposit sedang dipegang",
             fmtRp(rentals.filter { it.status == RentalStatus.KELUAR }.sumOf { it.depositAmount })
         )
         ensure(30f)
         canvas.drawText(
-            "Deposit adalah titipan customer dan tidak dihitung sebagai pemasukan",
+            "Deposit adalah titipan pelanggan dan tidak dihitung sebagai pemasukan",
             left, y, small
         ); y += 13f
         canvas.drawText("karena wajib dikembalikan saat barang kembali.", left, y, small); y += 24f
@@ -602,7 +620,7 @@ object Export {
         canvas.drawLine(left, y, right, y, rulePaint); y += 20f
         // Fixed table columns that exactly fill the text width, Word style:
         // every cell wraps inside its own column, amounts right aligned.
-        val colWidths = listOf(78f, 84f, 145f, 80f, 80f)
+        val colWidths = listOf(86f, 84f, 137f, 80f, 80f)
         val colX = mutableListOf<Float>()
         var acc = left
         for (w in colWidths) { colX.add(acc); acc += w }
@@ -610,7 +628,7 @@ object Export {
         val lineHeight = 15f
         fun tableHeader() {
             val top = y - 14f
-            val headers = listOf("Kode", "Customer", "Barang", "Total", "Sisa")
+            val headers = listOf("Kode", "Pelanggan", "Barang", "Total", "Sisa")
             headers.forEachIndexed { i, h ->
                 if (i >= 3) {
                     canvas.drawText(h, colX[i] + colWidths[i] - cellPad, y, amountBold)
@@ -635,7 +653,7 @@ object Export {
                 ) +
                 wrap("${r.method.label} • ${r.status.label}", ink, colWidths[1] - cellPad * 2)
             val barangLines = wrap(r.itemsDetailSummary(), ink, colWidths[2] - cellPad * 2)
-            val rowLines = maxOf(kodeLines.size, customerLines.size, barangLines.size)
+            val rowLines = maxOf(kodeLines.size, customerLines.size, barangLines.size, 2)
             val rowHeight = rowLines * lineHeight + 8f
             if (y + rowHeight > pageHeight - 56f) { newPage(); tableHeader() }
             val rowTop = y - 12f
@@ -649,7 +667,9 @@ object Export {
                 canvas.drawText(line, colX[2] + cellPad, y + i * lineHeight, ink)
             }
             canvas.drawText(fmtRp(r.total), colX[3] + colWidths[3] - cellPad, y, amountPaint)
+            canvas.drawText("ongkos " + fmtRp(r.ongkos), colX[3] + colWidths[3] - cellPad, y + lineHeight, amountPaint)
             canvas.drawText(fmtRp(r.sisa), right - cellPad, y, amountPaint)
+            canvas.drawText("dibayar " + fmtRp(r.paidAmount), right - cellPad, y + lineHeight, amountPaint)
             y += rowHeight
             val rowBottom = y - 4f
             canvas.drawLine(left, rowBottom, right, rowBottom, linePaint)

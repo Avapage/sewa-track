@@ -566,7 +566,7 @@ fun financeReport(
         netProfit = revenue - driver - expenseTotal,
         cashReceived = cash,
         receivables = rentals.sumOf { it.sisa },
-        dpReceived = rentals.filter { it.dpPaid }.sumOf { it.dpAmount },
+        dpReceived = rentals.filter { it.dpPaid }.sumOf { minOf(it.dpAmount, it.paidAmount) },
         depositHeld = depositHeld,
         cashFromOperations = cash - expenseTotal - driver,
         transactionCount = rentals.size,

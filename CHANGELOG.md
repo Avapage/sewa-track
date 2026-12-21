@@ -2,6 +2,10 @@
 
 Every SewaTrack release, newest first. Release notes on GitHub mirror this file.
 
+## v1.18.0
+
+Financial report template corrections from review: Bersih rows now subtract the driver share, ongkos relabelled as billed, growth shows Baru (tanpa pembanding), Indonesian decimal commas, pelanggan wording, DP capped at amount actually paid, booking not yet started separated with its down payment as a liability in summary and financial position, appendix code column widened with ongkos and dibayar per transaction.
+
 ## v1.17.2
 
 Downloaded report dialog gains a Buka option next to Kirim, opening the file in the phone viewer.
