@@ -588,6 +588,20 @@ async function linkEmail(env, body) {
   return json({ ok: true, recovery });
 }
 
+// Delete a workspace and every record in it. Master key only.
+async function deleteWorkspace(env, body) {
+  const workspace = await authenticateMaster(env, body.code, body.syncKey);
+  if (!workspace) return fail(401, "invalid code or syncKey");
+  if (body.confirm !== "HAPUS") return fail(400, "confirm must be HAPUS");
+  for (const table of ["records", "member_tokens", "invites", "users"]) {
+    await env.DB.prepare(`DELETE FROM ${table} WHERE code = ?`)
+      .bind(workspace.code).run().catch(() => {});
+  }
+  await env.DB.prepare("DELETE FROM workspaces WHERE code = ?")
+    .bind(workspace.code).run();
+  return json({ ok: true, deleted: workspace.code });
+}
+
 async function recover(env, body) {
   const email = validEmail(body.email) ? body.email.trim().toLowerCase() : "";
   const recovery = typeof body.recovery === "string" ? body.recovery.trim().toUpperCase() : "";
@@ -728,6 +742,7 @@ if (handoff && token) {
         "/v1/signin": signin,
         "/v1/link-email": linkEmail,
         "/v1/recover": recover,
+        "/v1/delete-workspace": deleteWorkspace,
       };
       const handler = routes[url.pathname];
       if (!handler) return fail(404, "not found");

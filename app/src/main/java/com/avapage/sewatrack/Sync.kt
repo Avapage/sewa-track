@@ -146,6 +146,16 @@ object Sync {
         return res.getString("syncKey")
     }
 
+    fun deleteWorkspace(data: AppData) {
+        post(
+            "/v1/delete-workspace",
+            JSONObject()
+                .put("code", data.settings.workspaceCode)
+                .put("syncKey", data.settings.syncKey)
+                .put("confirm", "HAPUS")
+        )
+    }
+
     fun syncNow(state: AppState): String {
         // Merge into the latest local state, not the snapshot from before
         // the network round, so edits made while syncing are never lost.

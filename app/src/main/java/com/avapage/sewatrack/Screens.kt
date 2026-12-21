@@ -1369,6 +1369,7 @@ fun SettingsScreen(state: AppState, onBack: (() -> Unit)? = null) {
     var showSetPinDialog by remember { mutableStateOf(false) }
     var editingMember by remember { mutableStateOf<Member?>(null) }
     var showRotateDialog by remember { mutableStateOf(false) }
+    var showDeleteDialog by remember { mutableStateOf(false) }
     var inviteCode by remember { mutableStateOf("") }
     var linkEmail by remember { mutableStateOf("") }
     var linkPassword by remember { mutableStateOf("") }
@@ -2000,11 +2001,39 @@ fun SettingsScreen(state: AppState, onBack: (() -> Unit)? = null) {
                     GhostButton("Ganti kunci sinkron (putuskan HP lama)", Palette.Red) {
                         showRotateDialog = true
                     }
+                    GhostButton("Hapus data usaha dari server", Palette.Red) {
+                        showDeleteDialog = true
+                    }
                 }
                 if (message.isNotBlank()) {
                     Text(message, style = MaterialTheme.typography.bodyMedium, color = Palette.Green)
                 }
 
+                }
+                SectionTitle("Legal")
+                LedgerCard {
+                    Column {
+                        GhostButton("Kebijakan privasi") {
+                            context.startActivity(
+                                android.content.Intent(
+                                    android.content.Intent.ACTION_VIEW,
+                                    android.net.Uri.parse(
+                                        "https://github.com/Avapage/sewa-track/blob/main/PRIVACY.md"
+                                    )
+                                )
+                            )
+                        }
+                        GhostButton("Syarat penggunaan") {
+                            context.startActivity(
+                                android.content.Intent(
+                                    android.content.Intent.ACTION_VIEW,
+                                    android.net.Uri.parse(
+                                        "https://github.com/Avapage/sewa-track/blob/main/TERMS.md"
+                                    )
+                                )
+                            )
+                        }
+                    }
                 }
                 SectionTitle("Update aplikasi")
                 LedgerCard {
@@ -2209,6 +2238,40 @@ fun SettingsScreen(state: AppState, onBack: (() -> Unit)? = null) {
                     )
                 }
 
+                if (showDeleteDialog) {
+                    AlertDialog(
+                        onDismissRequest = { showDeleteDialog = false },
+                        title = { Text("Hapus data usaha?") },
+                        text = {
+                            Text(
+                                "Workspace dan semua datanya dihapus permanen dari server sinkron. " +
+                                    "HP lain terputus. Data lokal di HP ini tetap ada sampai app dihapus. " +
+                                    "Tidak bisa dibatalkan."
+                            )
+                        },
+                        confirmButton = {
+                            TextButton(onClick = {
+                                showDeleteDialog = false
+                                scope.launch {
+                                    try {
+                                        withContext(Dispatchers.IO) { Sync.deleteWorkspace(data) }
+                                        state.update { d ->
+                                            d.copy(settings = d.settings.copy(
+                                                workspaceCode = "", syncKey = ""
+                                            ))
+                                        }
+                                        message = "Data usaha dihapus dari server."
+                                    } catch (e: Exception) {
+                                        message = "Gagal menghapus: ${e.message}"
+                                    }
+                                }
+                            }) { Text("Ya, hapus permanen", color = Palette.Red) }
+                        },
+                        dismissButton = {
+                            TextButton(onClick = { showDeleteDialog = false }) { Text("Batal") }
+                        }
+                    )
+                }
                 if (showSignOutDialog) {
                     AlertDialog(
                         onDismissRequest = { showSignOutDialog = false },
