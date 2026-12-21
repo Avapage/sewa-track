@@ -29,6 +29,26 @@ object Export {
         })
     }
 
+    /** Save a generated report into the phone Downloads folder. */
+    fun saveToDownloads(context: Context, file: File, mime: String): String {
+        val values = android.content.ContentValues().apply {
+            put(android.provider.MediaStore.Downloads.DISPLAY_NAME, file.name)
+            put(android.provider.MediaStore.Downloads.MIME_TYPE, mime)
+            put(android.provider.MediaStore.Downloads.IS_PENDING, 1)
+        }
+        val resolver = context.contentResolver
+        val uri = resolver.insert(
+            android.provider.MediaStore.Downloads.EXTERNAL_CONTENT_URI, values
+        ) ?: throw IllegalStateException("Tidak bisa menulis ke folder Download")
+        resolver.openOutputStream(uri)?.use { out ->
+            file.inputStream().use { it.copyTo(out) }
+        } ?: throw IllegalStateException("Tidak bisa menulis ke folder Download")
+        values.clear()
+        values.put(android.provider.MediaStore.Downloads.IS_PENDING, 0)
+        resolver.update(uri, values, null, null)
+        return file.name
+    }
+
     private fun exportDir(context: Context): File =
         File(context.cacheDir, "exports").apply { mkdirs() }
 

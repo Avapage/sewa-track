@@ -1172,46 +1172,57 @@ fun LaporanScreen(state: AppState, onOpenRental: (String) -> Unit) {
             title = { Text("Export laporan $label") },
             text = {
                 Column {
-                    Text("${rentals.size} transaksi, total ${fmtRp(total)}, sisa ${fmtRp(sisa)}. Mau format apa?")
+                    Text("${rentals.size} transaksi, total ${fmtRp(total)}, sisa ${fmtRp(sisa)}. Download dulu ke folder Download, kirim belakangan kalau mau.")
                     Spacer(Modifier.height(12.dp))
-                    PrimaryButton("Preview PDF dulu") {
+                    PrimaryButton("Download PDF") {
+                        exportChoice = false
+                        val file = Export.writePdf(context, data.settings.businessName, label, rentals, companyPercent, expenses, prevRentals, prevExpenses, prevRange != null, depositHeld)
+                        Export.saveToDownloads(context, file, "application/pdf")
+                        downloaded = file to "application/pdf"
+                    }
+                    Spacer(Modifier.height(8.dp))
+                    GhostButton("Download Excel (.xlsx)") {
+                        exportChoice = false
+                        val file = Export.writeExcel(context, data.settings.businessName, label, rentals, companyPercent, expenses, depositHeld)
+                        Export.saveToDownloads(
+                            context, file,
+                            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+                        )
+                        downloaded = file to
+                            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+                    }
+                    Spacer(Modifier.height(8.dp))
+                    GhostButton("Preview PDF dulu") {
                         exportChoice = false
                         previewFile = Export.writePdf(
                             context, data.settings.businessName, label, rentals, companyPercent, expenses,
                             prevRentals, prevExpenses, prevRange != null, depositHeld
                         )
                     }
-                    Text(
-                        "Lihat tampilannya dulu di aplikasi, kirim belakangan kalau sudah pas.",
-                        style = MaterialTheme.typography.bodySmall, color = Palette.Muted,
-                        modifier = Modifier.padding(top = 8.dp)
-                    )
                 }
             },
-            confirmButton = {
-                TextButton(onClick = {
-                    exportChoice = false
-                    val file = Export.writeExcel(context, data.settings.businessName, label, rentals, companyPercent, expenses, depositHeld)
-                    Export.shareFile(
-                        context, file,
-                        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-                        "Laporan keuangan Excel"
-                    )
-                }) { Text("Excel (.xlsx)") }
-            },
+            confirmButton = {},
             dismissButton = {
-                Row {
-                    TextButton(onClick = {
-                        exportChoice = false
-                        val file = Export.writePdf(context, data.settings.businessName, label, rentals, companyPercent, expenses, prevRentals, prevExpenses, prevRange != null, depositHeld)
-                        Export.shareFile(context, file, "application/pdf", "Laporan keuangan PDF")
-                    }) { Text("PDF") }
-                    TextButton(onClick = { exportChoice = false }) { Text("Batal") }
-                }
+                TextButton(onClick = { exportChoice = false }) { Text("Batal") }
             }
         )
     }
-
+    downloaded?.let { (file, mime) ->
+        AlertDialog(
+            onDismissRequest = { downloaded = null },
+            title = { Text("Sudah terdownload") },
+            text = { Text("${file.name} tersimpan di folder Download. Mau sekalian dikirim?") },
+            confirmButton = {
+                TextButton(onClick = {
+                    downloaded = null
+                    Export.shareFile(context, file, mime, "Laporan keuangan")
+                }) { Text("Kirim") }
+            },
+            dismissButton = {
+                TextButton(onClick = { downloaded = null }) { Text("Nanti saja") }
+            }
+        )
+    }
     previewFile?.let { file ->
         PdfPreviewDialog(
             file = file,
