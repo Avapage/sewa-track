@@ -499,23 +499,23 @@ fun SewaListScreen(state: AppState, onOpenRental: (String) -> Unit, onNewRental:
     val batalList = remember(data) { data.liveRentals.filter { it.status == RentalStatus.BATAL } }
     val filterCounts = remember(data) {
         listOf(
-            data.liveRentals.size,
             data.liveRentals.count { it.status == RentalStatus.BOOKING },
             data.liveRentals.count { it.status == RentalStatus.KELUAR },
             data.liveRentals.count { it.isOverdue() },
             data.liveRentals.count { it.sisa > 0 && it.status != RentalStatus.BATAL },
-            data.liveRentals.count { it.status == RentalStatus.SELESAI }
+            data.liveRentals.count { it.status == RentalStatus.SELESAI },
+            data.liveRentals.size
         )
     }
-    val filters = listOf("Semua", "Booking", "Disewa", "Telat", "Belum lunas", "Selesai")
+    val filters = listOf("Booking", "Disewa", "Telat", "Belum lunas", "Selesai", "Semua")
         .mapIndexed { i, label -> "$label ${filterCounts[i]}" }
     val rentals = remember(data, query, filter) { data.liveRentals.filter { r ->
         val matchFilter = when (filter) {
-            1 -> r.status == RentalStatus.BOOKING
-            2 -> r.status == RentalStatus.KELUAR
-            3 -> r.isOverdue()
-            4 -> r.sisa > 0 && r.status != RentalStatus.BATAL
-            5 -> r.status == RentalStatus.SELESAI
+            0 -> r.status == RentalStatus.BOOKING
+            1 -> r.status == RentalStatus.KELUAR
+            2 -> r.isOverdue()
+            3 -> r.sisa > 0 && r.status != RentalStatus.BATAL
+            4 -> r.status == RentalStatus.SELESAI
             else -> true
         }
         val matchQuery = query.isBlank() ||
@@ -981,6 +981,7 @@ fun LaporanScreen(state: AppState, onOpenRental: (String) -> Unit) {
     val data = state.data
     var period by remember { mutableStateOf(1) }
     var exportChoice by remember { mutableStateOf(false) }
+    var downloaded by remember { mutableStateOf<Pair<java.io.File, String>?>(null) }
     var previewFile by remember { mutableStateOf<java.io.File?>(null) }
     val t = today()
     val (label, fromDay) = when (period) {
