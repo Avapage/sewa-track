@@ -2172,7 +2172,31 @@ fun SettingsScreen(state: AppState, onBack: (() -> Unit)? = null) {
                                         state.update { d ->
                                             d.copy(settings = d.settings.copy(syncKey = newKey))
                                         }
-                                        message = "Kunci sinkron diganti. Salin kode gabung baru untuk HP lain."
+                                        // Keep the Google recovery copy in step, or a
+                                        // future Google sign-in would restore the dead key.
+                                        var recoveryNote = ""
+                                        if (state.supabaseToken.isNotBlank()) {
+                                            runCatching {
+                                                withContext(Dispatchers.IO) {
+                                                    Supabase.saveWorkspace(
+                                                        Supabase.Session(
+                                                            state.supabaseToken,
+                                                            data.settings.accountEmail
+                                                        ),
+                                                        data.settings.workspaceCode, newKey,
+                                                        data.settings.businessName
+                                                    )
+                                                }
+                                            }.onFailure {
+                                                recoveryNote =
+                                                    " Hubungkan ulang Google di kartu akun agar salinan pemulihan ikut kunci baru."
+                                            }
+                                        } else if (data.settings.googleConnected) {
+                                            recoveryNote =
+                                                " Hubungkan ulang Google di kartu akun agar salinan pemulihan ikut kunci baru."
+                                        }
+                                        message = "Kunci sinkron diganti, kode usaha tetap sama. " +
+                                            "HP lain dengan kunci lama terputus.$recoveryNote"
                                     } catch (e: Exception) {
                                         message = "Gagal mengganti kunci: ${e.message}"
                                     } finally { busy = false }

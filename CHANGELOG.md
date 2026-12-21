@@ -2,6 +2,10 @@
 
 Every SewaTrack release, newest first. Release notes on GitHub mirror this file.
 
+## v1.18.1
+
+Key rotation now refreshes the Google recovery copy when a session is present, and tells the owner to relink Google when it is not, so recovery never restores a dead key.
+
 ## v1.18.0
 
 Financial report template corrections from review: Bersih rows now subtract the driver share, ongkos relabelled as billed, growth shows Baru (tanpa pembanding), Indonesian decimal commas, pelanggan wording, DP capped at amount actually paid, booking not yet started separated with its down payment as a liability in summary and financial position, appendix code column widened with ongkos and dibayar per transaction.
