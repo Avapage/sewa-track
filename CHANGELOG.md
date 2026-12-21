@@ -2,6 +2,10 @@
 
 Every SewaTrack release, newest first. Release notes on GitHub mirror this file.
 
+## v1.20.1
+
+Activity log syncs across phones as its own record kind, merged by id, newest first, tested live.
+
 ## v1.20.0
 
 Activity log: every rental, expense, and item change on this phone is recorded with who and when, newest first, owner only under Lainnya. Capped at 500 entries, kept local.

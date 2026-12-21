@@ -3,7 +3,7 @@
 // tombstones (deleted=true) propagate deletes. The server stores only a
 // SHA-256 hash of each workspace sync key, never the key itself.
 
-const KINDS = new Set(["item", "customer", "rental", "expense", "member", "settings"]);
+const KINDS = new Set(["item", "customer", "rental", "expense", "member", "settings", "activity"]);
 const MAX_RECORDS_PER_CALL = 2000;
 const MAX_DATA_BYTES = 64 * 1024; // per record
 const MAX_BODY_BYTES = 8 * 1024 * 1024;
@@ -184,7 +184,7 @@ async function createWorkspace(env, body) {
 
 function validateRecord(rec) {
   if (!rec || typeof rec !== "object" || Array.isArray(rec)) return "record must be an object";
-  if (!KINDS.has(rec.kind)) return "kind must be one of item|customer|rental|expense|member|settings";
+  if (!KINDS.has(rec.kind)) return "kind must be one of item|customer|rental|expense|member|settings|activity";
   if (typeof rec.id !== "string" || rec.id.length < 1 || rec.id.length > 128) {
     return "id must be a string of 1 to 128 characters";
   }

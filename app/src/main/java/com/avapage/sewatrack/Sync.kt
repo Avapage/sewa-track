@@ -66,6 +66,13 @@ object Sync {
         data.rentals.forEach { add("rental", it.id, it.updatedAt, it.deleted, Json.rentalToJson(it)) }
         data.expenses.forEach { add("expense", it.id, it.updatedAt, it.deleted, Json.expenseToJson(it)) }
         data.members.forEach { add("member", it.id, it.updatedAt, it.deleted, Json.memberToJson(it)) }
+        data.activity.take(200).forEach {
+            add(
+                "activity", it.id, it.at, false,
+                JSONObject().put("id", it.id).put("at", it.at)
+                    .put("actor", it.actor).put("text", it.text)
+            )
+        }
         return arr
     }
 
@@ -228,6 +235,20 @@ object Sync {
                     if (local == null) data = data.copy(members = data.members + member)
                     else if (member.updatedAt > local.updatedAt)
                         data = data.copy(members = data.members.map { if (it.id == member.id) member else it })
+                }
+                "activity" -> {
+                    val entry = ActivityEntry(
+                        id = payload.optString("id", newId()),
+                        at = payload.optLong("at"),
+                        actor = payload.optString("actor"),
+                        text = payload.optString("text")
+                    )
+                    if (data.activity.none { it.id == entry.id }) {
+                        data = data.copy(
+                            activity = (data.activity + entry)
+                                .sortedByDescending { it.at }.take(500)
+                        )
+                    }
                 }
                 "rental" -> {
                     val rental = Json.rentalFromJson(payload)
