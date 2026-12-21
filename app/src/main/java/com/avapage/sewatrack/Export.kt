@@ -29,6 +29,18 @@ object Export {
         })
     }
 
+    fun openFile(context: Context, file: File, mime: String) {
+        val uri = FileProvider.getUriForFile(context, "com.avapage.sewatrack.files", file)
+        val intent = Intent(Intent.ACTION_VIEW).apply {
+            setDataAndType(uri, mime)
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        context.startActivity(Intent.createChooser(intent, "Buka laporan").apply {
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        })
+    }
+
     /** Save a generated report into the phone Downloads folder. */
     fun saveToDownloads(context: Context, file: File, mime: String): String {
         val values = android.content.ContentValues().apply {

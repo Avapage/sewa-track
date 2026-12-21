@@ -2,6 +2,10 @@
 
 Every SewaTrack release, newest first. Release notes on GitHub mirror this file.
 
+## v1.17.2
+
+Downloaded report dialog gains a Buka option next to Kirim, opening the file in the phone viewer.
+
 ## v1.17.1
 
 Roadmap batch: hairline card borders, tabular numerals across the whole type scale, thin stock utilization bar on inventory rows, haptic tick on primary actions.

@@ -1234,10 +1234,16 @@ fun LaporanScreen(state: AppState, onOpenRental: (String) -> Unit) {
             title = { Text("Sudah terdownload") },
             text = { Text("${file.name} tersimpan di folder Download. Mau sekalian dikirim?") },
             confirmButton = {
-                TextButton(onClick = {
-                    downloaded = null
-                    Export.shareFile(context, file, mime, "Laporan keuangan")
-                }) { Text("Kirim") }
+                Row {
+                    TextButton(onClick = {
+                        downloaded = null
+                        Export.openFile(context, file, mime)
+                    }) { Text("Buka") }
+                    TextButton(onClick = {
+                        downloaded = null
+                        Export.shareFile(context, file, mime, "Laporan keuangan")
+                    }) { Text("Kirim") }
+                }
             },
             dismissButton = {
                 TextButton(onClick = { downloaded = null }) { Text("Nanti saja") }
