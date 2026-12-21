@@ -19,6 +19,8 @@ import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -342,6 +344,7 @@ fun AppRoot(state: AppState) {
         return
     }
 
+    Lang.current = state.data.settings.language
     val mainRoutes = listOf(Route.HariIni, Route.Jadwal, Route.Sewa, Route.Pengeluaran, Route.Barang, Route.Lainnya)
     val showChrome = route in mainRoutes || route == Route.Customer ||
         route == Route.Laporan || route == Route.Pengaturan
@@ -400,12 +403,12 @@ fun AppRoot(state: AppState) {
             if (showChrome) {
                 NavigationBar(containerColor = Palette.Card, tonalElevation = 0.dp) {
                     val items = listOf(
-                        Triple(Route.HariIni, Icons.Filled.Home, "Hari Ini"),
-                        Triple(Route.Jadwal, Icons.Filled.CalendarMonth, "Jadwal"),
-                        Triple(Route.Sewa, Icons.Filled.ReceiptLong, "Sewa"),
-                        Triple(Route.Pengeluaran, Icons.Filled.BarChart, "Keluar"),
-                        Triple(Route.Barang, Icons.Filled.Inventory2, "Barang"),
-                        Triple(Route.Lainnya, Icons.Filled.MoreHoriz, "Lainnya")
+                        Triple(Route.HariIni, Icons.Filled.Home, Lang.t("Hari Ini", "Today")),
+                        Triple(Route.Jadwal, Icons.Filled.CalendarMonth, Lang.t("Jadwal", "Schedule")),
+                        Triple(Route.Sewa, Icons.Filled.ReceiptLong, Lang.t("Sewa", "Rentals")),
+                        Triple(Route.Pengeluaran, Icons.Filled.BarChart, Lang.t("Keluar", "Expenses")),
+                        Triple(Route.Barang, Icons.Filled.Inventory2, Lang.t("Barang", "Inventory")),
+                        Triple(Route.Lainnya, Icons.Filled.MoreHoriz, Lang.t("Lainnya", "More"))
                     )
                     val telatCount = state.data.liveRentals.count { it.isOverdue() }
                     val todayCount = state.data.liveRentals.count {
@@ -637,29 +640,29 @@ fun LainnyaScreen(
     val data = state.data
     LazyColumn(Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
         item {
-            TopBar("Lainnya", data.settings.businessName)
+            TopBar(Lang.t("Lainnya", "More"), data.settings.businessName)
             Column {
                 MenuRow(
-                    Icons.Filled.People, "Customer",
+                    Icons.Filled.People, Lang.t("Customer", "Customers"),
                     "${data.liveCustomers.size} customer, riwayat dan sisa tagihan", onCustomer
                 )
                 Spacer(Modifier.height(10.dp))
                 if (data.settings.role == Role.OWNER) {
                     MenuRow(
-                        Icons.Filled.BarChart, "Laporan keuangan",
+                        Icons.Filled.BarChart, Lang.t("Laporan keuangan", "Financial reports"),
                         "Pemasukan, sisa, ongkos, export Excel atau PDF", onLaporan
                     )
                     Spacer(Modifier.height(10.dp))
                 }
                 if (data.settings.role == Role.OWNER) {
                     MenuRow(
-                        Icons.Filled.BarChart, "Log aktivitas",
+                        Icons.Filled.BarChart, Lang.t("Log aktivitas", "Activity log"),
                         "${data.activity.size} catatan perubahan di HP ini", onAktivitas
                     )
                     Spacer(Modifier.height(10.dp))
                 }
                 MenuRow(
-                    Icons.Filled.Settings, "Pengaturan",
+                    Icons.Filled.Settings, Lang.t("Pengaturan", "Settings"),
                     "${data.settings.role.label} · Notifikasi · Sinkron",
                     onPengaturan
                 )
@@ -905,6 +908,30 @@ fun Onboarding(state: AppState) {
 
                 when (screen) {
                     0 -> {
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            listOf("id" to "Indonesia", "en" to "English").forEach { (code, label) ->
+                                val active = state.data.settings.language == code
+                                Box(
+                                    Modifier.weight(1f).clip(RoundedCornerShape(12.dp))
+                                        .background(if (active) Palette.Green else Palette.Card)
+                                        .border(1.dp, Palette.Line, RoundedCornerShape(12.dp))
+                                        .clickable {
+                                            state.update { d ->
+                                                d.copy(settings = d.settings.copy(language = code))
+                                            }
+                                        }
+                                        .padding(vertical = 11.dp),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text(
+                                        label,
+                                        style = MaterialTheme.typography.labelLarge,
+                                        color = if (active) Color.White else Palette.Ink
+                                    )
+                                }
+                            }
+                        }
+                        Spacer(Modifier.height(16.dp))
                         if (Supabase.configured) {
                             PrimaryButton("Sign in with Google", enabled = !busy) {
                                 if (memberName.isBlank()) memberName = "Owner"

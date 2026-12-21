@@ -2,6 +2,10 @@
 
 Every SewaTrack release, newest first. Release notes on GitHub mirror this file.
 
+## v1.21.0
+
+English and Indonesian language choice on onboarding and in Settings. Tabs and main menus translate; deeper screens follow in later releases.
+
 ## v1.20.1
 
 Activity log syncs across phones as its own record kind, merged by id, newest first, tested live.

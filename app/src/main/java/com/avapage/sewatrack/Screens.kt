@@ -2010,6 +2010,32 @@ fun SettingsScreen(state: AppState, onBack: (() -> Unit)? = null) {
                 }
 
                 }
+                SectionTitle(Lang.t("Bahasa", "Language"))
+                LedgerCard {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        listOf("id" to "Indonesia", "en" to "English").forEach { (code, label) ->
+                            val active = data.settings.language == code
+                            Box(
+                                Modifier.weight(1f).clip(RoundedCornerShape(12.dp))
+                                    .background(if (active) Palette.Green else Palette.Card)
+                                    .border(1.dp, Palette.Line, RoundedCornerShape(12.dp))
+                                    .clickable {
+                                        state.update { d ->
+                                            d.copy(settings = d.settings.copy(language = code))
+                                        }
+                                    }
+                                    .padding(vertical = 11.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    label,
+                                    style = MaterialTheme.typography.labelLarge,
+                                    color = if (active) Color.White else Palette.Ink
+                                )
+                            }
+                        }
+                    }
+                }
                 SectionTitle("Legal")
                 LedgerCard {
                     Column {

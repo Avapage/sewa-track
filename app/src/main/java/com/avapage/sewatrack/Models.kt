@@ -59,7 +59,8 @@ data class Settings(
     val syncKey: String = "",
     val lastSyncAt: Long = 0L,
     val syncCursor: Long = 0L,
-    val updatedAt: Long = 0L
+    val updatedAt: Long = 0L,
+    val language: String = "id"
 )
 
 data class Item(
