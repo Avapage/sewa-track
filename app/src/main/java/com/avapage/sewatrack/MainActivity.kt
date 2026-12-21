@@ -104,6 +104,11 @@ class MainActivity : ComponentActivity() {
     private fun handleAuthIntent(intent: android.content.Intent?, state: AppState) {
         val data = intent?.data ?: return
         if (data.scheme != "sewatrack" || data.host != "auth-callback") return
+        // Only accept auth callbacks for a flow this phone started. A random
+        // app or page must not hand this workspace to another account.
+        val st = state.data.settings
+        if (st.pendingLegacyCode.isBlank() && st.pendingGoogleHandoff.isBlank() &&
+            st.pendingPkceVerifier.isBlank()) return
         val code = data.getQueryParameter("code")
         if (!code.isNullOrBlank()) {
             state.supabaseCode = code

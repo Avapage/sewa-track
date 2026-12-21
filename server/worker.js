@@ -121,6 +121,21 @@ async function authenticate(env, code, syncKey) {
   return null;
 }
 
+// Master key only: invite creation and key rotation are owner actions.
+// A member token must never mint invites or lock the owner out.
+async function authenticateMaster(env, code, syncKey) {
+  if (typeof code !== "string" || typeof syncKey !== "string") return null;
+  const cleanCode = code.trim().toUpperCase();
+  if (!/^[A-Z2-9]{8}$/.test(cleanCode)) return null;
+  if (syncKey.length < 16 || syncKey.length > 256) return null;
+  const row = await env.DB.prepare(
+    "SELECT code, key_hash, business_name FROM workspaces WHERE code = ?"
+  ).bind(cleanCode).first();
+  if (!row) return null;
+  const hash = await sha256Hex(syncKey);
+  return timingSafeEqual(hash, row.key_hash) ? row : null;
+}
+
 async function createWorkspace(env, body) {
   const businessName = typeof body.businessName === "string" ? body.businessName.trim() : "";
   if (!businessName || businessName.length > 120) {
@@ -289,7 +304,7 @@ async function ensureInviteTables(env) {
 }
 
 async function createInvite(env, body) {
-  const workspace = await authenticate(env, body.code, body.syncKey);
+  const workspace = await authenticateMaster(env, body.code, body.syncKey);
   if (!workspace) return fail(401, "invalid code or syncKey");
   await ensureInviteTables(env);
   const invite = randomCode();
@@ -493,7 +508,7 @@ async function recover(env, body) {
 }
 
 async function rotate(env, body) {
-  const workspace = await authenticate(env, body.code, body.syncKey);
+  const workspace = await authenticateMaster(env, body.code, body.syncKey);
   if (!workspace) return fail(401, "invalid code or syncKey");
   const syncKey = randomSyncKey();
   await env.DB.prepare("UPDATE workspaces SET key_hash = ? WHERE code = ?")
