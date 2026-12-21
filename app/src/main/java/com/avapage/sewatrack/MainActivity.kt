@@ -30,6 +30,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -83,6 +84,7 @@ sealed interface Route {
     data object Customer : Route
     data object Laporan : Route
     data object Pengaturan : Route
+    data object Aktivitas : Route
     data object NewRental : Route
     data object NewItem : Route
     data object NewCustomer : Route
@@ -154,7 +156,7 @@ private fun routeDepth(route: Route): Int = when (route) {
     Route.Pengeluaran -> 3
     Route.Barang -> 4
     Route.Lainnya -> 5
-    Route.Customer, Route.Laporan, Route.Pengaturan -> 6
+    Route.Customer, Route.Laporan, Route.Pengaturan, Route.Aktivitas -> 6
     is Route.RentalDetail -> 7
     Route.NewRental, Route.NewItem, Route.NewCustomer,
     is Route.EditRental, is Route.EditItem, is Route.EditCustomer -> 8
@@ -483,7 +485,8 @@ fun AppRoot(state: AppState) {
                     state,
                     onCustomer = { route = Route.Customer },
                     onLaporan = { route = Route.Laporan },
-                    onPengaturan = { route = Route.Pengaturan }
+                    onPengaturan = { route = Route.Pengaturan },
+                    onAktivitas = { route = Route.Aktivitas }
                 )
                 Route.Customer -> CustomerScreen(
                     state,
@@ -496,6 +499,7 @@ fun AppRoot(state: AppState) {
                 else LainnyaScreen(state, onCustomer = { route = Route.Customer },
                     onLaporan = { route = Route.Laporan }, onPengaturan = { route = Route.Pengaturan })
                 Route.Pengaturan -> SettingsScreen(state)
+                Route.Aktivitas -> AktivitasScreen(state)
                 Route.NewRental -> RentalForm(
                     state, null,
                     onBack = { route = Route.Sewa },
@@ -595,8 +599,40 @@ fun AppRoot(state: AppState) {
 }
 
 @Composable
+fun AktivitasScreen(state: AppState) {
+    val data = state.data
+    LazyColumn(
+        Modifier.fillMaxSize().padding(horizontal = 16.dp),
+        contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = 88.dp)
+    ) {
+        item {
+            TopBar("Log aktivitas", "Perubahan tercatat di HP ini, terbaru dulu")
+            if (data.activity.isEmpty()) {
+                EmptyState(
+                    "Belum ada catatan",
+                    "Buat atau ubah sewa, pengeluaran, dan barang. Setiap perubahan tercatat di sini dengan siapa dan kapan."
+                )
+            }
+        }
+        items(data.activity, key = { it.id }) { entry ->
+            LedgerCard(modifier = Modifier.animateItem()) {
+                Column {
+                    Text(entry.text, style = MaterialTheme.typography.bodyMedium)
+                    Text(
+                        "${entry.actor} · ${fmtTimestamp(entry.at)}",
+                        style = MaterialTheme.typography.bodySmall, color = Palette.Muted
+                    )
+                }
+            }
+            Spacer(Modifier.height(8.dp))
+        }
+    }
+}
+
+@Composable
 fun LainnyaScreen(
-    state: AppState, onCustomer: () -> Unit, onLaporan: () -> Unit, onPengaturan: () -> Unit
+    state: AppState, onCustomer: () -> Unit, onLaporan: () -> Unit, onPengaturan: () -> Unit,
+    onAktivitas: () -> Unit = {}
 ) {
     val data = state.data
     LazyColumn(Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
@@ -612,6 +648,13 @@ fun LainnyaScreen(
                     MenuRow(
                         Icons.Filled.BarChart, "Laporan keuangan",
                         "Pemasukan, sisa, ongkos, export Excel atau PDF", onLaporan
+                    )
+                    Spacer(Modifier.height(10.dp))
+                }
+                if (data.settings.role == Role.OWNER) {
+                    MenuRow(
+                        Icons.Filled.BarChart, "Log aktivitas",
+                        "${data.activity.size} catatan perubahan di HP ini", onAktivitas
                     )
                     Spacer(Modifier.height(10.dp))
                 }

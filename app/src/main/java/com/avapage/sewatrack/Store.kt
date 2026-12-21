@@ -231,6 +231,12 @@ object Json {
         put("rentals", JSONArray().apply { d.rentals.forEach { put(rentalToJson(it)) } })
         put("expenses", JSONArray().apply { d.expenses.forEach { put(expenseToJson(it)) } })
         put("members", JSONArray().apply { d.members.forEach { put(memberToJson(it)) } })
+        put("activity", JSONArray().apply {
+            d.activity.forEach {
+                put(JSONObject().put("id", it.id).put("at", it.at)
+                    .put("actor", it.actor).put("text", it.text))
+            }
+        })
     }
 
     fun dataFromJson(o: JSONObject): AppData {
@@ -246,7 +252,13 @@ object Json {
             customers = list("customers", ::customerFromJson),
             rentals = list("rentals", ::rentalFromJson),
             expenses = list("expenses", ::expenseFromJson),
-            members = list("members", ::memberFromJson)
+            members = list("members", ::memberFromJson),
+            activity = list("activity") { o ->
+                ActivityEntry(
+                    id = o.optString("id", newId()), at = o.optLong("at"),
+                    actor = o.optString("actor"), text = o.optString("text")
+                )
+            }
         )
     }
 }
@@ -282,7 +294,51 @@ class AppState(private val context: Context) {
     }
 
     fun update(transform: (AppData) -> AppData) {
-        data = transform(data)
+        val before = data
+        var after = transform(data)
+        // Activity log from the diff, so every path that changes rentals,
+        // expenses, or items leaves a trace without each screen logging.
+        val actor = after.settings.memberName.ifBlank { after.settings.role.label }
+        val entries = mutableListOf<ActivityEntry>()
+        fun log(text: String) { entries.add(ActivityEntry(actor = actor, text = text)) }
+        val beforeRentals = before.rentals.associateBy { it.id }
+        for (r in after.rentals) {
+            val old = beforeRentals[r.id]
+            when {
+                old == null -> log("Sewa baru ${r.code} ${r.customerName} ${fmtRp(r.total)}")
+                r.deleted && !old.deleted -> log("Sewa ${r.code} dihapus")
+                r.status != old.status ->
+                    log("Sewa ${r.code} ${old.status.label} ke ${r.status.label}")
+                r.paidAmount != old.paidAmount ->
+                    log("Pembayaran ${r.code} ${fmtRp(old.paidAmount)} ke ${fmtRp(r.paidAmount)}")
+                r.endDay != old.endDay -> log("Tambah hari ${r.code}")
+                r.updatedAt != old.updatedAt -> log("Sewa ${r.code} diubah")
+            }
+        }
+        val beforeExpenses = before.expenses.associateBy { it.id }
+        for (e in after.expenses) {
+            val old = beforeExpenses[e.id]
+            when {
+                old == null -> log("Pengeluaran ${e.title} ${fmtRp(e.amount)}")
+                e.deleted && !old.deleted -> log("Pengeluaran ${e.title} dihapus")
+                e.updatedAt != old.updatedAt -> log("Pengeluaran ${e.title} diubah")
+            }
+        }
+        val beforeItems = before.items.associateBy { it.id }
+        for (i in after.items) {
+            val old = beforeItems[i.id]
+            when {
+                old == null -> log("Barang baru ${i.name}")
+                i.deleted && !old.deleted -> log("Barang ${i.name} dihapus")
+                i.updatedAt != old.updatedAt -> log("Barang ${i.name} diubah")
+            }
+        }
+        if (entries.isNotEmpty()) {
+            after = after.copy(
+                activity = (entries + after.activity).take(500)
+            )
+        }
+        data = after
         persist()
     }
 

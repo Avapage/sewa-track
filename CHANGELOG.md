@@ -2,6 +2,10 @@
 
 Every SewaTrack release, newest first. Release notes on GitHub mirror this file.
 
+## v1.20.0
+
+Activity log: every rental, expense, and item change on this phone is recorded with who and when, newest first, owner only under Lainnya. Capped at 500 entries, kept local.
+
 ## v1.19.2
 
 Consent line on onboarding, SECURITY.md with the security model and breach response plan, legal documents linked from the README.

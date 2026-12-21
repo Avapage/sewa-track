@@ -225,13 +225,21 @@ val EXPENSE_CATEGORIES = listOf(
     "Operasional", "Transport", "Perawatan", "Gaji", "Listrik dan air", "Lainnya"
 )
 
+data class ActivityEntry(
+    val id: String = newId(),
+    val at: Long = System.currentTimeMillis(),
+    val actor: String = "",
+    val text: String = ""
+)
+
 data class AppData(
     val settings: Settings = Settings(),
     val items: List<Item> = emptyList(),
     val customers: List<Customer> = emptyList(),
     val rentals: List<Rental> = emptyList(),
     val expenses: List<Expense> = emptyList(),
-    val members: List<Member> = emptyList()
+    val members: List<Member> = emptyList(),
+    val activity: List<ActivityEntry> = emptyList()
 ) {
     val liveMembers: List<Member>
         get() = members.filter { !it.deleted }.sortedWith(
