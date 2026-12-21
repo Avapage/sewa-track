@@ -2,6 +2,10 @@
 
 Every SewaTrack release, newest first. Release notes on GitHub mirror this file.
 
+## v1.16.1
+
+UI polish: KPI cards use an inset accent bar instead of a pinched top stripe, empty states show a check icon instead of a plain letter, inventory rows use item monograms so rows are distinguishable at a glance, expense metadata uses first names to stop awkward wrapping.
+
 ## v1.16.0
 
 One-tap itemized WhatsApp booking recap from rental detail. Worker security regression test added to the repo and verified live 9 of 9.

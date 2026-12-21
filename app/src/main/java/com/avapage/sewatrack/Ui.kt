@@ -29,6 +29,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
@@ -339,7 +340,8 @@ fun EmptyState(title: String, body: String, action: String? = null, onAction: ((
         Box(
             Modifier.size(54.dp).clip(CircleShape).background(Palette.GreenSoft),
             contentAlignment = Alignment.Center
-        ) { Text("S", style = MaterialTheme.typography.titleLarge, color = Palette.Green) }
+        ) { Icon(Icons.Filled.CheckCircle, contentDescription = null,
+            tint = Palette.Green, modifier = Modifier.size(28.dp)) }
         Spacer(Modifier.height(14.dp))
         Text(title, style = MaterialTheme.typography.titleMedium)
         Spacer(Modifier.height(6.dp))

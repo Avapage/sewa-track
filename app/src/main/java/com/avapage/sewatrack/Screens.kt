@@ -173,7 +173,8 @@ fun StatTile(label: String, value: String, sub: String, color: Color, modifier: 
             .border(1.dp, Palette.Line, RoundedCornerShape(16.dp))
     ) {
         Column {
-            Box(Modifier.fillMaxWidth().height(4.dp).background(color))
+            Box(Modifier.padding(start = 12.dp, top = 10.dp).width(28.dp).height(4.dp)
+                    .clip(RoundedCornerShape(50)).background(color))
             Column(Modifier.padding(12.dp)) {
                 Text(label.uppercase(), style = MaterialTheme.typography.labelSmall, color = Palette.Muted)
                 Spacer(Modifier.height(4.dp))
@@ -643,7 +644,13 @@ fun BarangScreen(state: AppState, onAddItem: () -> Unit, onEditItem: (String) ->
                     Box(
                         Modifier.size(46.dp).clip(RoundedCornerShape(12.dp)).background(Palette.GreenSoft),
                         contentAlignment = Alignment.Center
-                    ) { Icon(Icons.Filled.Inventory2, contentDescription = null, tint = Palette.Green) }
+                    ) {
+                        Text(
+                            item.name.trim().take(1).uppercase().ifBlank { "?" },
+                            style = MaterialTheme.typography.titleLarge,
+                            color = if (item.isPaket) Palette.Amber else Palette.Green
+                        )
+                    }
                     Spacer(Modifier.width(12.dp))
                     Column(Modifier.weight(1f)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -855,7 +862,7 @@ fun PengeluaranScreen(state: AppState) {
                         Text(
                             listOf(
                                 expense.category, fmtDate(expense.day),
-                                expense.createdBy.takeIf { it.isNotBlank() }?.let { "oleh $it" } ?: "",
+                                expense.createdBy.takeIf { it.isNotBlank() }?.let { "oleh ${it.substringBefore(' ')}" } ?: "",
                                 expense.note
                             ).filter { it.isNotBlank() }.joinToString(" • "),
                             style = MaterialTheme.typography.bodySmall, color = Palette.Muted
