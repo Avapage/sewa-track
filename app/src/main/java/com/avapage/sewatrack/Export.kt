@@ -36,7 +36,7 @@ object Export {
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         }
-        context.startActivity(Intent.createChooser(intent, "Buka laporan").apply {
+        context.startActivity(Intent.createChooser(intent, Lang.t("Buka laporan", "Open report")).apply {
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         })
     }
@@ -51,10 +51,10 @@ object Export {
         val resolver = context.contentResolver
         val uri = resolver.insert(
             android.provider.MediaStore.Downloads.EXTERNAL_CONTENT_URI, values
-        ) ?: throw IllegalStateException("Tidak bisa menulis ke folder Download")
+        ) ?: throw IllegalStateException(Lang.t("Tidak bisa menulis ke folder Download", "Could not write to the Downloads folder"))
         resolver.openOutputStream(uri)?.use { out ->
             file.inputStream().use { it.copyTo(out) }
-        } ?: throw IllegalStateException("Tidak bisa menulis ke folder Download")
+        } ?: throw IllegalStateException(Lang.t("Tidak bisa menulis ke folder Download", "Could not write to the Downloads folder"))
         values.clear()
         values.put(android.provider.MediaStore.Downloads.IS_PENDING, 0)
         resolver.update(uri, values, null, null)
@@ -89,9 +89,13 @@ object Export {
         depositHeld: Long = -1L
     ): File {
         val headers = listOf(
-            "Kode", "Customer", "No WA", "Barang", "Mulai", "Kembali", "Hari",
-            "Metode", "Ongkos", "Ongkos Perusahaan", "Ongkos Driver", "Subtotal", "Diskon", "Denda+Rusak", "Total",
-            "DP", "Dibayar", "Sisa", "Jaminan", "Deposit", "Status"
+            Lang.t("Kode", "Code"), Lang.t("Customer", "Customer"), Lang.t("No WA", "WhatsApp no."),
+            Lang.t("Barang", "Items"), Lang.t("Mulai", "Start"), Lang.t("Kembali", "Return"),
+            Lang.t("Hari", "Days"), Lang.t("Metode", "Method"), Lang.t("Ongkos", "Delivery fee"),
+            Lang.t("Ongkos Perusahaan", "Company share"), Lang.t("Ongkos Driver", "Driver share"),
+            "Subtotal", Lang.t("Diskon", "Discount"), Lang.t("Denda+Rusak", "Late fee + damage"),
+            "Total", Lang.t("DP", "Down payment"), Lang.t("Dibayar", "Paid"),
+            Lang.t("Sisa", "Balance"), Lang.t("Jaminan", "Guarantee"), "Deposit", "Status"
         )
         val rows = rentals.map { r ->
             listOf<Any>(
@@ -129,7 +133,7 @@ object Export {
             }
             sheet.append("</row>")
         }
-        rowXml(1, listOf("Laporan Keuangan ${business.ifBlank { "SewaTrack" }}"), bold = true)
+        rowXml(1, listOf(Lang.t("Laporan Keuangan ${business.ifBlank { "SewaTrack" }}", "Financial Report ${business.ifBlank { "SewaTrack" }}")), bold = true)
         rowXml(2, listOf(periodLabel))
         rowXml(3, headers, bold = true)
         rows.forEachIndexed { i, row -> rowXml(4 + i, row) }
@@ -174,85 +178,85 @@ object Export {
             summary.append("</row>")
         }
         sRowXml(listOf(business.ifBlank { "SewaTrack" }.uppercase()), bold = true)
-        sRowXml(listOf("LAPORAN KEUANGAN"), bold = true)
-        sRowXml(listOf("Periode: $periodLabel"))
-        sRowXml(listOf("Dibuat", fmtTimestamp(System.currentTimeMillis())))
-        sRowXml(listOf("Jumlah transaksi", rentals.size))
+        sRowXml(listOf(Lang.t("LAPORAN KEUANGAN", "FINANCIAL REPORT")), bold = true)
+        sRowXml(listOf(Lang.t("Periode: $periodLabel", "Period: $periodLabel")))
+        sRowXml(listOf(Lang.t("Dibuat", "Generated"), fmtTimestamp(System.currentTimeMillis())))
+        sRowXml(listOf(Lang.t("Jumlah transaksi", "Number of transactions"), rentals.size))
         sRowXml(listOf(""))
-        sRowXml(listOf("I. RINGKASAN"), bold = true)
-        sRowXml(listOf("Nilai sewa (total tagihan)", totalAll), bold = true)
-        sRowXml(listOf("    Sudah diterima", paidAll))
-        sRowXml(listOf("    Sisa tagihan (piutang)", sisaAll))
-        sRowXml(listOf("    Transaksi belum lunas", rentals.count { it.sisa > 0 }))
+        sRowXml(listOf(Lang.t("I. RINGKASAN", "I. SUMMARY")), bold = true)
+        sRowXml(listOf(Lang.t("Nilai sewa (total tagihan)", "Rental value (total billed)"), totalAll), bold = true)
+        sRowXml(listOf(Lang.t("    Sudah diterima", "    Amount received"), paidAll))
+        sRowXml(listOf(Lang.t("    Sisa tagihan (piutang)", "    Outstanding balance (receivables)"), sisaAll))
+        sRowXml(listOf(Lang.t("    Transaksi belum lunas", "    Unpaid transactions"), rentals.count { it.sisa > 0 }))
         sRowXml(listOf(""))
-        sRowXml(listOf("II. RINCIAN PEMASUKAN"), bold = true)
-        sRowXml(listOf("Sewa barang", rentals.sumOf { it.subtotal }))
-        sRowXml(listOf("Biaya tambah hari", rentals.sumOf { it.extensionFee }))
-        sRowXml(listOf("Ongkos antar dan COD", ongkosTotal))
-        sRowXml(listOf("Denda dan biaya rusak", rentals.sumOf { it.lateFee + it.damageFee }))
-        sRowXml(listOf("Diskon diberikan", -rentals.sumOf { it.discount }))
-        sRowXml(listOf("Total nilai sewa", totalAll), bold = true)
+        sRowXml(listOf(Lang.t("II. RINCIAN PEMASUKAN", "II. REVENUE BREAKDOWN")), bold = true)
+        sRowXml(listOf(Lang.t("Sewa barang", "Equipment rental"), rentals.sumOf { it.subtotal }))
+        sRowXml(listOf(Lang.t("Biaya tambah hari", "Extension fees"), rentals.sumOf { it.extensionFee }))
+        sRowXml(listOf(Lang.t("Ongkos antar dan COD", "Delivery and COD fees"), ongkosTotal))
+        sRowXml(listOf(Lang.t("Denda dan biaya rusak", "Late fees and damage charges"), rentals.sumOf { it.lateFee + it.damageFee }))
+        sRowXml(listOf(Lang.t("Diskon diberikan", "Discounts given"), -rentals.sumOf { it.discount }))
+        sRowXml(listOf(Lang.t("Total nilai sewa", "Total rental value"), totalAll), bold = true)
         sRowXml(listOf(""))
-        sRowXml(listOf("III. PEMBAGIAN UANG ONGKOS"), bold = true)
-        sRowXml(listOf("Total ongkos ditagihkan", ongkosTotal))
-        sRowXml(listOf("    Bagian perusahaan ($ongkosCompanyPercent%)", ongkosCompany))
-        sRowXml(listOf("    Bagian driver (${100 - ongkosCompanyPercent}%)", ongkosDriver))
+        sRowXml(listOf(Lang.t("III. PEMBAGIAN UANG ONGKOS", "III. DELIVERY FEE SPLIT")), bold = true)
+        sRowXml(listOf(Lang.t("Total ongkos ditagihkan", "Total delivery fees billed"), ongkosTotal))
+        sRowXml(listOf(Lang.t("    Bagian perusahaan ($ongkosCompanyPercent%)", "    Company share ($ongkosCompanyPercent%)"), ongkosCompany))
+        sRowXml(listOf(Lang.t("    Bagian driver (${100 - ongkosCompanyPercent}%)", "    Driver share (${100 - ongkosCompanyPercent}%)"), ongkosDriver))
         sRowXml(listOf(""))
-        sRowXml(listOf("IV. PER METODE PENYERAHAN"), bold = true)
+        sRowXml(listOf(Lang.t("IV. PER METODE PENYERAHAN", "IV. BY FULFILMENT METHOD")), bold = true)
         for (method in Method.entries) {
             val list = rentals.filter { it.method == method }
-            sRowXml(listOf("${method.label} (${list.size} transaksi)", list.sumOf { it.total }))
-            sRowXml(listOf("    Ongkos ${method.label}", list.sumOf { it.ongkos }))
+            sRowXml(listOf(Lang.t("${method.label} (${list.size} transaksi)", "${method.label} (${list.size} transactions)"), list.sumOf { it.total }))
+            sRowXml(listOf(Lang.t("    Ongkos ${method.label}", "    Delivery fee, ${method.label}"), list.sumOf { it.ongkos }))
         }
         sRowXml(listOf(""))
-        sRowXml(listOf("V. PENGELUARAN DAN LABA BERSIH"), bold = true)
+        sRowXml(listOf(Lang.t("V. PENGELUARAN DAN LABA BERSIH", "V. EXPENSES AND NET PROFIT")), bold = true)
         val expenseTotal = expenses.sumOf { it.amount }
         for ((category, list) in expenses.groupBy { it.category }) {
             sRowXml(listOf("    $category", list.sumOf { it.amount }))
         }
-        sRowXml(listOf("Total pengeluaran", expenseTotal), bold = true)
-        sRowXml(listOf("Bersih dari uang masuk", paidAll - expenseTotal - ongkosDriver), bold = true)
-        sRowXml(listOf("Bersih dari nilai sewa", totalAll - expenseTotal - ongkosDriver), bold = true)
+        sRowXml(listOf(Lang.t("Total pengeluaran", "Total expenses"), expenseTotal), bold = true)
+        sRowXml(listOf(Lang.t("Bersih dari uang masuk", "Net of cash received"), paidAll - expenseTotal - ongkosDriver), bold = true)
+        sRowXml(listOf(Lang.t("Bersih dari nilai sewa", "Net of rental value"), totalAll - expenseTotal - ongkosDriver), bold = true)
         sRowXml(listOf(""))
         val fin = financeReport(rentals, expenses, ongkosCompanyPercent,
             depositHeld = if (depositHeld >= 0) depositHeld else rentals.filter { it.status == RentalStatus.KELUAR }.sumOf { it.depositAmount })
-        sRowXml(listOf("VI. LAPORAN LABA RUGI"), bold = true)
-        sRowXml(listOf("Pendapatan sewa barang", fin.revenueRental))
-        sRowXml(listOf("Pendapatan tambah hari", fin.revenueExtension))
-        sRowXml(listOf("Pendapatan ongkos antar dan COD", fin.revenueOngkos))
-        sRowXml(listOf("Pendapatan denda dan biaya rusak", fin.revenueFees))
-        sRowXml(listOf("Diskon diberikan", -fin.discounts))
-        sRowXml(listOf("Total pendapatan", fin.revenueTotal), bold = true)
-        sRowXml(listOf("Beban bagian driver dari ongkos", fin.ongkosDriver))
+        sRowXml(listOf(Lang.t("VI. LAPORAN LABA RUGI", "VI. INCOME STATEMENT")), bold = true)
+        sRowXml(listOf(Lang.t("Pendapatan sewa barang", "Equipment rental revenue"), fin.revenueRental))
+        sRowXml(listOf(Lang.t("Pendapatan tambah hari", "Extension revenue"), fin.revenueExtension))
+        sRowXml(listOf(Lang.t("Pendapatan ongkos antar dan COD", "Delivery and COD fee revenue"), fin.revenueOngkos))
+        sRowXml(listOf(Lang.t("Pendapatan denda dan biaya rusak", "Late fee and damage revenue"), fin.revenueFees))
+        sRowXml(listOf(Lang.t("Diskon diberikan", "Discounts given"), -fin.discounts))
+        sRowXml(listOf(Lang.t("Total pendapatan", "Total revenue"), fin.revenueTotal), bold = true)
+        sRowXml(listOf(Lang.t("Beban bagian driver dari ongkos", "Driver share of delivery fees"), fin.ongkosDriver))
         for ((category, amount) in fin.expensesByCategory) {
-            sRowXml(listOf("Beban $category", amount))
+            sRowXml(listOf(Lang.t("Beban $category", "$category expense"), amount))
         }
-        sRowXml(listOf("Total beban usaha", fin.expenseTotal + fin.ongkosDriver), bold = true)
-        sRowXml(listOf(if (fin.netProfit >= 0) "Laba bersih" else "Rugi bersih", fin.netProfit), bold = true)
-        sRowXml(listOf("Margin laba bersih (%)", String.format(java.util.Locale.US, "%.1f", fin.netMarginPercent)))
+        sRowXml(listOf(Lang.t("Total beban usaha", "Total operating expenses"), fin.expenseTotal + fin.ongkosDriver), bold = true)
+        sRowXml(listOf(if (fin.netProfit >= 0) Lang.t("Laba bersih", "Net profit") else Lang.t("Rugi bersih", "Net loss"), fin.netProfit), bold = true)
+        sRowXml(listOf(Lang.t("Margin laba bersih (%)", "Net profit margin (%)"), String.format(java.util.Locale.US, "%.1f", fin.netMarginPercent)))
         sRowXml(listOf(""))
-        sRowXml(listOf("VII. ARUS KAS OPERASI"), bold = true)
-        sRowXml(listOf("Penerimaan dari pelanggan", fin.cashReceived))
-        sRowXml(listOf("    termasuk DP diterima", fin.dpReceived))
-        sRowXml(listOf("Pembayaran biaya operasional", -fin.expenseTotal))
-        sRowXml(listOf("Bagian driver dari ongkos", -fin.ongkosDriver))
-        sRowXml(listOf("Kas bersih dari operasi", fin.cashFromOperations), bold = true)
+        sRowXml(listOf(Lang.t("VII. ARUS KAS OPERASI", "VII. OPERATING CASH FLOW")), bold = true)
+        sRowXml(listOf(Lang.t("Penerimaan dari pelanggan", "Receipts from customers"), fin.cashReceived))
+        sRowXml(listOf(Lang.t("    termasuk DP diterima", "    of which down payments received"), fin.dpReceived))
+        sRowXml(listOf(Lang.t("Pembayaran biaya operasional", "Payment of operating expenses"), -fin.expenseTotal))
+        sRowXml(listOf(Lang.t("Bagian driver dari ongkos", "Driver share of delivery fees"), -fin.ongkosDriver))
+        sRowXml(listOf(Lang.t("Kas bersih dari operasi", "Net cash from operations"), fin.cashFromOperations), bold = true)
         sRowXml(listOf(""))
-        sRowXml(listOf("VIII. POSISI KEUANGAN RINGKAS"), bold = true)
-        sRowXml(listOf("Piutang usaha (sisa tagihan)", fin.receivables))
-        sRowXml(listOf("Transaksi belum lunas", fin.unpaidCount))
-        sRowXml(listOf("Deposit pelanggan dipegang (kewajiban)", fin.depositHeld))
+        sRowXml(listOf(Lang.t("VIII. POSISI KEUANGAN RINGKAS", "VIII. SUMMARY FINANCIAL POSITION")), bold = true)
+        sRowXml(listOf(Lang.t("Piutang usaha (sisa tagihan)", "Trade receivables (outstanding balance)"), fin.receivables))
+        sRowXml(listOf(Lang.t("Transaksi belum lunas", "Unpaid transactions"), fin.unpaidCount))
+        sRowXml(listOf(Lang.t("Deposit pelanggan dipegang (kewajiban)", "Customer deposits held (liability)"), fin.depositHeld))
         sRowXml(listOf(""))
-        sRowXml(listOf("IX. RASIO DAN INDIKATOR"), bold = true)
-        sRowXml(listOf("Margin laba bersih (%)", String.format(java.util.Locale.US, "%.1f", fin.netMarginPercent)))
-        sRowXml(listOf("Tingkat penagihan (%)", String.format(java.util.Locale.US, "%.1f", fin.collectionPercent)))
-        sRowXml(listOf("Rasio beban terhadap pendapatan (%)", String.format(java.util.Locale.US, "%.1f", fin.expenseRatioPercent)))
-        sRowXml(listOf("Rata-rata nilai transaksi", fin.averageTransaction))
+        sRowXml(listOf(Lang.t("IX. RASIO DAN INDIKATOR", "IX. RATIOS AND INDICATORS")), bold = true)
+        sRowXml(listOf(Lang.t("Margin laba bersih (%)", "Net profit margin (%)"), String.format(java.util.Locale.US, "%.1f", fin.netMarginPercent)))
+        sRowXml(listOf(Lang.t("Tingkat penagihan (%)", "Collection rate (%)"), String.format(java.util.Locale.US, "%.1f", fin.collectionPercent)))
+        sRowXml(listOf(Lang.t("Rasio beban terhadap pendapatan (%)", "Expense to revenue ratio (%)"), String.format(java.util.Locale.US, "%.1f", fin.expenseRatioPercent)))
+        sRowXml(listOf(Lang.t("Rata-rata nilai transaksi", "Average transaction value"), fin.averageTransaction))
         sRowXml(listOf(""))
-        sRowXml(listOf("X. CATATAN"), bold = true)
-        sRowXml(listOf("DP yang sudah dibayarkan", rentals.filter { it.dpPaid }.sumOf { it.dpAmount }))
+        sRowXml(listOf(Lang.t("X. CATATAN", "X. NOTES")), bold = true)
+        sRowXml(listOf(Lang.t("DP yang sudah dibayarkan", "Down payments received"), rentals.filter { it.dpPaid }.sumOf { it.dpAmount }))
         sRowXml(listOf(
-            "Deposit sedang dipegang (bukan pemasukan)",
+            Lang.t("Deposit sedang dipegang (bukan pemasukan)", "Deposits currently held (not revenue)"),
             rentals.filter { it.status == RentalStatus.KELUAR }.sumOf { it.depositAmount }
         ))
         summary.append("</sheetData></worksheet>")
@@ -272,7 +276,7 @@ object Export {
         val workbook = """<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
             <workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"
             xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">
-            <sheets><sheet name="Ringkasan" sheetId="1" r:id="rId1"/><sheet name="Transaksi" sheetId="2" r:id="rId3"/><sheet name="Pengeluaran" sheetId="3" r:id="rId4"/></sheets></workbook>""".trimIndent()
+            <sheets><sheet name="${Lang.t("Ringkasan", "Summary")}" sheetId="1" r:id="rId1"/><sheet name="${Lang.t("Transaksi", "Transactions")}" sheetId="2" r:id="rId3"/><sheet name="${Lang.t("Pengeluaran", "Expenses")}" sheetId="3" r:id="rId4"/></sheets></workbook>""".trimIndent()
 
         val workbookRels = """<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
             <Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
@@ -317,7 +321,7 @@ object Export {
             }
             expenseSheet.append("</row>")
         }
-        eRowXml(1, listOf("Tanggal", "Untuk apa", "Kategori", "Nominal", "Dicatat oleh", "Catatan"), bold = true)
+        eRowXml(1, listOf(Lang.t("Tanggal", "Date"), Lang.t("Untuk apa", "Description"), Lang.t("Kategori", "Category"), Lang.t("Nominal", "Amount"), Lang.t("Dicatat oleh", "Recorded by"), Lang.t("Catatan", "Note")), bold = true)
         expenses.sortedBy { it.day }.forEachIndexed { i, e ->
             eRowXml(2 + i, listOf(fmtDate(e.day), e.title, e.category, e.amount, e.createdBy, e.note))
         }
@@ -387,7 +391,7 @@ object Export {
         var y = 56f
 
         fun footer() {
-            canvas.drawText("Halaman $pageNum", right, pageHeight - 30f, Paint(small).apply { textAlign = Paint.Align.RIGHT })
+            canvas.drawText(Lang.t("Halaman $pageNum", "Page $pageNum"), right, pageHeight - 30f, Paint(small).apply { textAlign = Paint.Align.RIGHT })
             canvas.drawText("SewaTrack", left, pageHeight - 30f, small)
         }
         fun newPage() {
@@ -455,9 +459,9 @@ object Export {
         val extensionFees = rentals.sumOf { it.extensionFee }
 
         canvas.drawText(business.ifBlank { "SewaTrack" }.uppercase(), pageWidth / 2f, y, title); y += 22f
-        canvas.drawText("LAPORAN KEUANGAN", pageWidth / 2f, y, subtitle); y += 18f
-        canvas.drawText("Periode: $periodLabel  •  ${rentals.size} transaksi", pageWidth / 2f, y, center); y += 15f
-        canvas.drawText("Dibuat ${fmtTimestamp(System.currentTimeMillis())}", pageWidth / 2f, y, center); y += 16f
+        canvas.drawText(Lang.t("LAPORAN KEUANGAN", "FINANCIAL REPORT"), pageWidth / 2f, y, subtitle); y += 18f
+        canvas.drawText(Lang.t("Periode: $periodLabel  •  ${rentals.size} transaksi", "Period: $periodLabel  •  ${rentals.size} transactions"), pageWidth / 2f, y, center); y += 15f
+        canvas.drawText(Lang.t("Dibuat ${fmtTimestamp(System.currentTimeMillis())}", "Generated ${fmtTimestamp(System.currentTimeMillis())}"), pageWidth / 2f, y, center); y += 16f
         canvas.drawLine(left, y, right, y, rulePaint); y += 3f
         canvas.drawLine(left, y, right, y, linePaint); y += 8f
 
@@ -466,76 +470,76 @@ object Export {
         val prevFin = if (hasPrev) financeReport(
             prevRentals, prevExpenses, ongkosCompanyPercent, depositHeld = 0
         ) else null
-        fun pct0(value: Double) = String.format(java.util.Locale("id", "ID"), "%.1f%%", value)
-        section("I", "RINGKASAN EKSEKUTIF")
-        row("Total pendapatan", fmtRp(fin0.revenueTotal), isBold = true)
-        row(if (fin0.netProfit >= 0) "Laba bersih" else "Rugi bersih",
+        fun pct0(value: Double) = String.format(if (Lang.en) java.util.Locale.US else java.util.Locale("id", "ID"), "%.1f%%", value)
+        section("I", Lang.t("RINGKASAN EKSEKUTIF", "EXECUTIVE SUMMARY"))
+        row(Lang.t("Total pendapatan", "Total revenue"), fmtRp(fin0.revenueTotal), isBold = true)
+        row(if (fin0.netProfit >= 0) Lang.t("Laba bersih", "Net profit") else Lang.t("Rugi bersih", "Net loss"),
             fmtRp(fin0.netProfit), isBold = true)
-        row("Margin laba bersih", pct0(fin0.netMarginPercent), indent = 16f)
-        row("Kas bersih dari operasi", fmtRp(fin0.cashFromOperations), isBold = true)
-        row("Piutang usaha", fmtRp(fin0.receivables), indent = 16f)
-        row("Tingkat penagihan", pct0(fin0.collectionPercent), indent = 16f)
+        row(Lang.t("Margin laba bersih", "Net profit margin"), pct0(fin0.netMarginPercent), indent = 16f)
+        row(Lang.t("Kas bersih dari operasi", "Net cash from operations"), fmtRp(fin0.cashFromOperations), isBold = true)
+        row(Lang.t("Piutang usaha", "Trade receivables"), fmtRp(fin0.receivables), indent = 16f)
+        row(Lang.t("Tingkat penagihan", "Collection rate"), pct0(fin0.collectionPercent), indent = 16f)
         if (prevFin != null) {
             fun growth(current: Long, previous: Long): String = when {
-                previous == 0L -> if (current == 0L) "-" else "Baru (tanpa pembanding)"
+                previous == 0L -> if (current == 0L) "-" else Lang.t("Baru (tanpa pembanding)", "New (no comparison)")
                 else -> {
                     val change = (current - previous) * 100.0 /
                         kotlin.math.abs(previous)
                     (if (change >= 0) "+" else "") +
-                        String.format(java.util.Locale("id", "ID"), "%.1f%%", change)
+                        String.format(if (Lang.en) java.util.Locale.US else java.util.Locale("id", "ID"), "%.1f%%", change)
                 }
             }
-            row("Pendapatan periode sebelumnya", fmtRp(prevFin.revenueTotal), indent = 16f)
-            row("Pertumbuhan pendapatan", growth(fin0.revenueTotal, prevFin.revenueTotal), indent = 16f)
-            row("Laba bersih periode sebelumnya", fmtRp(prevFin.netProfit), indent = 16f)
-            row("Pertumbuhan laba bersih", growth(fin0.netProfit, prevFin.netProfit), indent = 16f)
+            row(Lang.t("Pendapatan periode sebelumnya", "Revenue, previous period"), fmtRp(prevFin.revenueTotal), indent = 16f)
+            row(Lang.t("Pertumbuhan pendapatan", "Revenue growth"), growth(fin0.revenueTotal, prevFin.revenueTotal), indent = 16f)
+            row(Lang.t("Laba bersih periode sebelumnya", "Net profit, previous period"), fmtRp(prevFin.netProfit), indent = 16f)
+            row(Lang.t("Pertumbuhan laba bersih", "Net profit growth"), growth(fin0.netProfit, prevFin.netProfit), indent = 16f)
         }
         ensure(30f)
-        canvas.drawText("Isi laporan: ringkasan, laba rugi, arus kas, posisi keuangan,", left, y, small); y += 15f
-        canvas.drawText("rasio, catatan, dan lampiran rincian transaksi.", left, y, small); y += 10f
+        canvas.drawText(Lang.t("Isi laporan: ringkasan, laba rugi, arus kas, posisi keuangan,", "Contents: summary, income statement, cash flow, financial position,"), left, y, small); y += 15f
+        canvas.drawText(Lang.t("rasio, catatan, dan lampiran rincian transaksi.", "ratios, notes, and the transaction detail appendix."), left, y, small); y += 10f
 
-        section("II", "RINGKASAN TRANSAKSI")
-        row("Nilai sewa (total tagihan)", fmtRp(total), isBold = true)
-        row("Sudah diterima", fmtRp(paid), indent = 16f)
-        row("Sisa tagihan (piutang)", fmtRp(sisa), indent = 16f)
-        row("Transaksi belum lunas", "${rentals.count { it.sisa > 0 }} transaksi", indent = 16f)
+        section("II", Lang.t("RINGKASAN TRANSAKSI", "TRANSACTION SUMMARY"))
+        row(Lang.t("Nilai sewa (total tagihan)", "Rental value (total billed)"), fmtRp(total), isBold = true)
+        row(Lang.t("Sudah diterima", "Amount received"), fmtRp(paid), indent = 16f)
+        row(Lang.t("Sisa tagihan (piutang)", "Outstanding balance (receivables)"), fmtRp(sisa), indent = 16f)
+        row(Lang.t("Transaksi belum lunas", "Unpaid transactions"), Lang.t("${rentals.count { it.sisa > 0 }} transaksi", "${rentals.count { it.sisa > 0 }} transactions"), indent = 16f)
         val bookingList = rentals.filter { it.status == RentalStatus.BOOKING }
         if (bookingList.isNotEmpty()) {
-            row("Pesanan belum berjalan (Booking)", fmtRp(bookingList.sumOf { it.total }), indent = 16f)
+            row(Lang.t("Pesanan belum berjalan (Booking)", "Bookings not yet started"), fmtRp(bookingList.sumOf { it.total }), indent = 16f)
             row(
-                "Uang muka pesanan belum berjalan (kewajiban)",
+                Lang.t("Uang muka pesanan belum berjalan (kewajiban)", "Down payments on bookings not yet started (liability)"),
                 fmtRp(bookingList.sumOf { it.paidAmount }), indent = 32f
             )
             row(
-                "Sewa sudah berjalan atau selesai",
+                Lang.t("Sewa sudah berjalan atau selesai", "Rentals in progress or completed"),
                 fmtRp(rentals.filter { it.status != RentalStatus.BOOKING }.sumOf { it.total }),
                 indent = 16f
             )
         }
 
-        section("III", "RINCIAN PEMASUKAN")
-        row("Sewa barang", fmtRp(rentals.sumOf { it.subtotal }))
-        if (extensionFees > 0) row("Biaya tambah hari", fmtRp(extensionFees))
-        row("Ongkos antar dan COD", fmtRp(ongkosTotal))
-        if (fees > 0) row("Denda dan biaya rusak", fmtRp(fees))
-        if (discounts > 0) row("Diskon diberikan", "(" + fmtRp(discounts) + ")")
+        section("III", Lang.t("RINCIAN PEMASUKAN", "REVENUE BREAKDOWN"))
+        row(Lang.t("Sewa barang", "Equipment rental"), fmtRp(rentals.sumOf { it.subtotal }))
+        if (extensionFees > 0) row(Lang.t("Biaya tambah hari", "Extension fees"), fmtRp(extensionFees))
+        row(Lang.t("Ongkos antar dan COD", "Delivery and COD fees"), fmtRp(ongkosTotal))
+        if (fees > 0) row(Lang.t("Denda dan biaya rusak", "Late fees and damage charges"), fmtRp(fees))
+        if (discounts > 0) row(Lang.t("Diskon diberikan", "Discounts given"), "(" + fmtRp(discounts) + ")")
         y += 2f
         canvas.drawLine(left, y, right, y, linePaint); y += 3f
         canvas.drawLine(left, y, right, y, rulePaint); y += 18f
-        row("Total nilai sewa", fmtRp(total), isBold = true)
+        row(Lang.t("Total nilai sewa", "Total rental value"), fmtRp(total), isBold = true)
 
-        section("IV", "PEMBAGIAN UANG ONGKOS")
-        row("Total ongkos ditagihkan", fmtRp(ongkosTotal))
-        row("Bagian perusahaan ($ongkosCompanyPercent%)", fmtRp(ongkosCompany), indent = 16f)
-        row("Bagian driver (${100 - ongkosCompanyPercent}%)", fmtRp(ongkosDriver), indent = 16f)
+        section("IV", Lang.t("PEMBAGIAN UANG ONGKOS", "DELIVERY FEE SPLIT"))
+        row(Lang.t("Total ongkos ditagihkan", "Total delivery fees billed"), fmtRp(ongkosTotal))
+        row(Lang.t("Bagian perusahaan ($ongkosCompanyPercent%)", "Company share ($ongkosCompanyPercent%)"), fmtRp(ongkosCompany), indent = 16f)
+        row(Lang.t("Bagian driver (${100 - ongkosCompanyPercent}%)", "Driver share (${100 - ongkosCompanyPercent}%)"), fmtRp(ongkosDriver), indent = 16f)
 
-        section("V", "PER METODE PENYERAHAN")
+        section("V", Lang.t("PER METODE PENYERAHAN", "BY FULFILMENT METHOD"))
         val colTrx = left + 210f
         val colNilai = left + 360f
-        canvas.drawText("Metode", left, y, bold)
-        canvas.drawText("Trx", colTrx, y, Paint(bold).apply { textAlign = Paint.Align.CENTER })
-        canvas.drawText("Nilai", colNilai, y, amountBold)
-        canvas.drawText("Ongkos", right, y, amountBold)
+        canvas.drawText(Lang.t("Metode", "Method"), left, y, bold)
+        canvas.drawText(Lang.t("Trx", "Txn"), colTrx, y, Paint(bold).apply { textAlign = Paint.Align.CENTER })
+        canvas.drawText(Lang.t("Nilai", "Value"), colNilai, y, amountBold)
+        canvas.drawText(Lang.t("Ongkos", "Delivery fee"), right, y, amountBold)
         y += 7f
         canvas.drawLine(left, y, right, y, linePaint); y += 18f
         for (method in Method.entries) {
@@ -548,78 +552,78 @@ object Export {
             y += 19f
         }
 
-        section("VI", "PENGELUARAN DAN LABA BERSIH")
+        section("VI", Lang.t("PENGELUARAN DAN LABA BERSIH", "EXPENSES AND NET PROFIT"))
         val expenseTotal = expenses.sumOf { it.amount }
         for ((category, list) in expenses.groupBy { it.category }) {
             row(category, fmtRp(list.sumOf { it.amount }), indent = 16f)
         }
-        row("Total pengeluaran", fmtRp(expenseTotal), isBold = true)
-        row("Bersih dari uang masuk", fmtRp(paid - expenseTotal - ongkosDriver), isBold = true)
-        row("Bersih dari nilai sewa", fmtRp(total - expenseTotal - ongkosDriver), isBold = true)
+        row(Lang.t("Total pengeluaran", "Total expenses"), fmtRp(expenseTotal), isBold = true)
+        row(Lang.t("Bersih dari uang masuk", "Net of cash received"), fmtRp(paid - expenseTotal - ongkosDriver), isBold = true)
+        row(Lang.t("Bersih dari nilai sewa", "Net of rental value"), fmtRp(total - expenseTotal - ongkosDriver), isBold = true)
 
         val fin = fin0
-        fun pct(value: Double) = String.format(java.util.Locale("id", "ID"), "%.1f%%", value)
-        section("VII", "LAPORAN LABA RUGI")
-        row("Pendapatan sewa barang", fmtRp(fin.revenueRental))
-        if (fin.revenueExtension > 0) row("Pendapatan tambah hari", fmtRp(fin.revenueExtension))
-        row("Pendapatan ongkos antar dan COD", fmtRp(fin.revenueOngkos))
-        if (fin.revenueFees > 0) row("Pendapatan denda dan biaya rusak", fmtRp(fin.revenueFees))
-        if (fin.discounts > 0) row("Diskon diberikan", "(" + fmtRp(fin.discounts) + ")")
-        row("Total pendapatan", fmtRp(fin.revenueTotal), isBold = true)
-        row("Beban bagian driver dari ongkos", fmtRp(fin.ongkosDriver), indent = 16f)
+        fun pct(value: Double) = String.format(if (Lang.en) java.util.Locale.US else java.util.Locale("id", "ID"), "%.1f%%", value)
+        section("VII", Lang.t("LAPORAN LABA RUGI", "INCOME STATEMENT"))
+        row(Lang.t("Pendapatan sewa barang", "Equipment rental revenue"), fmtRp(fin.revenueRental))
+        if (fin.revenueExtension > 0) row(Lang.t("Pendapatan tambah hari", "Extension revenue"), fmtRp(fin.revenueExtension))
+        row(Lang.t("Pendapatan ongkos antar dan COD", "Delivery and COD fee revenue"), fmtRp(fin.revenueOngkos))
+        if (fin.revenueFees > 0) row(Lang.t("Pendapatan denda dan biaya rusak", "Late fee and damage revenue"), fmtRp(fin.revenueFees))
+        if (fin.discounts > 0) row(Lang.t("Diskon diberikan", "Discounts given"), "(" + fmtRp(fin.discounts) + ")")
+        row(Lang.t("Total pendapatan", "Total revenue"), fmtRp(fin.revenueTotal), isBold = true)
+        row(Lang.t("Beban bagian driver dari ongkos", "Driver share of delivery fees"), fmtRp(fin.ongkosDriver), indent = 16f)
         for ((category, amount) in fin.expensesByCategory) {
-            row("Beban $category", fmtRp(amount), indent = 16f)
+            row(Lang.t("Beban $category", "$category expense"), fmtRp(amount), indent = 16f)
         }
-        row("Total beban usaha", fmtRp(fin.expenseTotal + fin.ongkosDriver), isBold = true)
-        row(if (fin.netProfit >= 0) "Laba bersih" else "Rugi bersih",
+        row(Lang.t("Total beban usaha", "Total operating expenses"), fmtRp(fin.expenseTotal + fin.ongkosDriver), isBold = true)
+        row(if (fin.netProfit >= 0) Lang.t("Laba bersih", "Net profit") else Lang.t("Rugi bersih", "Net loss"),
             fmtRp(fin.netProfit), isBold = true)
-        row("Margin laba bersih", pct(fin.netMarginPercent))
+        row(Lang.t("Margin laba bersih", "Net profit margin"), pct(fin.netMarginPercent))
 
-        section("VIII", "ARUS KAS OPERASI")
-        row("Penerimaan dari pelanggan", fmtRp(fin.cashReceived))
-        row("termasuk DP diterima", fmtRp(fin.dpReceived), indent = 16f)
-        row("Pembayaran biaya operasional", "(" + fmtRp(fin.expenseTotal) + ")")
-        row("Bagian driver dari ongkos", "(" + fmtRp(fin.ongkosDriver) + ")")
-        row("Kas bersih dari operasi", fmtRp(fin.cashFromOperations), isBold = true)
+        section("VIII", Lang.t("ARUS KAS OPERASI", "OPERATING CASH FLOW"))
+        row(Lang.t("Penerimaan dari pelanggan", "Receipts from customers"), fmtRp(fin.cashReceived))
+        row(Lang.t("termasuk DP diterima", "of which down payments received"), fmtRp(fin.dpReceived), indent = 16f)
+        row(Lang.t("Pembayaran biaya operasional", "Payment of operating expenses"), "(" + fmtRp(fin.expenseTotal) + ")")
+        row(Lang.t("Bagian driver dari ongkos", "Driver share of delivery fees"), "(" + fmtRp(fin.ongkosDriver) + ")")
+        row(Lang.t("Kas bersih dari operasi", "Net cash from operations"), fmtRp(fin.cashFromOperations), isBold = true)
 
-        section("IX", "POSISI KEUANGAN RINGKAS")
-        row("Piutang usaha (sisa tagihan)", fmtRp(fin.receivables))
-        row("Transaksi belum lunas", "${fin.unpaidCount} transaksi", indent = 16f)
-        row("Deposit pelanggan dipegang (kewajiban)", fmtRp(fin.depositHeld))
+        section("IX", Lang.t("POSISI KEUANGAN RINGKAS", "SUMMARY FINANCIAL POSITION"))
+        row(Lang.t("Piutang usaha (sisa tagihan)", "Trade receivables (outstanding balance)"), fmtRp(fin.receivables))
+        row(Lang.t("Transaksi belum lunas", "Unpaid transactions"), Lang.t("${fin.unpaidCount} transaksi", "${fin.unpaidCount} transactions"), indent = 16f)
+        row(Lang.t("Deposit pelanggan dipegang (kewajiban)", "Customer deposits held (liability)"), fmtRp(fin.depositHeld))
         row(
-            "Uang muka pesanan belum berjalan (kewajiban)",
+            Lang.t("Uang muka pesanan belum berjalan (kewajiban)", "Down payments on bookings not yet started (liability)"),
             fmtRp(rentals.filter { it.status == RentalStatus.BOOKING }.sumOf { it.paidAmount })
         )
-        row("Bagian driver dari ongkos ditagihkan", fmtRp(fin.ongkosDriver))
+        row(Lang.t("Bagian driver dari ongkos ditagihkan", "Driver share of delivery fees billed"), fmtRp(fin.ongkosDriver))
 
-        section("X", "RASIO DAN INDIKATOR")
-        row("Margin laba bersih", pct(fin.netMarginPercent))
-        row("Tingkat penagihan", pct(fin.collectionPercent))
-        row("Rasio beban terhadap pendapatan", pct(fin.expenseRatioPercent))
-        row("Rata-rata nilai transaksi", fmtRp(fin.averageTransaction))
+        section("X", Lang.t("RASIO DAN INDIKATOR", "RATIOS AND INDICATORS"))
+        row(Lang.t("Margin laba bersih", "Net profit margin"), pct(fin.netMarginPercent))
+        row(Lang.t("Tingkat penagihan", "Collection rate"), pct(fin.collectionPercent))
+        row(Lang.t("Rasio beban terhadap pendapatan", "Expense to revenue ratio"), pct(fin.expenseRatioPercent))
+        row(Lang.t("Rata-rata nilai transaksi", "Average transaction value"), fmtRp(fin.averageTransaction))
 
-        section("XI", "CATATAN")
-        row("Uang muka (DP) tercatat diterima", fmtRp(rentals.filter { it.dpPaid }.sumOf { minOf(it.dpAmount, it.paidAmount) }))
+        section("XI", Lang.t("CATATAN", "NOTES"))
+        row(Lang.t("Uang muka (DP) tercatat diterima", "Down payments recorded as received"), fmtRp(rentals.filter { it.dpPaid }.sumOf { minOf(it.dpAmount, it.paidAmount) }))
         row(
-            "Deposit sedang dipegang",
+            Lang.t("Deposit sedang dipegang", "Deposits currently held"),
             fmtRp(rentals.filter { it.status == RentalStatus.KELUAR }.sumOf { it.depositAmount })
         )
         ensure(30f)
         canvas.drawText(
-            "Deposit adalah titipan pelanggan dan tidak dihitung sebagai pemasukan",
+            Lang.t("Deposit adalah titipan pelanggan dan tidak dihitung sebagai pemasukan", "Deposits are held on behalf of customers and are not counted as revenue"),
             left, y, small
         ); y += 13f
-        canvas.drawText("karena wajib dikembalikan saat barang kembali.", left, y, small); y += 13f
+        canvas.drawText(Lang.t("karena wajib dikembalikan saat barang kembali.", "because they must be returned when the items come back."), left, y, small); y += 13f
         canvas.drawText(
-            "Laporan dibuat otomatis dari data yang dimasukkan pengguna. Bukan laporan",
-            left, y, small
-        ); y += 13f
-        canvas.drawText(
-            "audit dan bukan nasihat pajak. Periksa kembali angka sebelum dipakai",
+            Lang.t("Laporan dibuat otomatis dari data yang dimasukkan pengguna. Bukan laporan", "This report is generated automatically from data entered by the user. It is not"),
             left, y, small
         ); y += 13f
         canvas.drawText(
-            "untuk pengajuan, perjanjian, atau pembagian hasil.",
+            Lang.t("audit dan bukan nasihat pajak. Periksa kembali angka sebelum dipakai", "an audit and not tax advice. Please recheck the figures before using them"),
+            left, y, small
+        ); y += 13f
+        canvas.drawText(
+            Lang.t("untuk pengajuan, perjanjian, atau pembagian hasil.", "for filings, agreements, or profit sharing."),
             left, y, small
         ); y += 24f
 
@@ -627,8 +631,8 @@ object Export {
         // The signature block closes the report after the appendix totals,
         // so no near-blank page is created between summary and appendix.
         newPage()
-        canvas.drawText("LAMPIRAN: RINCIAN TRANSAKSI", pageWidth / 2f, y, subtitle); y += 18f
-        canvas.drawText("Periode: $periodLabel", pageWidth / 2f, y, center); y += 16f
+        canvas.drawText(Lang.t("LAMPIRAN: RINCIAN TRANSAKSI", "APPENDIX: TRANSACTION DETAIL"), pageWidth / 2f, y, subtitle); y += 18f
+        canvas.drawText(Lang.t("Periode: $periodLabel", "Period: $periodLabel"), pageWidth / 2f, y, center); y += 16f
         canvas.drawLine(left, y, right, y, rulePaint); y += 20f
         // Fixed table columns that exactly fill the text width, Word style:
         // every cell wraps inside its own column, amounts right aligned.
@@ -640,7 +644,7 @@ object Export {
         val lineHeight = 15f
         fun tableHeader() {
             val top = y - 14f
-            val headers = listOf("Kode", "Pelanggan", "Barang", "Total", "Sisa")
+            val headers = listOf(Lang.t("Kode", "Code"), Lang.t("Pelanggan", "Customer"), Lang.t("Barang", "Items"), "Total", Lang.t("Sisa", "Balance"))
             headers.forEachIndexed { i, h ->
                 if (i >= 3) {
                     canvas.drawText(h, colX[i] + colWidths[i] - cellPad, y, amountBold)
@@ -678,10 +682,10 @@ object Export {
             }
             val subPaint = Paint(amountPaint).apply { textSize = 9.5f }
             canvas.drawText(fmtRp(r.total), colX[3] + colWidths[3] - cellPad, y, amountPaint)
-            canvas.drawText("ongkos", colX[3] + colWidths[3] - cellPad, y + lineHeight, subPaint)
+            canvas.drawText(Lang.t("ongkos", "delivery fee"), colX[3] + colWidths[3] - cellPad, y + lineHeight, subPaint)
             canvas.drawText(fmtRp(r.ongkos), colX[3] + colWidths[3] - cellPad, y + lineHeight * 2, subPaint)
             canvas.drawText(fmtRp(r.sisa), right - cellPad, y, amountPaint)
-            canvas.drawText("dibayar", right - cellPad, y + lineHeight, subPaint)
+            canvas.drawText(Lang.t("dibayar", "paid"), right - cellPad, y + lineHeight, subPaint)
             canvas.drawText(fmtRp(r.paidAmount), right - cellPad, y + lineHeight * 2, subPaint)
             y += rowHeight
             val rowBottom = y - 4f
@@ -691,13 +695,13 @@ object Export {
             y += 13f
         }
         y += 4f
-        row("Total nilai sewa", fmtRp(total), isBold = true)
-        row("Sudah diterima", fmtRp(paid))
-        row("Sisa tagihan", fmtRp(sisa), isBold = true)
+        row(Lang.t("Total nilai sewa", "Total rental value"), fmtRp(total), isBold = true)
+        row(Lang.t("Sudah diterima", "Amount received"), fmtRp(paid))
+        row(Lang.t("Sisa tagihan", "Outstanding balance"), fmtRp(sisa), isBold = true)
 
         ensure(96f)
         y += 18f
-        canvas.drawText("Dibuat oleh,", right - 170f, y, ink); y += 56f
+        canvas.drawText(Lang.t("Dibuat oleh,", "Prepared by,"), right - 170f, y, ink); y += 56f
         canvas.drawLine(right - 170f, y, right, y, linePaint); y += 17f
         canvas.drawText(business.ifBlank { "SewaTrack" }, right - 170f, y, ink); y += 6f
 

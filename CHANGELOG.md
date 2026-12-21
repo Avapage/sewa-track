@@ -4,7 +4,7 @@ Every SewaTrack release, newest first. Release notes on GitHub mirror this file.
 
 ## v1.21.0
 
-English and Indonesian language choice on onboarding and in Settings. Tabs and main menus translate; deeper screens follow in later releases.
+English and Indonesian language choice on onboarding and in Settings. Full translation: every screen, form, dialog, enum label, month name, reminder notification, and the formal PDF and Excel reports. Over 800 strings, checked rental and financial vocabulary.
 
 ## v1.20.1
 

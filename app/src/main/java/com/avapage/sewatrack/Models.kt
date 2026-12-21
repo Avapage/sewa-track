@@ -9,17 +9,22 @@ fun newId(): String = UUID.randomUUID().toString()
 fun nowMs(): Long = System.currentTimeMillis()
 fun today(): LocalDate = LocalDate.now()
 
-enum class Method(val label: String) {
-    ANTAR("Diantar"), COD("COD"), AMBIL("Ambil sendiri")
+enum class Method(private val idLabel: String, private val enLabel: String) {
+    ANTAR("Diantar", "Delivered"), COD("COD", "Cash on delivery"),
+    AMBIL("Ambil sendiri", "Self pickup");
+    val label: String get() = Lang.t(idLabel, enLabel)
 }
 
-enum class Guarantee(val label: String) {
-    NONE("Tidak ada"), KTP("KTP"), SIM("SIM"), KTM("KTM"),
-    DEPOSIT("Deposit"), LAINNYA("Lainnya")
+enum class Guarantee(private val idLabel: String, private val enLabel: String) {
+    NONE("Tidak ada", "None"), KTP("KTP", "ID card (KTP)"),
+    SIM("SIM", "Driving licence (SIM)"), KTM("KTM", "Student card (KTM)"),
+    DEPOSIT("Deposit", "Deposit"), LAINNYA("Lainnya", "Other");
+    val label: String get() = Lang.t(idLabel, enLabel)
 }
 
-enum class ItemKind(val label: String) {
-    SATUAN("Satuan"), PAKET("Paket")
+enum class ItemKind(private val idLabel: String, private val enLabel: String) {
+    SATUAN("Satuan", "Unit"), PAKET("Paket", "Package");
+    val label: String get() = Lang.t(idLabel, enLabel)
 }
 
 data class ItemComponent(
@@ -28,11 +33,16 @@ data class ItemComponent(
     val qtyPerUnit: Int = 1
 )
 
-enum class RentalStatus(val label: String) {
-    BOOKING("Booking"), KELUAR("Sedang disewa"), SELESAI("Selesai"), BATAL("Batal")
+enum class RentalStatus(private val idLabel: String, private val enLabel: String) {
+    BOOKING("Booking", "Booking"), KELUAR("Sedang disewa", "Out on rent"),
+    SELESAI("Selesai", "Completed"), BATAL("Batal", "Cancelled");
+    val label: String get() = Lang.t(idLabel, enLabel)
 }
 
-enum class Role(val label: String) { OWNER("Owner"), EMPLOYEE("Karyawan") }
+enum class Role(private val idLabel: String, private val enLabel: String) {
+    OWNER("Owner", "Owner"), EMPLOYEE("Karyawan", "Employee");
+    val label: String get() = Lang.t(idLabel, enLabel)
+}
 
 data class Settings(
     val businessName: String = "",
@@ -410,14 +420,15 @@ fun occupiedDates(startDay: Long, endDay: Long): List<LocalDate> {
     }
 }
 
-private val idLocale = Locale("in", "ID")
-private val dateFmt = DateTimeFormatter.ofPattern("EEE, d MMM yyyy", idLocale)
-private val dateShortFmt = DateTimeFormatter.ofPattern("d MMM", idLocale)
-private val monthFmt = DateTimeFormatter.ofPattern("MMMM yyyy", idLocale)
+private fun appLocale(): Locale =
+    if (Lang.en) Locale.ENGLISH else Locale("in", "ID")
 
-fun fmtDate(day: Long): String = LocalDate.ofEpochDay(day).format(dateFmt)
-fun fmtDateShort(day: Long): String = LocalDate.ofEpochDay(day).format(dateShortFmt)
-fun fmtMonth(date: LocalDate): String = date.format(monthFmt)
+fun fmtDate(day: Long): String = LocalDate.ofEpochDay(day)
+    .format(DateTimeFormatter.ofPattern("EEE, d MMM yyyy", appLocale()))
+fun fmtDateShort(day: Long): String = LocalDate.ofEpochDay(day)
+    .format(DateTimeFormatter.ofPattern("d MMM", appLocale()))
+fun fmtMonth(date: LocalDate): String =
+    date.format(DateTimeFormatter.ofPattern("MMMM yyyy", appLocale()))
 fun fmtMinute(minute: Int): String = String.format(Locale.US, "%02d.%02d", minute / 60, minute % 60)
 
 private val timestampFmt = java.time.format.DateTimeFormatter.ofPattern(

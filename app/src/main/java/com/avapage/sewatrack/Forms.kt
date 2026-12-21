@@ -70,7 +70,7 @@ fun TopBar(title: String, subtitle: String? = null, onBack: (() -> Unit)? = null
         verticalAlignment = Alignment.CenterVertically
     ) {
         if (onBack != null) {
-            IconButton(onClick = onBack) { Icon(Icons.Filled.ArrowBack, contentDescription = "Kembali") }
+            IconButton(onClick = onBack) { Icon(Icons.Filled.ArrowBack, contentDescription = Lang.t("Kembali", "Return")) }
         } else Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
             Text(title, style = MaterialTheme.typography.titleLarge)
@@ -111,9 +111,9 @@ fun DateField(label: String, day: Long, onDay: (Long) -> Unit, modifier: Modifie
                         onDay(Instant.ofEpochMilli(ms).atZone(ZoneOffset.UTC).toLocalDate().toEpochDay())
                     }
                     open = false
-                }) { Text("Pilih") }
+                }) { Text(Lang.t("Pilih", "Select")) }
             },
-            dismissButton = { TextButton(onClick = { open = false }) { Text("Batal") } }
+            dismissButton = { TextButton(onClick = { open = false }) { Text(Lang.t("Batal", "Cancel")) } }
         ) { DatePicker(state = state) }
     }
 }
@@ -125,7 +125,7 @@ fun QtyStepper(qty: Int, onQty: (Int) -> Unit, min: Int = 0, max: Int = 999) {
             Modifier.size(36.dp).clip(CircleShape).background(Palette.GreenSoft)
                 .clickable { if (qty > min) onQty(qty - 1) },
             contentAlignment = Alignment.Center
-        ) { Icon(Icons.Filled.Remove, contentDescription = "Kurangi", tint = Palette.Green, modifier = Modifier.size(18.dp)) }
+        ) { Icon(Icons.Filled.Remove, contentDescription = Lang.t("Kurangi", "Decrease"), tint = Palette.Green, modifier = Modifier.size(18.dp)) }
         Text(
             qty.toString(), style = MaterialTheme.typography.titleMedium,
             modifier = Modifier.width(44.dp), fontFamily = Tabular
@@ -134,7 +134,7 @@ fun QtyStepper(qty: Int, onQty: (Int) -> Unit, min: Int = 0, max: Int = 999) {
             Modifier.size(36.dp).clip(CircleShape).background(Palette.Green)
                 .clickable { if (qty < max) onQty(qty + 1) },
             contentAlignment = Alignment.Center
-        ) { Icon(Icons.Filled.Add, contentDescription = "Tambah", tint = Color.White, modifier = Modifier.size(18.dp)) }
+        ) { Icon(Icons.Filled.Add, contentDescription = Lang.t("Tambah", "Increase"), tint = Color.White, modifier = Modifier.size(18.dp)) }
     }
 }
 
@@ -164,46 +164,46 @@ fun ItemForm(state: AppState, existing: Item?, onBack: () -> Unit) {
     } else null
 
     LazyColumn(Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
-        item { TopBar(if (existing == null) "Tambah barang" else "Edit barang", "Satuan atau paket, harga per hari", onBack) }
+        item { TopBar(if (existing == null) Lang.t("Tambah barang", "Add item") else Lang.t("Edit barang", "Edit item"), Lang.t("Satuan atau paket, harga per hari", "Unit or package, priced per day"), onBack) }
         item {
             Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
                 ChoiceChips(ItemKind.entries.map { it.label }, kind.ordinal) { kind = ItemKind.entries[it] }
                 Text(
                     if (kind == ItemKind.SATUAN)
-                        "Barang fisik dengan stok sendiri. Disewa per unit."
+                        Lang.t("Barang fisik dengan stok sendiri. Disewa per unit.", "A physical item with its own stock. Rented per unit.")
                     else
-                        "Bundel dari barang satuan. Stok paket dihitung dari komponennya, jadi menyewa paket otomatis memblokir unit komponennya, dan sebaliknya.",
+                        Lang.t("Bundel dari barang satuan. Stok paket dihitung dari komponennya, jadi menyewa paket otomatis memblokir unit komponennya, dan sebaliknya.", "A bundle of unit items. Package stock is calculated from its components, so renting a package automatically blocks its component units, and vice versa."),
                     style = MaterialTheme.typography.bodySmall, color = Palette.Muted
                 )
                 TextFieldS(
-                    if (kind == ItemKind.PAKET) "Nama paket" else "Nama barang", name, { name = it },
-                    helper = if (kind == ItemKind.PAKET) "Contoh: Paket Tenda Lengkap, Paket Sound Hajatan" else null
+                    if (kind == ItemKind.PAKET) Lang.t("Nama paket", "Package name") else Lang.t("Nama barang", "Item name"), name, { name = it },
+                    helper = if (kind == ItemKind.PAKET) Lang.t("Contoh: Paket Tenda Lengkap, Paket Sound Hajatan", "Example: Complete Tent Package, Event Sound Package") else null
                 )
-                TextFieldS("Kategori (opsional)", category, { category = it }, helper = "Contoh: Tenda, Sound, Kursi, Kamera")
+                TextFieldS(Lang.t("Kategori (opsional)", "Category (optional)"), category, { category = it }, helper = Lang.t("Contoh: Tenda, Sound, Kursi, Kamera", "Example: Tents, Sound, Chairs, Cameras"))
                 MoneyField(
-                    if (kind == ItemKind.PAKET) "Harga paket per hari" else "Harga sewa per hari",
+                    if (kind == ItemKind.PAKET) Lang.t("Harga paket per hari", "Package price per day") else Lang.t("Harga sewa per hari", "Rental price per day"),
                     price, { price = it }
                 )
                 if (kind == ItemKind.SATUAN) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
-                            Text("Total qty dimiliki", style = MaterialTheme.typography.bodyMedium)
-                            Text("Semua unit yang ada", style = MaterialTheme.typography.bodySmall, color = Palette.Muted)
+                            Text(Lang.t("Total qty dimiliki", "Total quantity owned"), style = MaterialTheme.typography.bodyMedium)
+                            Text(Lang.t("Semua unit yang ada", "All units you own"), style = MaterialTheme.typography.bodySmall, color = Palette.Muted)
                         }
                         QtyStepper(qty, { qty = it }, min = 0)
                     }
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
-                            Text("Rusak / perawatan", style = MaterialTheme.typography.bodyMedium)
-                            Text("Tidak bisa disewakan", style = MaterialTheme.typography.bodySmall, color = Palette.Muted)
+                            Text(Lang.t("Rusak / perawatan", "Damaged / maintenance"), style = MaterialTheme.typography.bodyMedium)
+                            Text(Lang.t("Tidak bisa disewakan", "Not available for rent"), style = MaterialTheme.typography.bodySmall, color = Palette.Muted)
                         }
                         QtyStepper(maintenance, { maintenance = it }, min = 0, max = qty)
                     }
                 } else {
-                    SectionTitle("Isi 1 paket")
+                    SectionTitle(Lang.t("Isi 1 paket", "Contents of 1 package"))
                     if (satuanItems.isEmpty()) {
                         Text(
-                            "Belum ada barang satuan. Tambah barang satuan dulu, baru paket bisa dibentuk dari komponennya.",
+                            Lang.t("Belum ada barang satuan. Tambah barang satuan dulu, baru paket bisa dibentuk dari komponennya.", "No unit items yet. Add unit items first, then build a package from its components."),
                             color = Palette.Amber, style = MaterialTheme.typography.bodyMedium
                         )
                     }
@@ -215,7 +215,7 @@ fun ItemForm(state: AppState, existing: Item?, onBack: () -> Unit) {
                                 Column(Modifier.weight(1f)) {
                                     Text(comp.name, style = MaterialTheme.typography.bodyMedium)
                                     Text(
-                                        "sisa hari ini $avail dari ${comp.totalQty} • satuan ${fmtRp(comp.pricePerDay)}/hari",
+                                        Lang.t("sisa hari ini $avail dari ${comp.totalQty} • satuan ${fmtRp(comp.pricePerDay)}/hari", "$avail of ${comp.totalQty} left today • ${fmtRp(comp.pricePerDay)} per unit/day"),
                                         style = MaterialTheme.typography.bodySmall, color = Palette.Muted
                                     )
                                 }
@@ -227,17 +227,17 @@ fun ItemForm(state: AppState, existing: Item?, onBack: () -> Unit) {
                     if (chosenComponents.isNotEmpty()) {
                         LedgerCard {
                             Column {
-                                KvRow("1 paket berisi", chosenComponents.joinToString(", ") { "${it.itemName} x${it.qtyPerUnit}" })
+                                KvRow(Lang.t("1 paket berisi", "1 package contains"), chosenComponents.joinToString(", ") { "${it.itemName} x${it.qtyPerUnit}" })
                                 KvRow(
-                                    "Harga satuan kalau dipisah",
+                                    Lang.t("Harga satuan kalau dipisah", "Unit price if rented separately"),
                                     fmtRp(chosenComponents.sumOf { c ->
                                         (satuanItems.firstOrNull { it.id == c.itemId }?.pricePerDay ?: 0L) * c.qtyPerUnit
                                     })
                                 )
-                                KvRow("Harga paket kamu", fmtRp(price), bold = true)
+                                KvRow(Lang.t("Harga paket kamu", "Your package price"), fmtRp(price), bold = true)
                                 if (paketPreview != null) {
                                     KvRow(
-                                        "Paket bisa dibuat hari ini", "$paketPreview paket",
+                                        Lang.t("Paket bisa dibuat hari ini", "Packages available today"), Lang.t("$paketPreview paket", "$paketPreview packages"),
                                         bold = true,
                                         valueColor = if (paketPreview <= 0) Palette.Red else Palette.Green
                                     )
@@ -246,10 +246,10 @@ fun ItemForm(state: AppState, existing: Item?, onBack: () -> Unit) {
                         }
                     }
                 }
-                TextFieldS("Catatan kondisi", note, { note = it }, singleLine = false)
+                TextFieldS(Lang.t("Catatan kondisi", "Condition notes"), note, { note = it }, singleLine = false)
                 if (existing != null) {
                     val data = state.data
-                    SectionTitle("Ketersediaan 14 hari ke depan")
+                    SectionTitle(Lang.t("Ketersediaan 14 hari ke depan", "Availability for the next 14 days"))
                     LedgerCard {
                         Column {
                             for (offset in 0..13) {
@@ -258,7 +258,7 @@ fun ItemForm(state: AppState, existing: Item?, onBack: () -> Unit) {
                                 Row(Modifier.fillMaxWidth().padding(vertical = 3.dp)) {
                                     Text(fmtDate(date.toEpochDay()), style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
                                     Text(
-                                        "sisa $avail",
+                                        Lang.t("sisa $avail", "$avail left"),
                                         style = MaterialTheme.typography.bodySmall,
                                         color = when { avail <= 0 -> Palette.Red; avail == 1 -> Palette.Amber; else -> Palette.Green },
                                         fontFamily = Tabular
@@ -269,7 +269,7 @@ fun ItemForm(state: AppState, existing: Item?, onBack: () -> Unit) {
                     }
                 }
                 PrimaryButton(
-                    if (kind == ItemKind.PAKET) "Simpan paket" else "Simpan barang",
+                    if (kind == ItemKind.PAKET) Lang.t("Simpan paket", "Save package") else Lang.t("Simpan barang", "Save item"),
                     enabled = name.isNotBlank() && (kind == ItemKind.SATUAN || chosenComponents.isNotEmpty())
                 ) {
                     state.upsertItem(
@@ -284,10 +284,10 @@ fun ItemForm(state: AppState, existing: Item?, onBack: () -> Unit) {
                     onBack()
                 }
                 if (kind == ItemKind.PAKET && chosenComponents.isEmpty()) {
-                    Text("Pilih minimal satu komponen isi paket.", color = Palette.Amber, style = MaterialTheme.typography.bodySmall)
+                    Text(Lang.t("Pilih minimal satu komponen isi paket.", "Select at least one package component."), color = Palette.Amber, style = MaterialTheme.typography.bodySmall)
                 }
                 if (existing != null) {
-                    GhostButton("Hapus barang", Palette.Red) { confirmDelete = true }
+                    GhostButton(Lang.t("Hapus barang", "Delete item"), Palette.Red) { confirmDelete = true }
                 }
                 Spacer(Modifier.height(30.dp))
             }
@@ -296,15 +296,15 @@ fun ItemForm(state: AppState, existing: Item?, onBack: () -> Unit) {
     if (confirmDelete && existing != null) {
         AlertDialog(
             onDismissRequest = { confirmDelete = false },
-            title = { Text("Hapus ${existing.name}?") },
-            text = { Text("Riwayat sewa lama tetap tersimpan. Barang ini tidak muncul lagi di inventory.") },
+            title = { Text(Lang.t("Hapus ${existing.name}?", "Delete ${existing.name}?")) },
+            text = { Text(Lang.t("Riwayat sewa lama tetap tersimpan. Barang ini tidak muncul lagi di inventory.", "Past rental history is kept. This item will no longer appear in inventory.")) },
             confirmButton = {
                 TextButton(onClick = {
                     state.upsertItem(existing.copy(deleted = true))
                     confirmDelete = false; onBack()
-                }) { Text("Hapus", color = Palette.Red) }
+                }) { Text(Lang.t("Hapus", "Delete"), color = Palette.Red) }
             },
-            dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text("Batal") } }
+            dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text(Lang.t("Batal", "Cancel")) } }
         )
     }
 }
@@ -317,14 +317,14 @@ fun CustomerForm(state: AppState, existing: Customer?, onBack: () -> Unit) {
     var note by remember { mutableStateOf(existing?.note ?: "") }
     var confirmDelete by remember { mutableStateOf(false) }
     LazyColumn(Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
-        item { TopBar(if (existing == null) "Tambah customer" else "Edit customer", null, onBack) }
+        item { TopBar(if (existing == null) Lang.t("Tambah customer", "Add customer") else "Edit customer", null, onBack) }
         item {
             Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                TextFieldS("Nama customer", name, { name = it })
-                TextFieldS("Nomor WA", phone, { phone = it }, keyboard = KeyboardType.Phone, helper = "Contoh 081234567890")
-                TextFieldS("Alamat", address, { address = it }, singleLine = false)
-                TextFieldS("Catatan", note, { note = it }, singleLine = false, helper = "Contoh: langganan, pernah telat, titip KTP")
-                PrimaryButton("Simpan customer", enabled = name.isNotBlank()) {
+                TextFieldS(Lang.t("Nama customer", "Customer name"), name, { name = it })
+                TextFieldS(Lang.t("Nomor WA", "WhatsApp number"), phone, { phone = it }, keyboard = KeyboardType.Phone, helper = Lang.t("Contoh 081234567890", "Example 081234567890"))
+                TextFieldS(Lang.t("Alamat", "Address"), address, { address = it }, singleLine = false)
+                TextFieldS(Lang.t("Catatan", "Notes"), note, { note = it }, singleLine = false, helper = Lang.t("Contoh: langganan, pernah telat, titip KTP", "Example: regular customer, returned late before, left KTP"))
+                PrimaryButton(Lang.t("Simpan customer", "Save customer"), enabled = name.isNotBlank()) {
                     state.upsertCustomer(
                         (existing ?: Customer()).copy(
                             name = name.trim(), phone = phone.trim(),
@@ -333,7 +333,7 @@ fun CustomerForm(state: AppState, existing: Customer?, onBack: () -> Unit) {
                     )
                     onBack()
                 }
-                if (existing != null) GhostButton("Hapus customer", Palette.Red) { confirmDelete = true }
+                if (existing != null) GhostButton(Lang.t("Hapus customer", "Delete customer"), Palette.Red) { confirmDelete = true }
                 Spacer(Modifier.height(30.dp))
             }
         }
@@ -341,15 +341,15 @@ fun CustomerForm(state: AppState, existing: Customer?, onBack: () -> Unit) {
     if (confirmDelete && existing != null) {
         AlertDialog(
             onDismissRequest = { confirmDelete = false },
-            title = { Text("Hapus ${existing.name}?") },
-            text = { Text("Riwayat sewanya tetap tersimpan di transaksi.") },
+            title = { Text(Lang.t("Hapus ${existing.name}?", "Delete ${existing.name}?")) },
+            text = { Text(Lang.t("Riwayat sewanya tetap tersimpan di transaksi.", "Their rental history stays in the transactions.")) },
             confirmButton = {
                 TextButton(onClick = {
                     state.upsertCustomer(existing.copy(deleted = true))
                     confirmDelete = false; onBack()
-                }) { Text("Hapus", color = Palette.Red) }
+                }) { Text(Lang.t("Hapus", "Delete"), color = Palette.Red) }
             },
-            dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text("Batal") } }
+            dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text(Lang.t("Batal", "Cancel")) } }
         )
     }
 }
@@ -438,8 +438,8 @@ fun RentalForm(state: AppState, existing: Rental?, onBack: () -> Unit, onSaved: 
     LazyColumn(Modifier.weight(1f).padding(horizontal = 16.dp)) {
         item {
             TopBar(
-                if (existing == null) "Sewa baru" else "Edit sewa ${existing.code}",
-                "Harga per hari, stok dicek otomatis per tanggal", onBack
+                if (existing == null) Lang.t("Sewa baru", "New rental") else Lang.t("Edit sewa ${existing.code}", "Edit rental ${existing.code}"),
+                Lang.t("Harga per hari, stok dicek otomatis per tanggal", "Priced per day, stock is checked automatically by date"), onBack
             )
         }
         item {
@@ -469,38 +469,38 @@ fun RentalForm(state: AppState, existing: Rental?, onBack: () -> Unit, onSaved: 
                         }
                     }
                 }
-                TextFieldS("Nama customer", customerName, { customerName = it })
-                TextFieldS("Nomor WA customer", phone, { phone = it }, keyboard = KeyboardType.Phone)
-                TextFieldS("Alamat", address, { address = it }, singleLine = false)
+                TextFieldS(Lang.t("Nama customer", "Customer name"), customerName, { customerName = it })
+                TextFieldS(Lang.t("Nomor WA customer", "Customer WhatsApp number"), phone, { phone = it }, keyboard = KeyboardType.Phone)
+                TextFieldS(Lang.t("Alamat", "Address"), address, { address = it }, singleLine = false)
 
-                SectionTitle("Tanggal dan jam", "$days hari")
+                SectionTitle(Lang.t("Tanggal dan jam", "Dates and times"), Lang.t("$days hari", "$days days"))
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    DateField("Mulai sewa", startDay, {
+                    DateField(Lang.t("Mulai sewa", "Rental start"), startDay, {
                         startDay = it
                         if (endDay < it) endDay = it + 1
                     }, Modifier.weight(1f))
-                    DateField("Kembali", endDay, { endDay = it }, Modifier.weight(1f))
+                    DateField(Lang.t("Kembali", "Return"), endDay, { endDay = it }, Modifier.weight(1f))
                 }
-                if (endDay < startDay) Text("Tanggal kembali tidak boleh sebelum mulai.", color = Palette.Red, style = MaterialTheme.typography.bodySmall)
+                if (endDay < startDay) Text(Lang.t("Tanggal kembali tidak boleh sebelum mulai.", "The return date cannot be before the start date."), color = Palette.Red, style = MaterialTheme.typography.bodySmall)
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
-                        Text("Jam mulai", style = MaterialTheme.typography.labelSmall, color = Palette.Muted)
+                        Text(Lang.t("Jam mulai", "Start time"), style = MaterialTheme.typography.labelSmall, color = Palette.Muted)
                         QtyStepper(startHour, { startHour = it }, min = 0, max = 23)
                     }
                     Column(Modifier.weight(1f)) {
-                        Text("Jam kembali", style = MaterialTheme.typography.labelSmall, color = Palette.Muted)
+                        Text(Lang.t("Jam kembali", "Return time"), style = MaterialTheme.typography.labelSmall, color = Palette.Muted)
                         QtyStepper(endHour, { endHour = it }, min = 0, max = 23)
                     }
                 }
                 Text(
-                    "Durasi dihitung selisih tanggal, minimal 1 hari. Barang bebas lagi di tanggal kembali.",
+                    Lang.t("Durasi dihitung selisih tanggal, minimal 1 hari. Barang bebas lagi di tanggal kembali.", "Duration is the difference in dates, minimum 1 day. Items become available again on the return date."),
                     style = MaterialTheme.typography.bodySmall, color = Palette.Muted
                 )
 
-                SectionTitle("Barang", "${selectedLines.sumOf { it.qty }} unit dipilih")
-                TextFieldS("Cari barang", itemSearch, { itemSearch = it })
+                SectionTitle(Lang.t("Barang", "Items"), Lang.t("${selectedLines.sumOf { it.qty }} unit dipilih", "${selectedLines.sumOf { it.qty }} units selected"))
+                TextFieldS(Lang.t("Cari barang", "Search items"), itemSearch, { itemSearch = it })
                 if (data.liveItems.isEmpty()) {
-                    Text("Belum ada barang. Tambah dulu di menu Barang.", color = Palette.Amber, style = MaterialTheme.typography.bodyMedium)
+                    Text(Lang.t("Belum ada barang. Tambah dulu di menu Barang.", "No items yet. Add some first in the Inventory tab."), color = Palette.Amber, style = MaterialTheme.typography.bodyMedium)
                 }
                 data.liveItems.filter {
                     itemSearch.isBlank() || it.name.contains(itemSearch, ignoreCase = true) ||
@@ -523,15 +523,15 @@ fun RentalForm(state: AppState, existing: Rental?, onBack: () -> Unit, onSaved: 
                                 }
                                 Text(
                                     if (item.isPaket)
-                                        "${fmtRp(item.pricePerDay)}/paket/hari • sisa paket di tanggal ini: $avail"
+                                        Lang.t("${fmtRp(item.pricePerDay)}/paket/hari • sisa paket di tanggal ini: $avail", "${fmtRp(item.pricePerDay)}/package/day • packages left on these dates: $avail")
                                     else
-                                        "${fmtRp(item.pricePerDay)}/hari • sisa di tanggal ini: $avail dari ${item.totalQty}",
+                                        Lang.t("${fmtRp(item.pricePerDay)}/hari • sisa di tanggal ini: $avail dari ${item.totalQty}", "${fmtRp(item.pricePerDay)}/day • left on these dates: $avail of ${item.totalQty}"),
                                     style = MaterialTheme.typography.bodySmall,
                                     color = when { avail <= 0 -> Palette.Red; avail <= 2 -> Palette.Amber; else -> Palette.Muted }
                                 )
                                 if (item.isPaket) {
                                     Text(
-                                        "Isi: ${item.compositionSummary()}",
+                                        Lang.t("Isi: ${item.compositionSummary()}", "Contents: ${item.compositionSummary()}"),
                                         style = MaterialTheme.typography.bodySmall, color = Palette.Muted
                                     )
                                 }
@@ -556,65 +556,65 @@ fun RentalForm(state: AppState, existing: Rental?, onBack: () -> Unit, onSaved: 
                     Text(it, color = Palette.Red, style = MaterialTheme.typography.bodyMedium)
                 }
 
-                SectionTitle("Metode serah terima")
+                SectionTitle(Lang.t("Metode serah terima", "Handover method"))
                 ChoiceChips(Method.entries.map { it.label }, method.ordinal) { method = Method.entries[it] }
                 MoneyField(
                     when (method) {
-                        Method.ANTAR -> "Ongkos antar"
-                        Method.COD -> "Ongkos COD"
-                        Method.AMBIL -> "Ongkos (kalau ada)"
+                        Method.ANTAR -> Lang.t("Ongkos antar", "Delivery fee")
+                        Method.COD -> Lang.t("Ongkos COD", "Cash on delivery fee")
+                        Method.AMBIL -> Lang.t("Ongkos (kalau ada)", "Delivery fee (if any)")
                     }, ongkos, { ongkos = it }
                 )
-                MoneyField("Diskon", discount, { discount = it })
+                MoneyField(Lang.t("Diskon", "Discount"), discount, { discount = it })
 
-                SectionTitle("Pembayaran")
+                SectionTitle(Lang.t("Pembayaran", "Payment"))
                 LedgerCard {
                     Column {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Column(Modifier.weight(1f)) {
-                                Text("DP sudah dibayarkan", style = MaterialTheme.typography.titleMedium)
-                                Text("Centang kalau DP sudah masuk", style = MaterialTheme.typography.bodySmall, color = Palette.Muted)
+                                Text(Lang.t("DP sudah dibayarkan", "Down payment received"), style = MaterialTheme.typography.titleMedium)
+                                Text(Lang.t("Centang kalau DP sudah masuk", "Turn on if the down payment has been received"), style = MaterialTheme.typography.bodySmall, color = Palette.Muted)
                             }
                             Switch(checked = dpPaid, onCheckedChange = { dpPaid = it })
                         }
                         if (dpPaid) {
                             Spacer(Modifier.height(10.dp))
-                            MoneyField("Nominal DP", dpAmount, { dpAmount = it })
+                            MoneyField(Lang.t("Nominal DP", "Down payment amount"), dpAmount, { dpAmount = it })
                         }
                         Spacer(Modifier.height(10.dp))
-                        MoneyField("Total sudah dibayar", paidAmount, { paidAmount = it }, helper = "Termasuk DP. Isi penuh kalau langsung lunas.")
+                        MoneyField(Lang.t("Total sudah dibayar", "Total paid so far"), paidAmount, { paidAmount = it }, helper = Lang.t("Termasuk DP. Isi penuh kalau langsung lunas.", "Including the down payment. Enter the full amount if paid in full."))
                     }
                 }
 
-                SectionTitle("Jaminan")
+                SectionTitle(Lang.t("Jaminan", "Guarantee"))
                 WrapChips(Guarantee.entries.map { it.label }, guarantee.ordinal) { guarantee = Guarantee.entries[it] }
                 if (guarantee == Guarantee.DEPOSIT) {
-                    MoneyField("Nominal deposit dipegang", deposit, { deposit = it }, helper = "Deposit bukan pemasukan, dikembalikan saat barang kembali.")
+                    MoneyField(Lang.t("Nominal deposit dipegang", "Deposit amount held"), deposit, { deposit = it }, helper = Lang.t("Deposit bukan pemasukan, dikembalikan saat barang kembali.", "The deposit is not income. It is returned when the items come back."))
                 }
                 if (guarantee != Guarantee.NONE) {
-                    TextFieldS("Catatan jaminan", guaranteeNote, { guaranteeNote = it }, helper = "Contoh: KTP atas nama customer, nomor akhir 1234")
+                    TextFieldS(Lang.t("Catatan jaminan", "Guarantee notes"), guaranteeNote, { guaranteeNote = it }, helper = Lang.t("Contoh: KTP atas nama customer, nomor akhir 1234", "Example: KTP in the customer's name, ending in 1234"))
                 }
-                TextFieldS("Catatan transaksi", note, { note = it }, singleLine = false)
+                TextFieldS(Lang.t("Catatan transaksi", "Transaction notes"), note, { note = it }, singleLine = false)
 
                 LedgerCard {
                     Column {
-                        KvRow("Subtotal $days hari", fmtRp(subtotal))
-                        if (extensionFee > 0) KvRow("Biaya tambah hari", fmtRp(extensionFee))
-                        KvRow("Ongkos ${method.label}", fmtRp(ongkos))
-                        if (discount > 0) KvRow("Diskon", "-" + fmtRp(discount))
+                        KvRow(Lang.t("Subtotal $days hari", "Subtotal for $days days"), fmtRp(subtotal))
+                        if (extensionFee > 0) KvRow(Lang.t("Biaya tambah hari", "Extension fee"), fmtRp(extensionFee))
+                        KvRow(Lang.t("Ongkos ${method.label}", "${method.label} fee"), fmtRp(ongkos))
+                        if (discount > 0) KvRow(Lang.t("Diskon", "Discount"), "-" + fmtRp(discount))
                         HorizontalDivider(color = Palette.Line, modifier = Modifier.padding(vertical = 6.dp))
                         KvRow("Total", fmtRp(total), bold = true)
-                        KvRow("Sudah dibayar", fmtRp(effectivePaid))
-                        KvRow("Sisa tagihan", fmtRp(sisa), bold = true, valueColor = if (sisa > 0) Palette.Red else Palette.Green)
+                        KvRow(Lang.t("Sudah dibayar", "Paid"), fmtRp(effectivePaid))
+                        KvRow(Lang.t("Sisa tagihan", "Balance due"), fmtRp(sisa), bold = true, valueColor = if (sisa > 0) Palette.Red else Palette.Green)
                     }
                 }
                 if (!canSave) {
                     Text(
                         when {
-                            customerName.isBlank() -> "Isi nama customer dulu."
-                            selectedLines.isEmpty() -> "Pilih minimal satu barang."
-                            conflicts.isNotEmpty() -> "Stok tidak cukup di rentang tanggal itu. Bisa tetap disimpan dengan peringatan lewat tombol Tetap simpan."
-                            else -> "Periksa tanggalnya."
+                            customerName.isBlank() -> Lang.t("Isi nama customer dulu.", "Enter the customer name first.")
+                            selectedLines.isEmpty() -> Lang.t("Pilih minimal satu barang.", "Select at least one item.")
+                            conflicts.isNotEmpty() -> Lang.t("Stok tidak cukup di rentang tanggal itu. Bisa tetap disimpan dengan peringatan lewat tombol Tetap simpan.", "Not enough stock for those dates. You can still save it with a warning using the Save anyway button.")
+                            else -> Lang.t("Periksa tanggalnya.", "Check the dates.")
                         },
                         color = Palette.Amber, style = MaterialTheme.typography.bodySmall
                     )
@@ -633,7 +633,7 @@ fun RentalForm(state: AppState, existing: Rental?, onBack: () -> Unit, onSaved: 
             Column(Modifier.weight(1f)) {
                 Text("Total ${fmtRp(total)}", style = MaterialTheme.typography.titleMedium, fontFamily = Tabular)
                 Text(
-                    if (sisa > 0) "Sisa ${fmtRp(sisa)}" else "Lunas",
+                    if (sisa > 0) Lang.t("Sisa ${fmtRp(sisa)}", "Balance ${fmtRp(sisa)}") else Lang.t("Lunas", "Paid in full"),
                     style = MaterialTheme.typography.bodySmall,
                     color = if (sisa > 0) Palette.Red else Palette.Green,
                     fontFamily = Tabular
@@ -652,9 +652,9 @@ fun RentalForm(state: AppState, existing: Rental?, onBack: () -> Unit, onSaved: 
             ) {
                 Text(
                     when {
-                        conflicts.isNotEmpty() -> "Tetap simpan"
-                        existing == null -> "Simpan sewa"
-                        else -> "Simpan"
+                        conflicts.isNotEmpty() -> Lang.t("Tetap simpan", "Save anyway")
+                        existing == null -> Lang.t("Simpan sewa", "Save rental")
+                        else -> Lang.t("Simpan", "Save")
                     },
                     style = MaterialTheme.typography.labelLarge
                 )
@@ -665,10 +665,10 @@ fun RentalForm(state: AppState, existing: Rental?, onBack: () -> Unit, onSaved: 
     if (showOverride) {
         AlertDialog(
             onDismissRequest = { showOverride = false },
-            title = { Text("Stok tidak cukup, tetap tambahkan?") },
+            title = { Text(Lang.t("Stok tidak cukup, tetap tambahkan?", "Not enough stock. Add it anyway?")) },
             text = {
                 Column {
-                    Text("Di rentang tanggal ini stoknya kurang:")
+                    Text(Lang.t("Di rentang tanggal ini stoknya kurang:", "Stock is short for these dates:"))
                     Spacer(Modifier.height(8.dp))
                     conflicts.forEach { Text("• $it", color = Palette.Red) }
                     selectedLines.forEach { line ->
@@ -683,9 +683,14 @@ fun RentalForm(state: AppState, existing: Rental?, onBack: () -> Unit, onSaved: 
                     }
                     Spacer(Modifier.height(8.dp))
                     Text(
-                        "Transaksi tetap disimpan dan diberi tanda peringatan stok kurang " +
-                            "di daftar sewa dan detailnya, supaya tidak lupa. " +
-                            "Pastikan barangnya memang bisa disiapkan sebelum tanggalnya."
+                        Lang.t(
+                            "Transaksi tetap disimpan dan diberi tanda peringatan stok kurang " +
+                                "di daftar sewa dan detailnya, supaya tidak lupa. " +
+                                "Pastikan barangnya memang bisa disiapkan sebelum tanggalnya.",
+                            "The transaction will still be saved and flagged with a low stock warning " +
+                                "in the rental list and its details, so you do not forget. " +
+                                "Make sure the items can actually be prepared before the date."
+                        )
                     )
                 }
             },
@@ -693,10 +698,10 @@ fun RentalForm(state: AppState, existing: Rental?, onBack: () -> Unit, onSaved: 
                 TextButton(onClick = {
                     showOverride = false
                     saveRental(true)
-                }) { Text("Ya, tetap tambahkan", color = Palette.Amber) }
+                }) { Text(Lang.t("Ya, tetap tambahkan", "Yes, add it anyway"), color = Palette.Amber) }
             },
             dismissButton = {
-                TextButton(onClick = { showOverride = false }) { Text("Batal") }
+                TextButton(onClick = { showOverride = false }) { Text(Lang.t("Batal", "Cancel")) }
             }
         )
     }
@@ -711,8 +716,8 @@ fun RentalDetail(
     val rental = data.liveRentals.firstOrNull { it.id == rentalId }
     if (rental == null) {
         Column(Modifier.fillMaxSize().padding(16.dp)) {
-            TopBar("Transaksi", null, onBack)
-            EmptyState("Transaksi tidak ditemukan", "Mungkin sudah dihapus di HP lain dan baru tersinkron.")
+            TopBar(Lang.t("Transaksi", "Transaction"), null, onBack)
+            EmptyState(Lang.t("Transaksi tidak ditemukan", "Transaction not found"), Lang.t("Mungkin sudah dihapus di HP lain dan baru tersinkron.", "It may have been deleted on another phone and just synced."))
         }
         return
     }
@@ -736,7 +741,7 @@ fun RentalDetail(
                             .padding(14.dp)
                     ) {
                         Text(
-                            "⚠ Peringatan: stok kurang di rentang tanggal ini",
+                            Lang.t("⚠ Peringatan: stok kurang di rentang tanggal ini", "⚠ Warning: stock is short for these dates"),
                             style = MaterialTheme.typography.titleMedium, color = Palette.Red
                         )
                         Spacer(Modifier.height(6.dp))
@@ -746,9 +751,9 @@ fun RentalDetail(
                         Spacer(Modifier.height(6.dp))
                         Text(
                             if (rental.stockOverride)
-                                "Transaksi ini tetap ditambahkan dengan peringatan. Pastikan barangnya bisa disiapkan, atau ubah tanggal/jumlahnya."
+                                Lang.t("Transaksi ini tetap ditambahkan dengan peringatan. Pastikan barangnya bisa disiapkan, atau ubah tanggal/jumlahnya.", "This transaction was added with a warning. Make sure the items can be prepared, or change the dates or quantities.")
                             else
-                                "Stok jadi kurang karena transaksi lain. Pastikan barangnya bisa disiapkan, atau ubah tanggal/jumlahnya.",
+                                Lang.t("Stok jadi kurang karena transaksi lain. Pastikan barangnya bisa disiapkan, atau ubah tanggal/jumlahnya.", "Stock became short because of another transaction. Make sure the items can be prepared, or change the dates or quantities."),
                             style = MaterialTheme.typography.bodySmall, color = Palette.Red
                         )
                     }
@@ -758,8 +763,8 @@ fun RentalDetail(
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             StatusPill(pillText, pillColors.first, pillColors.second)
                             Spacer(Modifier.weight(1f))
-                            if (rental.lunas) StatusPill("Lunas", Palette.Green, Palette.GreenSoft)
-                            else StatusPill("Sisa ${fmtRp(rental.sisa)}", Palette.Red, Palette.RedSoft)
+                            if (rental.lunas) StatusPill(Lang.t("Lunas", "Paid in full"), Palette.Green, Palette.GreenSoft)
+                            else StatusPill(Lang.t("Sisa ${fmtRp(rental.sisa)}", "Balance ${fmtRp(rental.sisa)}"), Palette.Red, Palette.RedSoft)
                         }
                         Spacer(Modifier.height(12.dp))
                         rental.lines.forEach { line ->
@@ -767,13 +772,13 @@ fun RentalDetail(
                                 Column(Modifier.weight(1f)) {
                                     Text("${line.itemName} x${line.qty}", style = MaterialTheme.typography.bodyMedium)
                                     Text(
-                                        (if (line.isPaket) "${fmtRp(line.pricePerDay)}/paket/hari" else "${fmtRp(line.pricePerDay)}/hari") +
-                                            if (line.returnedQty > 0) " • sudah kembali ${line.returnedQty}" else "",
+                                        (if (line.isPaket) Lang.t("${fmtRp(line.pricePerDay)}/paket/hari", "${fmtRp(line.pricePerDay)}/package/day") else Lang.t("${fmtRp(line.pricePerDay)}/hari", "${fmtRp(line.pricePerDay)}/day")) +
+                                            if (line.returnedQty > 0) Lang.t(" • sudah kembali ${line.returnedQty}", " • ${line.returnedQty} returned") else "",
                                         style = MaterialTheme.typography.bodySmall, color = Palette.Muted
                                     )
                                     if (line.components.isNotEmpty()) {
                                         Text(
-                                            "Isi: ${line.compositionSummary()}",
+                                            Lang.t("Isi: ${line.compositionSummary()}", "Contents: ${line.compositionSummary()}"),
                                             style = MaterialTheme.typography.bodySmall, color = Palette.Amber
                                         )
                                     }
@@ -787,21 +792,21 @@ fun RentalDetail(
                             }
                         }
                         HorizontalDivider(color = Palette.Line, modifier = Modifier.padding(vertical = 8.dp))
-                        KvRow("Mulai", "${fmtDate(rental.startDay)} ${fmtMinute(rental.startMinute)}")
-                        KvRow("Kembali", "${fmtDate(rental.endDay)} ${fmtMinute(rental.endMinute)}")
-                        KvRow("Durasi", "${rental.days} hari")
-                        KvRow("Metode", "${rental.method.label} • ongkos ${fmtRp(rental.ongkos)}")
+                        KvRow(Lang.t("Mulai", "Start"), "${fmtDate(rental.startDay)} ${fmtMinute(rental.startMinute)}")
+                        KvRow(Lang.t("Kembali", "Return"), "${fmtDate(rental.endDay)} ${fmtMinute(rental.endMinute)}")
+                        KvRow(Lang.t("Durasi", "Duration"), Lang.t("${rental.days} hari", "${rental.days} days"))
+                        KvRow(Lang.t("Metode", "Method"), Lang.t("${rental.method.label} • ongkos ${fmtRp(rental.ongkos)}", "${rental.method.label} • delivery fee ${fmtRp(rental.ongkos)}"))
                         KvRow(
-                            "Jaminan",
+                            Lang.t("Jaminan", "Guarantee"),
                             rental.guarantee.label +
                                 if (rental.guarantee == Guarantee.DEPOSIT) " ${fmtRp(rental.depositAmount)}" else "" +
                                 if (rental.guaranteeNote.isNotBlank()) " • ${rental.guaranteeNote}" else ""
                         )
-                        if (rental.address.isNotBlank()) KvRow("Alamat", rental.address)
-                        if (rental.note.isNotBlank()) KvRow("Catatan", rental.note)
-                        KvRow("Transaksi dibuat", fmtTimestamp(rental.createdAt))
+                        if (rental.address.isNotBlank()) KvRow(Lang.t("Alamat", "Address"), rental.address)
+                        if (rental.note.isNotBlank()) KvRow(Lang.t("Catatan", "Notes"), rental.note)
+                        KvRow(Lang.t("Transaksi dibuat", "Transaction created"), fmtTimestamp(rental.createdAt))
                         if (rental.updatedAt > rental.createdAt) {
-                            KvRow("Terakhir diubah", fmtTimestamp(rental.updatedAt))
+                            KvRow(Lang.t("Terakhir diubah", "Last updated"), fmtTimestamp(rental.updatedAt))
                         }
                     }
                 }
@@ -809,37 +814,37 @@ fun RentalDetail(
                 LedgerCard {
                     Column {
                         KvRow("Subtotal", fmtRp(rental.subtotal))
-                        if (rental.extensionFee > 0) KvRow("Biaya tambah hari", fmtRp(rental.extensionFee))
-                        KvRow("Ongkos", fmtRp(rental.ongkos))
+                        if (rental.extensionFee > 0) KvRow(Lang.t("Biaya tambah hari", "Extension fee"), fmtRp(rental.extensionFee))
+                        KvRow(Lang.t("Ongkos", "Delivery fee"), fmtRp(rental.ongkos))
                         if (rental.ongkos > 0) {
                             val pct = data.settings.ongkosCompanyPercent.coerceIn(0, 100)
                             val (companyShare, driverShare) = ongkosSplit(rental.ongkos, pct)
                             KvRow(
-                                "  bagian perusahaan $pct% / driver ${100 - pct}%",
+                                Lang.t("  bagian perusahaan $pct% / driver ${100 - pct}%", "  company share $pct% / driver ${100 - pct}%"),
                                 "${fmtRp(companyShare)} / ${fmtRp(driverShare)}"
                             )
                         }
-                        if (rental.discount > 0) KvRow("Diskon", "-" + fmtRp(rental.discount))
-                        if (rental.lateFee > 0) KvRow("Denda telat", fmtRp(rental.lateFee))
-                        if (rental.damageFee > 0) KvRow("Biaya rusak/hilang", fmtRp(rental.damageFee))
+                        if (rental.discount > 0) KvRow(Lang.t("Diskon", "Discount"), "-" + fmtRp(rental.discount))
+                        if (rental.lateFee > 0) KvRow(Lang.t("Denda telat", "Late fee"), fmtRp(rental.lateFee))
+                        if (rental.damageFee > 0) KvRow(Lang.t("Biaya rusak/hilang", "Damage/loss fee"), fmtRp(rental.damageFee))
                         HorizontalDivider(color = Palette.Line, modifier = Modifier.padding(vertical = 6.dp))
                         KvRow("Total", fmtRp(rental.total), bold = true)
                         KvRow(
-                            if (rental.dpPaid) "DP sudah dibayar" else "DP",
-                            if (rental.dpPaid) fmtRp(rental.dpAmount) else "Belum"
+                            if (rental.dpPaid) Lang.t("DP sudah dibayar", "Down payment paid") else Lang.t("DP", "Down payment"),
+                            if (rental.dpPaid) fmtRp(rental.dpAmount) else Lang.t("Belum", "Not yet")
                         )
-                        KvRow("Total dibayar", fmtRp(rental.paidAmount))
-                        KvRow("Sisa", fmtRp(rental.sisa), bold = true, valueColor = if (rental.sisa > 0) Palette.Red else Palette.Green)
+                        KvRow(Lang.t("Total dibayar", "Total paid"), fmtRp(rental.paidAmount))
+                        KvRow(Lang.t("Sisa", "Balance"), fmtRp(rental.sisa), bold = true, valueColor = if (rental.sisa > 0) Palette.Red else Palette.Green)
                     }
                 }
 
                 if (rental.extensions.isNotEmpty()) {
-                    SectionTitle("Riwayat tambah hari")
+                    SectionTitle(Lang.t("Riwayat tambah hari", "Extension history"))
                     LedgerCard {
                         Column {
                             rental.extensions.forEach { e ->
                                 KvRow(
-                                    "+${e.addedDays} hari, kembali jadi ${fmtDateShort(e.newEndDay)}",
+                                    Lang.t("+${e.addedDays} hari, kembali jadi ${fmtDateShort(e.newEndDay)}", "+${e.addedDays} days, return moves to ${fmtDateShort(e.newEndDay)}"),
                                     fmtRp(e.addedCost)
                                 )
                             }
@@ -847,13 +852,13 @@ fun RentalDetail(
                     }
                 }
 
-                SectionTitle("Aksi cepat")
+                SectionTitle(Lang.t("Aksi cepat", "Quick actions"))
                 if (rental.status == RentalStatus.BOOKING) {
                     PrimaryButton(
                         when (rental.method) {
-                            Method.ANTAR -> "Tandai sudah diantar"
-                            Method.COD -> "Tandai COD selesai, barang keluar"
-                            Method.AMBIL -> "Tandai sudah diambil customer"
+                            Method.ANTAR -> Lang.t("Tandai sudah diantar", "Mark as delivered")
+                            Method.COD -> Lang.t("Tandai COD selesai, barang keluar", "Mark cash on delivery complete, items out")
+                            Method.AMBIL -> Lang.t("Tandai sudah diambil customer", "Mark as picked up by customer")
                         }
                     ) { state.upsertRental(rental.copy(status = RentalStatus.KELUAR)) }
                 }
@@ -864,45 +869,45 @@ fun RentalDetail(
                             modifier = Modifier.weight(1f).height(50.dp),
                             shape = RoundedCornerShape(14.dp),
                             colors = ButtonDefaults.buttonColors(containerColor = Palette.Gold, contentColor = Palette.Ink)
-                        ) { Text("+ Tambah hari", style = MaterialTheme.typography.labelLarge) }
+                        ) { Text(Lang.t("+ Tambah hari", "+ Extend days"), style = MaterialTheme.typography.labelLarge) }
                         Button(
                             onClick = { showPay = true },
                             modifier = Modifier.weight(1f).height(50.dp),
                             shape = RoundedCornerShape(14.dp),
                             colors = ButtonDefaults.buttonColors(containerColor = Palette.Green)
-                        ) { Text("Catat pembayaran", style = MaterialTheme.typography.labelLarge) }
+                        ) { Text(Lang.t("Catat pembayaran", "Record payment"), style = MaterialTheme.typography.labelLarge) }
                     }
                 }
                 if (rental.status == RentalStatus.KELUAR) {
-                    PrimaryButton("Tandai barang kembali") { showReturn = true }
+                    PrimaryButton(Lang.t("Tandai barang kembali", "Mark items returned")) { showReturn = true }
                 }
 
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     if (rental.phone.isNotBlank()) {
-                        ActionChip("Rekap WA", Icons.Filled.Chat, Modifier.weight(1f)) {
+                        ActionChip(Lang.t("Rekap WA", "WhatsApp summary"), Icons.Filled.Chat, Modifier.weight(1f)) {
                             val lines = rental.lines.joinToString("\n") { line ->
-                                "- ${line.itemName} x${line.qty} (${rental.days} hari): " +
+                                Lang.t("- ${line.itemName} x${line.qty} (${rental.days} hari): ", "- ${line.itemName} x${line.qty} (${rental.days} days): ") +
                                     fmtRp(line.qty * line.pricePerDay * rental.days)
                             }
                             val text = buildString {
-                                append("Halo ${rental.customerName}, ini ")
-                                append(data.settings.businessName.ifBlank { "persewaan kami" })
-                                append(".\n\nRekap sewa ${rental.code}:\n")
+                                append(Lang.t("Halo ${rental.customerName}, ini ", "Hello ${rental.customerName}, this is "))
+                                append(data.settings.businessName.ifBlank { Lang.t("persewaan kami", "our rental service") })
+                                append(Lang.t(".\n\nRekap sewa ${rental.code}:\n", ".\n\nRental summary ${rental.code}:\n"))
                                 append(lines)
                                 append("\nSubtotal: ${fmtRp(rental.subtotal)}")
-                                if (rental.ongkos > 0) append("\nOngkos: ${fmtRp(rental.ongkos)}")
-                                if (rental.discount > 0) append("\nDiskon: -${fmtRp(rental.discount)}")
+                                if (rental.ongkos > 0) append(Lang.t("\nOngkos: ${fmtRp(rental.ongkos)}", "\nDelivery fee: ${fmtRp(rental.ongkos)}"))
+                                if (rental.discount > 0) append(Lang.t("\nDiskon: -${fmtRp(rental.discount)}", "\nDiscount: -${fmtRp(rental.discount)}"))
                                 append("\nTotal: ${fmtRp(rental.total)}")
-                                if (rental.paidAmount > 0) append("\nSudah dibayar: ${fmtRp(rental.paidAmount)}")
+                                if (rental.paidAmount > 0) append(Lang.t("\nSudah dibayar: ${fmtRp(rental.paidAmount)}", "\nPaid: ${fmtRp(rental.paidAmount)}"))
                                 append(
-                                    if (rental.sisa > 0) "\nSisa: ${fmtRp(rental.sisa)}"
-                                    else "\nStatus: lunas"
+                                    if (rental.sisa > 0) Lang.t("\nSisa: ${fmtRp(rental.sisa)}", "\nBalance: ${fmtRp(rental.sisa)}")
+                                    else Lang.t("\nStatus: lunas", "\nStatus: paid in full")
                                 )
-                                append("\n\nKembali ${fmtDate(rental.endDay)} jam ${fmtMinute(rental.endMinute)}. Terima kasih.")
+                                append(Lang.t("\n\nKembali ${fmtDate(rental.endDay)} jam ${fmtMinute(rental.endMinute)}. Terima kasih.", "\n\nPlease return by ${fmtDate(rental.endDay)} at ${fmtMinute(rental.endMinute)}. Thank you."))
                             }
                             context.startActivity(Reminders.waIntent(rental.phone, text))
                         }
-                        ActionChip("Telepon", Icons.Filled.Call, Modifier.weight(1f)) {
+                        ActionChip(Lang.t("Telepon", "Call"), Icons.Filled.Call, Modifier.weight(1f)) {
                             context.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:${rental.phone}")))
                         }
                     }
@@ -916,13 +921,13 @@ fun RentalDetail(
                 }
 
                 Row {
-                    GhostButton("Edit transaksi") { onEdit(rental.id) }
+                    GhostButton(Lang.t("Edit transaksi", "Edit transaction")) { onEdit(rental.id) }
                     Spacer(Modifier.weight(1f))
                     if (rental.status != RentalStatus.SELESAI && rental.status != RentalStatus.BATAL) {
-                        GhostButton("Batalkan", Palette.Red) { showCancel = true }
+                        GhostButton(Lang.t("Batalkan", "Cancel booking"), Palette.Red) { showCancel = true }
                     }
                     if (rental.status == RentalStatus.BATAL && data.settings.role == Role.OWNER) {
-                        GhostButton("Hapus permanen", Palette.Red) { showDelete = true }
+                        GhostButton(Lang.t("Hapus permanen", "Delete permanently"), Palette.Red) { showDelete = true }
                     }
                 }
                 Spacer(Modifier.height(36.dp))
@@ -936,25 +941,29 @@ fun RentalDetail(
     if (showCancel) {
         AlertDialog(
             onDismissRequest = { showCancel = false },
-            title = { Text("Batalkan sewa ${rental.code}?") },
-            text = { Text("Stok di tanggal itu bebas lagi. Transaksi tetap ada di riwayat dengan status Batal, dan bisa dihapus permanen dari halaman ini kalau sudah tidak diperlukan.") },
+            title = { Text(Lang.t("Batalkan sewa ${rental.code}?", "Cancel rental ${rental.code}?")) },
+            text = { Text(Lang.t("Stok di tanggal itu bebas lagi. Transaksi tetap ada di riwayat dengan status Batal, dan bisa dihapus permanen dari halaman ini kalau sudah tidak diperlukan.", "Stock for those dates becomes available again. The transaction stays in history as Cancelled, and can be permanently deleted from this page when no longer needed.")) },
             confirmButton = {
                 TextButton(onClick = {
                     state.upsertRental(rental.copy(status = RentalStatus.BATAL))
                     showCancel = false
-                }) { Text("Ya, batalkan", color = Palette.Red) }
+                }) { Text(Lang.t("Ya, batalkan", "Yes, cancel it"), color = Palette.Red) }
             },
-            dismissButton = { TextButton(onClick = { showCancel = false }) { Text("Tidak") } }
+            dismissButton = { TextButton(onClick = { showCancel = false }) { Text(Lang.t("Tidak", "No")) } }
         )
     }
     if (showDelete) {
         AlertDialog(
             onDismissRequest = { showDelete = false },
-            title = { Text("Hapus permanen ${rental.code}?") },
+            title = { Text(Lang.t("Hapus permanen ${rental.code}?", "Permanently delete ${rental.code}?")) },
             text = {
                 Text(
-                    "Pesanan batal ini dihapus dari daftar dan ikut terhapus di HP lain yang tersinkron. " +
-                        "Tidak bisa dikembalikan. Laporan keuangan tidak berubah karena transaksi batal memang tidak dihitung."
+                    Lang.t(
+                        "Pesanan batal ini dihapus dari daftar dan ikut terhapus di HP lain yang tersinkron. " +
+                            "Tidak bisa dikembalikan. Laporan keuangan tidak berubah karena transaksi batal memang tidak dihitung.",
+                        "This cancelled booking will be removed from the list and from other synced phones. " +
+                            "This cannot be undone. Financial reports do not change because cancelled transactions are not counted."
+                    )
                 )
             },
             confirmButton = {
@@ -962,9 +971,9 @@ fun RentalDetail(
                     state.deleteRental(rental)
                     showDelete = false
                     onBack()
-                }) { Text("Ya, hapus", color = Palette.Red) }
+                }) { Text(Lang.t("Ya, hapus", "Yes, delete"), color = Palette.Red) }
             },
-            dismissButton = { TextButton(onClick = { showDelete = false }) { Text("Tidak") } }
+            dismissButton = { TextButton(onClick = { showDelete = false }) { Text(Lang.t("Tidak", "No")) } }
         )
     }
 }
@@ -999,17 +1008,17 @@ fun ExtendDialog(state: AppState, rental: Rental, onDismiss: () -> Unit) {
         val worst = occupiedDates(rental.endDay, newEnd).minOfOrNull { date ->
             state.data.availableOn(item, date, rental.id)
         } ?: return@mapNotNull null
-        if (line.qty > worst) "${item.name}: sisa di hari tambahan hanya $worst, butuh ${line.qty}" else null
+        if (line.qty > worst) Lang.t("${item.name}: sisa di hari tambahan hanya $worst, butuh ${line.qty}", "${item.name}: only $worst left on the added days, needs ${line.qty}") else null
     }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Tambah hari sewa") },
+        title = { Text(Lang.t("Tambah hari sewa", "Extend rental days")) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("Tambah", style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+                    Text(Lang.t("Tambah", "Increase"), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
                     QtyStepper(addedDays, { addedDays = it }, min = 1, max = 60)
-                    Text(" hari", style = MaterialTheme.typography.bodyMedium)
+                    Text(Lang.t(" hari", " days"), style = MaterialTheme.typography.bodyMedium)
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     listOf(1, 2, 3, 7).forEach { n ->
@@ -1021,20 +1030,20 @@ fun ExtendDialog(state: AppState, rental: Rental, onDismiss: () -> Unit) {
                             contentAlignment = Alignment.Center
                         ) {
                             Text(
-                                "+$n hari", style = MaterialTheme.typography.labelLarge,
+                                Lang.t("+$n hari", "+$n days"), style = MaterialTheme.typography.labelLarge,
                                 color = if (addedDays == n) Color.White else Palette.Ink
                             )
                         }
                     }
                 }
-                KvRow("Kembali semula", fmtDate(rental.endDay))
-                KvRow("Kembali baru", fmtDate(newEnd), bold = true)
-                KvRow("Biaya tambahan", fmtRp(addedCost), bold = true)
-                KvRow("Total baru", fmtRp(rental.total + addedCost))
-                KvRow("Sisa baru", fmtRp(maxOf(0L, rental.total + addedCost - rental.paidAmount)),
+                KvRow(Lang.t("Kembali semula", "Original return"), fmtDate(rental.endDay))
+                KvRow(Lang.t("Kembali baru", "New return"), fmtDate(newEnd), bold = true)
+                KvRow(Lang.t("Biaya tambahan", "Additional cost"), fmtRp(addedCost), bold = true)
+                KvRow(Lang.t("Total baru", "New total"), fmtRp(rental.total + addedCost))
+                KvRow(Lang.t("Sisa baru", "New balance"), fmtRp(maxOf(0L, rental.total + addedCost - rental.paidAmount)),
                     valueColor = Palette.Red)
                 conflicts.forEach {
-                    Text("Bentrok stok: $it. Booking lain mungkin perlu digeser.", color = Palette.Red, style = MaterialTheme.typography.bodySmall)
+                    Text(Lang.t("Bentrok stok: $it. Booking lain mungkin perlu digeser.", "Stock conflict: $it. Another booking may need to move."), color = Palette.Red, style = MaterialTheme.typography.bodySmall)
                 }
             }
         },
@@ -1051,9 +1060,9 @@ fun ExtendDialog(state: AppState, rental: Rental, onDismiss: () -> Unit) {
                     )
                 )
                 onDismiss()
-            }) { Text(if (conflicts.isEmpty()) "Simpan tambah hari" else "Tetap tambah hari") }
+            }) { Text(if (conflicts.isEmpty()) Lang.t("Simpan tambah hari", "Save extension") else Lang.t("Tetap tambah hari", "Extend anyway")) }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Batal") } }
+        dismissButton = { TextButton(onClick = onDismiss) { Text(Lang.t("Batal", "Cancel")) } }
     )
 }
 
@@ -1062,14 +1071,14 @@ fun PayDialog(state: AppState, rental: Rental, onDismiss: () -> Unit) {
     var amount by remember { mutableStateOf(rental.sisa) }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Catat pembayaran") },
+        title = { Text(Lang.t("Catat pembayaran", "Record payment")) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 KvRow("Total", fmtRp(rental.total))
-                KvRow("Sudah dibayar", fmtRp(rental.paidAmount))
-                KvRow("Sisa", fmtRp(rental.sisa), bold = true, valueColor = Palette.Red)
-                MoneyField("Nominal diterima sekarang", amount, { amount = it })
-                GhostButton("Isi pelunasan penuh") { amount = rental.sisa }
+                KvRow(Lang.t("Sudah dibayar", "Paid"), fmtRp(rental.paidAmount))
+                KvRow(Lang.t("Sisa", "Balance"), fmtRp(rental.sisa), bold = true, valueColor = Palette.Red)
+                MoneyField(Lang.t("Nominal diterima sekarang", "Amount received now"), amount, { amount = it })
+                GhostButton(Lang.t("Isi pelunasan penuh", "Fill in full settlement")) { amount = rental.sisa }
             }
         },
         confirmButton = {
@@ -1086,9 +1095,9 @@ fun PayDialog(state: AppState, rental: Rental, onDismiss: () -> Unit) {
                     )
                     onDismiss()
                 }
-            ) { Text("Simpan") }
+            ) { Text(Lang.t("Simpan", "Save")) }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Batal") } }
+        dismissButton = { TextButton(onClick = onDismiss) { Text(Lang.t("Batal", "Cancel")) } }
     )
 }
 
@@ -1102,33 +1111,33 @@ fun ReturnDialog(state: AppState, rental: Rental, onDismiss: () -> Unit) {
     val allBack = rental.lines.all { (returned[it.itemId] ?: 0) >= it.qty }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Barang kembali") },
+        title = { Text(Lang.t("Barang kembali", "Items returned")) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text(
-                    "Atur qty yang kembali. Kalau belum semua, status tetap Sedang disewa dan sisanya tetap terhitung keluar.",
+                    Lang.t("Atur qty yang kembali. Kalau belum semua, status tetap Sedang disewa dan sisanya tetap terhitung keluar.", "Set the returned quantity. If not everything is back, the status stays Rented out and the rest still counts as out."),
                     style = MaterialTheme.typography.bodySmall, color = Palette.Muted
                 )
                 rental.lines.forEach { line ->
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text("${line.itemName} (sewa ${line.qty})", style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+                        Text(Lang.t("${line.itemName} (sewa ${line.qty})", "${line.itemName} (rented ${line.qty})"), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
                         QtyStepper(returned[line.itemId] ?: 0, { q -> returned = returned + (line.itemId to q) }, min = 0, max = line.qty)
                     }
                 }
                 if (rental.isOverdue()) {
-                    Text("Transaksi ini telat dari ${fmtDate(rental.endDay)} ${fmtMinute(rental.endMinute)}.", color = Palette.Red, style = MaterialTheme.typography.bodySmall)
+                    Text(Lang.t("Transaksi ini telat dari ${fmtDate(rental.endDay)} ${fmtMinute(rental.endMinute)}.", "This transaction is overdue since ${fmtDate(rental.endDay)} ${fmtMinute(rental.endMinute)}."), color = Palette.Red, style = MaterialTheme.typography.bodySmall)
                 }
-                MoneyField("Denda telat (kalau ada)", lateFee, { lateFee = it })
-                MoneyField("Biaya rusak / hilang (kalau ada)", damageFee, { damageFee = it })
+                MoneyField(Lang.t("Denda telat (kalau ada)", "Late fee (if any)"), lateFee, { lateFee = it })
+                MoneyField(Lang.t("Biaya rusak / hilang (kalau ada)", "Damage / loss fee (if any)"), damageFee, { damageFee = it })
                 if (rental.guarantee != Guarantee.NONE) {
                     Text(
-                        "Jangan lupa kembalikan jaminan ${rental.guarantee.label}" +
-                            if (rental.guarantee == Guarantee.DEPOSIT) " sebesar ${fmtRp(rental.depositAmount)}" else "",
+                        Lang.t("Jangan lupa kembalikan jaminan ${rental.guarantee.label}", "Do not forget to return the ${rental.guarantee.label} guarantee") +
+                            if (rental.guarantee == Guarantee.DEPOSIT) Lang.t(" sebesar ${fmtRp(rental.depositAmount)}", " of ${fmtRp(rental.depositAmount)}") else "",
                         style = MaterialTheme.typography.bodyMedium, color = Palette.Amber
                     )
                 }
                 if (rental.sisa > 0) {
-                    Text("Sisa tagihan masih ${fmtRp(rental.sisa)} sebelum denda tambahan.", color = Palette.Red, style = MaterialTheme.typography.bodySmall)
+                    Text(Lang.t("Sisa tagihan masih ${fmtRp(rental.sisa)} sebelum denda tambahan.", "The balance is still ${fmtRp(rental.sisa)} before any additional fees."), color = Palette.Red, style = MaterialTheme.typography.bodySmall)
                 }
             }
         },
@@ -1145,9 +1154,9 @@ fun ReturnDialog(state: AppState, rental: Rental, onDismiss: () -> Unit) {
             }) {
                 Icon(Icons.Filled.Check, contentDescription = null, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(6.dp))
-                Text(if (allBack) "Selesai, semua kembali" else "Simpan kembali sebagian")
+                Text(if (allBack) Lang.t("Selesai, semua kembali", "Done, everything returned") else Lang.t("Simpan kembali sebagian", "Save partial return"))
             }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Batal") } }
+        dismissButton = { TextButton(onClick = onDismiss) { Text(Lang.t("Batal", "Cancel")) } }
     )
 }

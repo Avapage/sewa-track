@@ -134,16 +134,16 @@ fun StatusPill(text: String, fg: Color, bg: Color) {
 }
 
 fun rentalPill(r: Rental): Pair<String, Pair<Color, Color>> = when {
-    r.status == RentalStatus.BATAL -> "Batal" to (Palette.Muted to Color(0xFFE7DFCE))
-    r.status == RentalStatus.SELESAI -> "Selesai" to (Palette.Green to Palette.GreenSoft)
-    r.isOverdue() -> "Telat" to (Palette.Red to Palette.RedSoft)
+    r.status == RentalStatus.BATAL -> Lang.t("Batal", "Cancelled") to (Palette.Muted to Color(0xFFE7DFCE))
+    r.status == RentalStatus.SELESAI -> Lang.t("Selesai", "Completed") to (Palette.Green to Palette.GreenSoft)
+    r.isOverdue() -> Lang.t("Telat", "Overdue") to (Palette.Red to Palette.RedSoft)
     r.status == RentalStatus.KELUAR && r.endDay == today().toEpochDay() ->
-        "Kembali hari ini" to (Palette.Amber to Palette.AmberSoft)
-    r.status == RentalStatus.KELUAR -> "Sedang disewa" to (Palette.Blue to Palette.BlueSoft)
+        Lang.t("Kembali hari ini", "Due back today") to (Palette.Amber to Palette.AmberSoft)
+    r.status == RentalStatus.KELUAR -> Lang.t("Sedang disewa", "Out on rent") to (Palette.Blue to Palette.BlueSoft)
     r.startDay == today().toEpochDay() -> when (r.method) {
-        Method.ANTAR -> "Antar hari ini" to (Palette.Blue to Palette.BlueSoft)
-        Method.COD -> "COD hari ini" to (Palette.Blue to Palette.BlueSoft)
-        Method.AMBIL -> "Diambil hari ini" to (Palette.Blue to Palette.BlueSoft)
+        Method.ANTAR -> Lang.t("Antar hari ini", "Deliver today") to (Palette.Blue to Palette.BlueSoft)
+        Method.COD -> Lang.t("COD hari ini", "COD today") to (Palette.Blue to Palette.BlueSoft)
+        Method.AMBIL -> Lang.t("Diambil hari ini", "Pickup today") to (Palette.Blue to Palette.BlueSoft)
     }
     else -> "Booking" to (Palette.Muted to Color(0xFFE7DFCE))
 }
@@ -222,7 +222,7 @@ fun TextFieldS(
     modifier: Modifier = Modifier, keyboard: KeyboardType = KeyboardType.Text,
     singleLine: Boolean = true, helper: String? = null
 ) {
-    val isSearch = label.contains("Cari", ignoreCase = true)
+    val isSearch = label.contains("Cari", ignoreCase = true) || label.contains("Search", ignoreCase = true)
     OutlinedTextField(
         value = value, onValueChange = onValue,
         label = { Text(label) }, singleLine = singleLine,
@@ -232,7 +232,7 @@ fun TextFieldS(
         trailingIcon = if (value.isNotEmpty()) {
             {
                 IconButton(onClick = { onValue("") }) {
-                    Icon(Icons.Filled.Close, contentDescription = "Bersihkan", tint = Palette.Muted)
+                    Icon(Icons.Filled.Close, contentDescription = Lang.t("Bersihkan", "Clear"), tint = Palette.Muted)
                 }
             }
         } else null,
@@ -450,7 +450,7 @@ fun ShortageLines(shortages: List<AppData.Shortage>, desiredQty: Int = 1) {
             .padding(horizontal = 10.dp, vertical = 8.dp)
     ) {
         Text(
-            if (desiredQty > 1) "Kurang untuk $desiredQty paket:" else "Paket belum bisa dibentuk, kurang:",
+            if (desiredQty > 1) Lang.t("Kurang untuk $desiredQty paket:", "Not enough for $desiredQty packages:") else Lang.t("Paket belum bisa dibentuk, kurang:", "This package cannot be assembled yet, missing:"),
             style = MaterialTheme.typography.labelLarge, color = Palette.Red
         )
         shortages.forEach { shortage ->

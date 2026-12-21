@@ -119,7 +119,7 @@ fun RentalRow(rental: Rental, stockWarning: Boolean = false, onDelete: (() -> Un
                     if (onDelete != null && rental.status == RentalStatus.BATAL) {
                         IconButton(onClick = onDelete, modifier = Modifier.size(36.dp)) {
                             Icon(
-                                Icons.Filled.Delete, contentDescription = "Hapus pesanan batal",
+                                Icons.Filled.Delete, contentDescription = Lang.t("Hapus pesanan batal", "Delete cancelled booking"),
                                 tint = Palette.Red, modifier = Modifier.size(20.dp)
                             )
                         }
@@ -130,23 +130,23 @@ fun RentalRow(rental: Rental, stockWarning: Boolean = false, onDelete: (() -> Un
                 if (stockWarning) {
                     Spacer(Modifier.height(4.dp))
                     Text(
-                        "⚠ Stok kurang · ketuk untuk cek detail",
+                        Lang.t("⚠ Stok kurang · ketuk untuk cek detail", "⚠ Not enough stock · tap for details"),
                         style = MaterialTheme.typography.bodySmall, color = Palette.Red,
                         maxLines = 1, softWrap = false
                     )
                 }
                 Spacer(Modifier.height(3.dp))
                 Text(
-                    "${fmtDateShort(rental.startDay)} ${fmtMinute(rental.startMinute)} sampai ${fmtDateShort(rental.endDay)} ${fmtMinute(rental.endMinute)} • ${rental.days} hari • ${rental.method.label}" +
+                    Lang.t("${fmtDateShort(rental.startDay)} ${fmtMinute(rental.startMinute)} sampai ${fmtDateShort(rental.endDay)} ${fmtMinute(rental.endMinute)} • ${rental.days} hari • ${rental.method.label}", "${fmtDateShort(rental.startDay)} ${fmtMinute(rental.startMinute)} to ${fmtDateShort(rental.endDay)} ${fmtMinute(rental.endMinute)} • ${rental.days} days • ${rental.method.label}") +
                         if (rental.ongkos > 0) " ${fmtRpShort(rental.ongkos)}" else "",
                     style = MaterialTheme.typography.bodySmall, color = Palette.Muted
                 )
                 Row(Modifier.padding(top = 5.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text(
                         when {
-                            rental.lunas -> "Lunas ${fmtRp(rental.total)}"
-                            rental.dpPaid -> "DP masuk ${fmtRpShort(rental.dpAmount)} • sisa ${fmtRp(rental.sisa)}"
-                            else -> "Sisa ${fmtRp(rental.sisa)} dari ${fmtRp(rental.total)}"
+                            rental.lunas -> Lang.t("Lunas ${fmtRp(rental.total)}", "Paid in full ${fmtRp(rental.total)}")
+                            rental.dpPaid -> Lang.t("DP masuk ${fmtRpShort(rental.dpAmount)} • sisa ${fmtRp(rental.sisa)}", "Down payment received ${fmtRpShort(rental.dpAmount)} • remaining ${fmtRp(rental.sisa)}")
+                            else -> Lang.t("Sisa ${fmtRp(rental.sisa)} dari ${fmtRp(rental.total)}", "Remaining ${fmtRp(rental.sisa)} of ${fmtRp(rental.total)}")
                         },
                         style = MaterialTheme.typography.bodySmall,
                         color = if (rental.lunas) Palette.Green else Palette.Red,
@@ -155,7 +155,7 @@ fun RentalRow(rental: Rental, stockWarning: Boolean = false, onDelete: (() -> Un
                     if (rental.guarantee != Guarantee.NONE) {
                         Spacer(Modifier.width(12.dp))
                         Text(
-                            "Jaminan ${rental.guarantee.label}",
+                            Lang.t("Jaminan ${rental.guarantee.label}", "Guarantee ${rental.guarantee.label}"),
                             style = MaterialTheme.typography.bodySmall, color = Palette.Amber,
                             textAlign = androidx.compose.ui.text.style.TextAlign.End
                         )
@@ -243,62 +243,62 @@ fun HariIniScreen(
             }
             Spacer(Modifier.height(14.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                StatTile("Keluar hari ini", outToday.size.toString(), "antar / COD / ambil", Palette.Blue, Modifier.weight(1f))
-                StatTile("Kembali hari ini", dueToday.size.toString(), "cek jaminan", Palette.Amber, Modifier.weight(1f))
+                StatTile(Lang.t("Keluar hari ini", "Going out today"), outToday.size.toString(), Lang.t("antar / COD / ambil", "delivery / COD / pickup"), Palette.Blue, Modifier.weight(1f))
+                StatTile(Lang.t("Kembali hari ini", "Due back today"), dueToday.size.toString(), Lang.t("cek jaminan", "check guarantee"), Palette.Amber, Modifier.weight(1f))
             }
             Spacer(Modifier.height(10.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                StatTile("Telat", overdue.size.toString(), "harus ditagih", if (overdue.isEmpty()) Palette.Green else Palette.Red, Modifier.weight(1f))
-                StatTile("Sisa tagihan", fmtRpShort(unpaid.sumOf { it.sisa }), "${unpaid.size} transaksi", if (unpaid.isEmpty()) Palette.Green else Palette.Red, Modifier.weight(1f))
+                StatTile(Lang.t("Telat", "Overdue"), overdue.size.toString(), Lang.t("harus ditagih", "to collect"), if (overdue.isEmpty()) Palette.Green else Palette.Red, Modifier.weight(1f))
+                StatTile(Lang.t("Sisa tagihan", "Remaining balance"), fmtRpShort(unpaid.sumOf { it.sisa }), Lang.t("${unpaid.size} transaksi", "${unpaid.size} rentals"), if (unpaid.isEmpty()) Palette.Green else Palette.Red, Modifier.weight(1f))
             }
             Spacer(Modifier.height(10.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                StatTile("Sedang keluar", data.liveItems.filter { !it.isPaket }.sumOf { data.outToday(it) }.toString(), "unit di customer", Palette.Ink, Modifier.weight(1f))
-                StatTile("Stok kritis", critical.size.toString(), "sisa 0 sampai 1 hari ini", if (critical.isEmpty()) Palette.Green else Palette.Amber, Modifier.weight(1f))
+                StatTile(Lang.t("Sedang keluar", "Currently out"), data.liveItems.filter { !it.isPaket }.sumOf { data.outToday(it) }.toString(), Lang.t("unit di customer", "units with customers"), Palette.Ink, Modifier.weight(1f))
+                StatTile(Lang.t("Stok kritis", "Critical stock"), critical.size.toString(), Lang.t("sisa 0 sampai 1 hari ini", "0 to 1 left today"), if (critical.isEmpty()) Palette.Green else Palette.Amber, Modifier.weight(1f))
             }
         }
 
         if (data.liveItems.isEmpty()) {
             item {
                 EmptyState(
-                    "Mulai dari inventory",
-                    "Tambah barang dulu, harga per hari dan qty-nya. Setelah itu transaksi sewa bisa dibuat dan stok per tanggal dihitung otomatis.",
-                    "Tambah barang", onAddItem
+                    Lang.t("Mulai dari inventory", "Start with your inventory"),
+                    Lang.t("Tambah barang dulu, harga per hari dan qty-nya. Setelah itu transaksi sewa bisa dibuat dan stok per tanggal dihitung otomatis.", "Add your items first, with the price per day and quantity. After that you can create rentals and stock by date is calculated automatically."),
+                    Lang.t("Tambah barang", "Add item"), onAddItem
                 )
             }
         } else if (overdue.isEmpty() && dueToday.isEmpty() && outToday.isEmpty()) {
             item {
                 EmptyState(
-                    "Hari ini bersih",
-                    "Tidak ada yang harus keluar, kembali, atau telat. Booking berikutnya tampil di bawah dan di Jadwal.",
-                    "Buat sewa baru", onNewRental
+                    Lang.t("Hari ini bersih", "All clear today"),
+                    Lang.t("Tidak ada yang harus keluar, kembali, atau telat. Booking berikutnya tampil di bawah dan di Jadwal.", "Nothing is going out, due back, or overdue. Upcoming bookings appear below and in the Schedule."),
+                    Lang.t("Buat sewa baru", "Create new rental"), onNewRental
                 )
             }
         }
 
         if (overdue.isNotEmpty()) {
-            item { SectionTitle("Telat kembali", "${overdue.size} transaksi") }
+            item { SectionTitle(Lang.t("Telat kembali", "Overdue returns"), Lang.t("${overdue.size} transaksi", "${overdue.size} rentals")) }
             items(overdue, key = { it.id }) { r ->
                 RentalRow(r, stockWarning = data.hasStockConflict(r), modifier = Modifier.animateItem()) { onOpenRental(r.id) }
                 Spacer(Modifier.height(10.dp))
             }
         }
         if (outToday.isNotEmpty()) {
-            item { SectionTitle("Keluar hari ini", "urut jam") }
+            item { SectionTitle(Lang.t("Keluar hari ini", "Going out today"), Lang.t("urut jam", "by time")) }
             items(outToday, key = { it.id }) { r ->
                 RentalRow(r, stockWarning = data.hasStockConflict(r), modifier = Modifier.animateItem()) { onOpenRental(r.id) }
                 Spacer(Modifier.height(10.dp))
             }
         }
         if (dueToday.isNotEmpty()) {
-            item { SectionTitle("Kembali hari ini", "urut jam") }
+            item { SectionTitle(Lang.t("Kembali hari ini", "Due back today"), Lang.t("urut jam", "by time")) }
             items(dueToday, key = { it.id }) { r ->
                 RentalRow(r, stockWarning = data.hasStockConflict(r), modifier = Modifier.animateItem()) { onOpenRental(r.id) }
                 Spacer(Modifier.height(10.dp))
             }
         }
         if (critical.isNotEmpty()) {
-            item { SectionTitle("Stok kritis hari ini") }
+            item { SectionTitle(Lang.t("Stok kritis hari ini", "Critical stock today")) }
             item {
                 LedgerCard {
                     Column {
@@ -306,7 +306,7 @@ fun HariIniScreen(
                             Row(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
                                 Text(item.name, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
                                 Text(
-                                    "sisa $avail dari ${item.totalQty}",
+                                    Lang.t("sisa $avail dari ${item.totalQty}", "$avail of ${item.totalQty} left"),
                                     style = MaterialTheme.typography.bodyMedium,
                                     color = if (avail <= 0) Palette.Red else Palette.Amber,
                                     fontFamily = Tabular
@@ -318,7 +318,7 @@ fun HariIniScreen(
             }
         }
         if (tomorrow.isNotEmpty()) {
-            item { SectionTitle("Besok", "${tomorrow.size} agenda") }
+            item { SectionTitle(Lang.t("Besok", "Tomorrow"), Lang.t("${tomorrow.size} agenda", "${tomorrow.size} scheduled")) }
             items(tomorrow, key = { it.id }) { r ->
                 RentalRow(r, stockWarning = data.hasStockConflict(r), modifier = Modifier.animateItem()) { onOpenRental(r.id) }
                 Spacer(Modifier.height(10.dp))
@@ -363,19 +363,19 @@ fun JadwalScreen(state: AppState, onOpenRental: (String) -> Unit) {
             Modifier.fillMaxSize().padding(horizontal = 16.dp),
             contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = 88.dp)) {
         item {
-            TopBar("Jadwal dan stok", "Ketuk tanggal untuk lihat sisa barang")
+            TopBar(Lang.t("Jadwal dan stok", "Schedule and stock"), Lang.t("Ketuk tanggal untuk lihat sisa barang", "Tap a date to see remaining stock"))
             Row(verticalAlignment = Alignment.CenterVertically) {
                 IconButton(onClick = { month = month.minusMonths(1) }) {
-                    Icon(Icons.Filled.ChevronLeft, contentDescription = "Bulan sebelumnya")
+                    Icon(Icons.Filled.ChevronLeft, contentDescription = Lang.t("Bulan sebelumnya", "Previous month"))
                 }
                 Text(fmtMonth(month.atDay(1)), style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
-                GhostButton("Hari ini") { month = YearMonth.now(); selected = today() }
+                GhostButton(Lang.t("Hari ini", "Today")) { month = YearMonth.now(); selected = today() }
                 IconButton(onClick = { month = month.plusMonths(1) }) {
-                    Icon(Icons.Filled.ChevronRight, contentDescription = "Bulan berikutnya")
+                    Icon(Icons.Filled.ChevronRight, contentDescription = Lang.t("Bulan berikutnya", "Next month"))
                 }
             }
             Row(Modifier.fillMaxWidth()) {
-                listOf("Sen", "Sel", "Rab", "Kam", "Jum", "Sab", "Min").forEach {
+                listOf(Lang.t("Sen", "Mon"), Lang.t("Sel", "Tue"), Lang.t("Rab", "Wed"), Lang.t("Kam", "Thu"), Lang.t("Jum", "Fri"), Lang.t("Sab", "Sat"), Lang.t("Min", "Sun")).forEach {
                     Text(
                         it, style = MaterialTheme.typography.labelSmall, color = Palette.Muted,
                         modifier = Modifier.weight(1f)
@@ -437,12 +437,12 @@ fun JadwalScreen(state: AppState, onOpenRental: (String) -> Unit) {
                 Spacer(Modifier.height(5.dp))
             }
             Text(
-                "● agenda keluar atau kembali  ● barang habis  ◯ hari ini",
+                Lang.t("● agenda keluar atau kembali  ● barang habis  ◯ hari ini", "● going out or due back  ● out of stock  ◯ today"),
                 style = MaterialTheme.typography.bodySmall, color = Palette.Muted
             )
-            SectionTitle("Sisa stok ${fmtDate(selected.toEpochDay())}")
+            SectionTitle(Lang.t("Sisa stok ${fmtDate(selected.toEpochDay())}", "Remaining stock on ${fmtDate(selected.toEpochDay())}"))
             if (data.liveItems.isEmpty()) {
-                Text("Belum ada barang.", color = Palette.Muted, style = MaterialTheme.typography.bodyMedium)
+                Text(Lang.t("Belum ada barang.", "No items yet."), color = Palette.Muted, style = MaterialTheme.typography.bodyMedium)
             } else {
                 LedgerCard {
                     Column {
@@ -454,16 +454,16 @@ fun JadwalScreen(state: AppState, onOpenRental: (String) -> Unit) {
                                     Text(item.name, style = MaterialTheme.typography.bodyMedium)
                                     Text(
                                         if (item.isPaket)
-                                            "Paket ${fmtRp(item.pricePerDay)}/hari • isi ${item.compositionSummary()}"
+                                            Lang.t("Paket ${fmtRp(item.pricePerDay)}/hari • isi ${item.compositionSummary()}", "Package ${fmtRp(item.pricePerDay)}/day • contains ${item.compositionSummary()}")
                                         else
-                                            "${fmtRp(item.pricePerDay)}/hari • total ${item.totalQty}" +
-                                                if (item.maintenanceQty > 0) " • perawatan ${item.maintenanceQty}" else "",
+                                            Lang.t("${fmtRp(item.pricePerDay)}/hari • total ${item.totalQty}", "${fmtRp(item.pricePerDay)}/day • total ${item.totalQty}") +
+                                                if (item.maintenanceQty > 0) Lang.t(" • perawatan ${item.maintenanceQty}", " • maintenance ${item.maintenanceQty}") else "",
                                         style = MaterialTheme.typography.bodySmall, color = Palette.Muted
                                     )
                                 }
                                 Spacer(Modifier.width(10.dp))
                                 StatusPill(
-                                    if (item.isPaket) "bisa $avail paket" else "sisa $avail",
+                                    if (item.isPaket) Lang.t("bisa $avail paket", "$avail packages available") else Lang.t("sisa $avail", "$avail left"),
                                     when { avail <= 0 -> Palette.Red; avail <= 2 -> Palette.Amber; else -> Palette.Green },
                                     when { avail <= 0 -> Palette.RedSoft; avail <= 2 -> Palette.AmberSoft; else -> Palette.GreenSoft }
                                 )
@@ -476,10 +476,10 @@ fun JadwalScreen(state: AppState, onOpenRental: (String) -> Unit) {
                     }
                 }
             }
-            SectionTitle("Transaksi di tanggal ini", "${dayRentals.size}")
+            SectionTitle(Lang.t("Transaksi di tanggal ini", "Rentals on this date"), "${dayRentals.size}")
         }
         if (dayRentals.isEmpty()) {
-            item { Text("Tidak ada transaksi yang menyentuh tanggal ini.", color = Palette.Muted, style = MaterialTheme.typography.bodyMedium) }
+            item { Text(Lang.t("Tidak ada transaksi yang menyentuh tanggal ini.", "No rentals touch this date."), color = Palette.Muted, style = MaterialTheme.typography.bodyMedium) }
         }
         items(dayRentals, key = { it.id }) { r ->
             RentalRow(r, stockWarning = data.hasStockConflict(r), modifier = Modifier.animateItem()) { onOpenRental(r.id) }
@@ -507,7 +507,7 @@ fun SewaListScreen(state: AppState, onOpenRental: (String) -> Unit, onNewRental:
             data.liveRentals.size
         )
     }
-    val filters = listOf("Booking", "Disewa", "Telat", "Belum lunas", "Selesai", "Semua")
+    val filters = listOf("Booking", Lang.t("Disewa", "Out now"), Lang.t("Telat", "Overdue"), Lang.t("Belum lunas", "Unpaid"), Lang.t("Selesai", "Completed"), Lang.t("Semua", "All"))
         .mapIndexed { i, label -> "$label ${filterCounts[i]}" }
     val rentals = remember(data, query, filter) { data.liveRentals.filter { r ->
         val matchFilter = when (filter) {
@@ -528,8 +528,8 @@ fun SewaListScreen(state: AppState, onOpenRental: (String) -> Unit, onNewRental:
             Modifier.fillMaxSize().padding(horizontal = 16.dp),
             contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = 88.dp)) {
         item {
-            TopBar("Transaksi sewa", "${data.liveRentals.size} transaksi")
-            TextFieldS("Cari customer, barang, kode, nomor WA", query, { query = it })
+            TopBar(Lang.t("Transaksi sewa", "Rental transactions"), Lang.t("${data.liveRentals.size} transaksi", "${data.liveRentals.size} rentals"))
+            TextFieldS(Lang.t("Cari customer, barang, kode, nomor WA", "Search customer, item, code, WhatsApp number"), query, { query = it })
             Spacer(Modifier.height(12.dp))
             LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 items(filters.indices.toList()) { i ->
@@ -548,12 +548,12 @@ fun SewaListScreen(state: AppState, onOpenRental: (String) -> Unit, onNewRental:
                 Spacer(Modifier.height(10.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
-                        "${batalList.size} pesanan batal",
+                        Lang.t("${batalList.size} pesanan batal", "${batalList.size} cancelled bookings"),
                         style = MaterialTheme.typography.bodySmall, color = Palette.Muted,
                         modifier = Modifier.weight(1f)
                     )
                     if (data.settings.role == Role.OWNER) {
-                        GhostButton("Hapus semua batal", Palette.Red) { deleteAllBatal = true }
+                        GhostButton(Lang.t("Hapus semua batal", "Delete all cancelled"), Palette.Red) { deleteAllBatal = true }
                     }
                 }
             }
@@ -562,9 +562,9 @@ fun SewaListScreen(state: AppState, onOpenRental: (String) -> Unit, onNewRental:
         if (rentals.isEmpty()) {
             item {
                 EmptyState(
-                    "Tidak ada transaksi di filter ini",
-                    "Coba filter lain, atau buat sewa baru. Stok dan tanggalnya dicek otomatis.",
-                    "Buat sewa baru", onNewRental
+                    Lang.t("Tidak ada transaksi di filter ini", "No rentals match this filter"),
+                    Lang.t("Coba filter lain, atau buat sewa baru. Stok dan tanggalnya dicek otomatis.", "Try another filter, or create a new rental. Stock and dates are checked automatically."),
+                    Lang.t("Buat sewa baru", "Create new rental"), onNewRental
                 )
             }
         }
@@ -577,28 +577,28 @@ fun SewaListScreen(state: AppState, onOpenRental: (String) -> Unit, onNewRental:
     deleteTarget?.let { target ->
         AlertDialog(
             onDismissRequest = { deleteTarget = null },
-            title = { Text("Hapus permanen ${target.code}?") },
-            text = { Text("Pesanan batal ${target.customerName} dihapus dari daftar dan ikut terhapus di HP lain yang tersinkron. Tidak bisa dikembalikan.") },
+            title = { Text(Lang.t("Hapus permanen ${target.code}?", "Permanently delete ${target.code}?")) },
+            text = { Text(Lang.t("Pesanan batal ${target.customerName} dihapus dari daftar dan ikut terhapus di HP lain yang tersinkron. Tidak bisa dikembalikan.", "The cancelled booking for ${target.customerName} will be removed from the list and from other synced phones. This cannot be undone.")) },
             confirmButton = {
                 TextButton(onClick = { state.deleteRental(target); deleteTarget = null }) {
-                    Text("Ya, hapus", color = Palette.Red)
+                    Text(Lang.t("Ya, hapus", "Yes, delete"), color = Palette.Red)
                 }
             },
-            dismissButton = { TextButton(onClick = { deleteTarget = null }) { Text("Tidak") } }
+            dismissButton = { TextButton(onClick = { deleteTarget = null }) { Text(Lang.t("Tidak", "No")) } }
         )
     }
     if (deleteAllBatal) {
         AlertDialog(
             onDismissRequest = { deleteAllBatal = false },
-            title = { Text("Hapus semua pesanan batal?") },
-            text = { Text("${batalList.size} pesanan batal dihapus permanen dari daftar dan HP lain yang tersinkron. Laporan keuangan tidak berubah. Tidak bisa dikembalikan.") },
+            title = { Text(Lang.t("Hapus semua pesanan batal?", "Delete all cancelled bookings?")) },
+            text = { Text(Lang.t("${batalList.size} pesanan batal dihapus permanen dari daftar dan HP lain yang tersinkron. Laporan keuangan tidak berubah. Tidak bisa dikembalikan.", "${batalList.size} cancelled bookings will be permanently removed from the list and other synced phones. Financial reports do not change. This cannot be undone.")) },
             confirmButton = {
                 TextButton(onClick = {
                     batalList.forEach { state.deleteRental(it) }
                     deleteAllBatal = false
-                }) { Text("Ya, hapus semua", color = Palette.Red) }
+                }) { Text(Lang.t("Ya, hapus semua", "Yes, delete all"), color = Palette.Red) }
             },
-            dismissButton = { TextButton(onClick = { deleteAllBatal = false }) { Text("Tidak") } }
+            dismissButton = { TextButton(onClick = { deleteAllBatal = false }) { Text(Lang.t("Tidak", "No")) } }
         )
     }
 }
@@ -616,22 +616,22 @@ fun BarangScreen(state: AppState, onAddItem: () -> Unit, onEditItem: (String) ->
             Modifier.fillMaxSize().padding(horizontal = 16.dp),
             contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = 88.dp)) {
         item {
-            TopBar("Inventory barang", "${data.liveItems.size} jenis barang")
-            TextFieldS("Cari barang atau kategori", query, { query = it })
+            TopBar(Lang.t("Inventory barang", "Item inventory"), Lang.t("${data.liveItems.size} jenis barang", "${data.liveItems.size} item types"))
+            TextFieldS(Lang.t("Cari barang atau kategori", "Search items or categories"), query, { query = it })
             Spacer(Modifier.height(12.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                StatTile("Total unit", data.liveItems.filter { !it.isPaket }.sumOf { it.totalQty }.toString(), "barang satuan", Palette.Ink, Modifier.weight(1f))
-                StatTile("Sedang keluar", data.liveItems.filter { !it.isPaket }.sumOf { data.outToday(it) }.toString(), "unit di customer", Palette.Blue, Modifier.weight(1f))
-                StatTile("Perawatan", data.liveItems.sumOf { it.maintenanceQty }.toString(), "tidak disewakan", Palette.Amber, Modifier.weight(1f))
+                StatTile(Lang.t("Total unit", "Total units"), data.liveItems.filter { !it.isPaket }.sumOf { it.totalQty }.toString(), Lang.t("barang satuan", "individual items"), Palette.Ink, Modifier.weight(1f))
+                StatTile(Lang.t("Sedang keluar", "Currently out"), data.liveItems.filter { !it.isPaket }.sumOf { data.outToday(it) }.toString(), Lang.t("unit di customer", "units with customers"), Palette.Blue, Modifier.weight(1f))
+                StatTile(Lang.t("Perawatan", "Maintenance"), data.liveItems.sumOf { it.maintenanceQty }.toString(), Lang.t("tidak disewakan", "not rentable"), Palette.Amber, Modifier.weight(1f))
             }
             Spacer(Modifier.height(14.dp))
         }
         if (itemsList.isEmpty()) {
             item {
                 EmptyState(
-                    "Inventory masih kosong",
-                    "Tambah barang pertama dengan harga per hari dan qty. Sisa per tanggal akan dihitung dari transaksi.",
-                    "Tambah barang", onAddItem
+                    Lang.t("Inventory masih kosong", "Inventory is still empty"),
+                    Lang.t("Tambah barang pertama dengan harga per hari dan qty. Sisa per tanggal akan dihitung dari transaksi.", "Add your first item with its price per day and quantity. Remaining stock by date is calculated from rentals."),
+                    Lang.t("Tambah barang", "Add item"), onAddItem
                 )
             }
         }
@@ -664,21 +664,21 @@ fun BarangScreen(state: AppState, onAddItem: () -> Unit, onEditItem: (String) ->
                         }
                         Text(
                             (if (item.category.isNotBlank()) item.category + " • " else "") +
-                                if (item.isPaket) "${fmtRp(item.pricePerDay)}/paket/hari" else "${fmtRp(item.pricePerDay)}/hari",
+                                if (item.isPaket) Lang.t("${fmtRp(item.pricePerDay)}/paket/hari", "${fmtRp(item.pricePerDay)}/package/day") else Lang.t("${fmtRp(item.pricePerDay)}/hari", "${fmtRp(item.pricePerDay)}/day"),
                             style = MaterialTheme.typography.bodySmall, color = Palette.Muted
                         )
                         Text(
                             if (item.isPaket)
-                                "Isi: ${item.compositionSummary()} • keluar $out paket"
+                                Lang.t("Isi: ${item.compositionSummary()} • keluar $out paket", "Contains: ${item.compositionSummary()} • $out packages out")
                             else
-                                "Total ${item.totalQty} • keluar $out" +
-                                    if (item.maintenanceQty > 0) " • perawatan ${item.maintenanceQty}" else "",
+                                Lang.t("Total ${item.totalQty} • keluar $out", "Total ${item.totalQty} • $out out") +
+                                    if (item.maintenanceQty > 0) Lang.t(" • perawatan ${item.maintenanceQty}", " • maintenance ${item.maintenanceQty}") else "",
                             style = MaterialTheme.typography.bodySmall, color = Palette.Muted
                         )
                     }
                     Spacer(Modifier.width(10.dp))
                     StatusPill(
-                        if (item.isPaket) "bisa $availToday paket" else "sisa $availToday",
+                        if (item.isPaket) Lang.t("bisa $availToday paket", "$availToday packages available") else Lang.t("sisa $availToday", "$availToday left"),
                         when { availToday <= 0 -> Palette.Red; availToday <= 2 -> Palette.Amber; else -> Palette.Green },
                         when { availToday <= 0 -> Palette.RedSoft; availToday <= 2 -> Palette.AmberSoft; else -> Palette.GreenSoft }
                     )
@@ -732,16 +732,16 @@ fun CustomerScreen(
             Modifier.fillMaxSize().padding(horizontal = 16.dp),
             contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = 88.dp)) {
         item {
-            TopBar("Customer", "${data.liveCustomers.size} customer")
-            TextFieldS("Cari nama atau nomor WA", query, { query = it })
+            TopBar("Customer", Lang.t("${data.liveCustomers.size} customer", "${data.liveCustomers.size} customers"))
+            TextFieldS(Lang.t("Cari nama atau nomor WA", "Search name or WhatsApp number"), query, { query = it })
             Spacer(Modifier.height(14.dp))
         }
         if (customers.isEmpty()) {
             item {
                 EmptyState(
-                    "Belum ada customer",
-                    "Customer juga otomatis tersimpan saat kamu membuat transaksi sewa pertama.",
-                    "Tambah customer", onAddCustomer
+                    Lang.t("Belum ada customer", "No customers yet"),
+                    Lang.t("Customer juga otomatis tersimpan saat kamu membuat transaksi sewa pertama.", "Customers are also saved automatically when you create your first rental."),
+                    Lang.t("Tambah customer", "Add customer"), onAddCustomer
                 )
             }
         }
@@ -765,13 +765,13 @@ fun CustomerScreen(
                                 style = MaterialTheme.typography.bodySmall, color = Palette.Muted
                             )
                             Text(
-                                "${history.size} kali sewa • total ${fmtRpShort(history.sumOf { it.total })}" +
-                                    if (lateCount > 0) " • $lateCount telat sekarang" else "",
+                                Lang.t("${history.size} kali sewa • total ${fmtRpShort(history.sumOf { it.total })}", "${history.size} rentals • total ${fmtRpShort(history.sumOf { it.total })}") +
+                                    if (lateCount > 0) Lang.t(" • $lateCount telat sekarang", " • $lateCount overdue now") else "",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = if (lateCount > 0) Palette.Red else Palette.Muted
                             )
                         }
-                        if (unpaid > 0) StatusPill("sisa ${fmtRpShort(unpaid)}", Palette.Red, Palette.RedSoft)
+                        if (unpaid > 0) StatusPill(Lang.t("sisa ${fmtRpShort(unpaid)}", "remaining ${fmtRpShort(unpaid)}"), Palette.Red, Palette.RedSoft)
                     }
                     AnimatedVisibility(
                         visible = expandedId == c.id,
@@ -787,7 +787,7 @@ fun CustomerScreen(
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             if (c.phone.isNotBlank()) {
                                 ActionChip("WA", Icons.Filled.Chat, Modifier.weight(1f)) {
-                                    context.startActivity(Reminders.waIntent(c.phone, "Halo ${c.name}, ini ${data.settings.businessName}."))
+                                    context.startActivity(Reminders.waIntent(c.phone, Lang.t("Halo ${c.name}, ini ${data.settings.businessName}.", "Hello ${c.name}, this is ${data.settings.businessName}.")))
                                 }
                             }
                             ActionChip("Edit", Icons.Filled.Edit, Modifier.weight(1f)) { onEditCustomer(c.id) }
@@ -831,13 +831,13 @@ fun PengeluaranScreen(state: AppState) {
             Modifier.fillMaxSize().padding(horizontal = 16.dp),
             contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = 88.dp)) {
         item {
-            TopBar("Pengeluaran", "Tercatat terpisah, tersinkron ke laporan keuangan")
-            ChoiceChips(listOf("7 hari", "Bulan ini", "Semua"), period) { period = it }
+            TopBar(Lang.t("Pengeluaran", "Expenses"), Lang.t("Tercatat terpisah, tersinkron ke laporan keuangan", "Recorded separately, synced into financial reports"))
+            ChoiceChips(listOf(Lang.t("7 hari", "7 days"), Lang.t("Bulan ini", "This month"), Lang.t("Semua", "All")), period) { period = it }
             Spacer(Modifier.height(14.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                StatTile("Total pengeluaran", fmtRp(total), "${expenses.size} catatan", Palette.Red, Modifier.weight(1f))
+                StatTile(Lang.t("Total pengeluaran", "Total expenses"), fmtRp(total), Lang.t("${expenses.size} catatan", "${expenses.size} entries"), Palette.Red, Modifier.weight(1f))
                 StatTile(
-                    "Hari ini",
+                    Lang.t("Hari ini", "Today"),
                     fmtRp(data.expensesBetween(t.toEpochDay(), t.toEpochDay()).sumOf { it.amount }),
                     fmtDate(t.toEpochDay()), Palette.Amber, Modifier.weight(1f)
                 )
@@ -853,14 +853,14 @@ fun PengeluaranScreen(state: AppState) {
                 }
             }
             Spacer(Modifier.height(14.dp))
-            PrimaryButton("Catat pengeluaran") { adding = true }
+            PrimaryButton(Lang.t("Catat pengeluaran", "Record expense")) { adding = true }
             Spacer(Modifier.height(14.dp))
         }
         if (expenses.isEmpty()) {
             item {
                 EmptyState(
-                    "Belum ada pengeluaran di periode ini",
-                    "Catat bensin, perawatan, gaji, dan biaya operasional lain. Totalnya otomatis mengurangi laba bersih di Laporan keuangan."
+                    Lang.t("Belum ada pengeluaran di periode ini", "No expenses in this period"),
+                    Lang.t("Catat bensin, perawatan, gaji, dan biaya operasional lain. Totalnya otomatis mengurangi laba bersih di Laporan keuangan.", "Record fuel, maintenance, wages, and other operating costs. The total automatically reduces net profit in Financial reports.")
                 )
             }
         }
@@ -882,7 +882,7 @@ fun PengeluaranScreen(state: AppState) {
                         Text(
                             listOf(
                                 expense.category, fmtDate(expense.day),
-                                expense.createdBy.takeIf { it.isNotBlank() }?.let { "oleh ${it.substringBefore(' ')}" } ?: "",
+                                expense.createdBy.takeIf { it.isNotBlank() }?.let { Lang.t("oleh ${it.substringBefore(' ')}", "by ${it.substringBefore(' ')}") } ?: "",
                                 expense.note
                             ).filter { it.isNotBlank() }.joinToString(" • "),
                             style = MaterialTheme.typography.bodySmall, color = Palette.Muted
@@ -927,8 +927,8 @@ fun PengeluaranScreen(state: AppState) {
     deleteTarget?.let { target ->
         AlertDialog(
             onDismissRequest = { deleteTarget = null },
-            title = { Text("Hapus pengeluaran?") },
-            text = { Text("${target.title} ${fmtRp(target.amount)} dihapus dan ikut terhapus di HP lain yang tersinkron.") },
+            title = { Text(Lang.t("Hapus pengeluaran?", "Delete expense?")) },
+            text = { Text(Lang.t("${target.title} ${fmtRp(target.amount)} dihapus dan ikut terhapus di HP lain yang tersinkron.", "${target.title} ${fmtRp(target.amount)} will be deleted here and on other synced phones.")) },
             confirmButton = {
                 TextButton(onClick = {
                     state.update { d ->
@@ -937,10 +937,10 @@ fun PengeluaranScreen(state: AppState) {
                         })
                     }
                     deleteTarget = null
-                }) { Text("Ya, hapus", color = Palette.Red) }
+                }) { Text(Lang.t("Ya, hapus", "Yes, delete"), color = Palette.Red) }
             },
             dismissButton = {
-                TextButton(onClick = { deleteTarget = null }) { Text("Tidak") }
+                TextButton(onClick = { deleteTarget = null }) { Text(Lang.t("Tidak", "No")) }
             }
         )
     }
@@ -957,14 +957,14 @@ fun ExpenseDialog(onDelete: (() -> Unit)? = null,initial: Expense?, onDismiss: (
     var note by remember { mutableStateOf(initial?.note ?: "") }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(if (initial == null) "Catat pengeluaran" else "Edit pengeluaran") },
+        title = { Text(if (initial == null) Lang.t("Catat pengeluaran", "Record expense") else Lang.t("Edit pengeluaran", "Edit expense")) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                TextFieldS("Untuk apa", title, { title = it }, helper = "Contoh: bensin antar, servis kompor, gaji")
+                TextFieldS(Lang.t("Untuk apa", "What for"), title, { title = it }, helper = Lang.t("Contoh: bensin antar, servis kompor, gaji", "Example: delivery fuel, stove service, wages"))
                 WrapChips(EXPENSE_CATEGORIES, categoryIndex) { categoryIndex = it }
-                MoneyField("Nominal", amount, { amount = it })
-                DateField("Tanggal", day, { day = it })
-                TextFieldS("Catatan", note, { note = it }, singleLine = false)
+                MoneyField(Lang.t("Nominal", "Amount"), amount, { amount = it })
+                DateField(Lang.t("Tanggal", "Date"), day, { day = it })
+                TextFieldS(Lang.t("Catatan", "Note"), note, { note = it }, singleLine = false)
             }
         },
         confirmButton = {
@@ -980,16 +980,16 @@ fun ExpenseDialog(onDelete: (() -> Unit)? = null,initial: Expense?, onDismiss: (
                         )
                     )
                 }
-            ) { Text("Simpan") }
+            ) { Text(Lang.t("Simpan", "Save")) }
         },
         dismissButton = {
             Row {
                 if (initial != null && onDelete != null) {
                     TextButton(onClick = onDelete) {
-                        Text("Hapus", color = Palette.Red)
+                        Text(Lang.t("Hapus", "Delete"), color = Palette.Red)
                     }
                 }
-                TextButton(onClick = onDismiss) { Text("Batal") }
+                TextButton(onClick = onDismiss) { Text(Lang.t("Batal", "Cancel")) }
             }
         }
     )
@@ -1005,9 +1005,9 @@ fun LaporanScreen(state: AppState, onOpenRental: (String) -> Unit) {
     var previewFile by remember { mutableStateOf<java.io.File?>(null) }
     val t = today()
     val (label, fromDay) = when (period) {
-        0 -> "7 hari terakhir" to t.minusDays(6).toEpochDay()
+        0 -> Lang.t("7 hari terakhir", "Last 7 days") to t.minusDays(6).toEpochDay()
         1 -> fmtMonth(t) to t.withDayOfMonth(1).toEpochDay()
-        else -> "Semua transaksi" to Long.MIN_VALUE
+        else -> Lang.t("Semua transaksi", "All rentals") to Long.MIN_VALUE
     }
     // Period reports include upcoming bookings in the period. Never add
     // an upper bound at today: future bookings this month must stay visible.
@@ -1064,11 +1064,11 @@ fun LaporanScreen(state: AppState, onOpenRental: (String) -> Unit) {
     ) else null
     fun pctText(value: Double) = String.format(java.util.Locale.US, "%.1f%%", value)
     fun growthText(current: Long, previous: Long): String = when {
-        previous == 0L -> if (current == 0L) "tetap" else "baru"
+        previous == 0L -> if (current == 0L) Lang.t("tetap", "unchanged") else Lang.t("baru", "new")
         else -> {
             val change = (current - previous) * 100.0 / kotlin.math.abs(previous)
             (if (change >= 0) "+" else "") +
-                String.format(java.util.Locale.US, "%.1f%%", change) + " dari periode lalu"
+                String.format(java.util.Locale.US, "%.1f%%", change) + Lang.t(" dari periode lalu", " from last period")
         }
     }
     fun setCompanyPercent(pct: Int) {
@@ -1083,43 +1083,43 @@ fun LaporanScreen(state: AppState, onOpenRental: (String) -> Unit) {
             Modifier.fillMaxSize().padding(horizontal = 16.dp),
             contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = 88.dp)) {
         item {
-            TopBar("Laporan keuangan", "$label • ${fmtTimestamp(nowMs())}")
-            ChoiceChips(listOf("7 hari", "Bulan ini", "Semua"), period) { period = it }
+            TopBar(Lang.t("Laporan keuangan", "Financial reports"), "$label • ${fmtTimestamp(nowMs())}")
+            ChoiceChips(listOf(Lang.t("7 hari", "7 days"), Lang.t("Bulan ini", "This month"), Lang.t("Semua", "All")), period) { period = it }
             Spacer(Modifier.height(14.dp))
 
             // Simple in-app summary. The formal printed style lives only in the PDF export.
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                StatTile("Nilai sewa", fmtRpShort(total), "${rentals.size} transaksi", Palette.Ink, Modifier.weight(1f))
-                StatTile("Sudah masuk", fmtRpShort(paid), "termasuk DP", Palette.Green, Modifier.weight(1f))
+                StatTile(Lang.t("Nilai sewa", "Rental value"), fmtRpShort(total), Lang.t("${rentals.size} transaksi", "${rentals.size} rentals"), Palette.Ink, Modifier.weight(1f))
+                StatTile(Lang.t("Sudah masuk", "Received"), fmtRpShort(paid), Lang.t("termasuk DP", "including down payments"), Palette.Green, Modifier.weight(1f))
             }
             Spacer(Modifier.height(10.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                StatTile("Sisa tagihan", fmtRpShort(sisa), "${unpaidList.size} belum lunas", if (sisa > 0) Palette.Red else Palette.Green, Modifier.weight(1f))
-                StatTile("Ongkos terkumpul", fmtRpShort(ongkos), "antar dan COD", Palette.Blue, Modifier.weight(1f))
+                StatTile(Lang.t("Sisa tagihan", "Remaining balance"), fmtRpShort(sisa), Lang.t("${unpaidList.size} belum lunas", "${unpaidList.size} unpaid"), if (sisa > 0) Palette.Red else Palette.Green, Modifier.weight(1f))
+                StatTile(Lang.t("Ongkos terkumpul", "Delivery fees collected"), fmtRpShort(ongkos), Lang.t("antar dan COD", "delivery and COD"), Palette.Blue, Modifier.weight(1f))
             }
             Spacer(Modifier.height(10.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                StatTile("Pengeluaran", fmtRpShort(expenseTotal), "${expenses.size} catatan", Palette.Red, Modifier.weight(1f))
-                StatTile("Bersih masuk", fmtRpShort(netCash), "masuk dikurangi pengeluaran",
+                StatTile(Lang.t("Pengeluaran", "Expenses"), fmtRpShort(expenseTotal), Lang.t("${expenses.size} catatan", "${expenses.size} entries"), Palette.Red, Modifier.weight(1f))
+                StatTile(Lang.t("Bersih masuk", "Net received"), fmtRpShort(netCash), Lang.t("masuk dikurangi pengeluaran", "received minus expenses"),
                     if (netCash >= 0) Palette.Green else Palette.Red, Modifier.weight(1f))
             }
             Spacer(Modifier.height(10.dp))
-            SectionTitle("Pembagian uang ongkos", "perusahaan $companyPercent% \u2022 driver $driverPercent%")
+            SectionTitle(Lang.t("Pembagian uang ongkos", "Delivery fee split"), Lang.t("perusahaan $companyPercent% \u2022 driver $driverPercent%", "company $companyPercent% \u2022 driver $driverPercent%"))
             LedgerCard {
                 Column {
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         StatTile(
-                            "Bagian perusahaan", fmtRpShort(ongkosCompany),
-                            "$companyPercent% dari ongkos", Palette.Green, Modifier.weight(1f)
+                            Lang.t("Bagian perusahaan", "Company share"), fmtRpShort(ongkosCompany),
+                            Lang.t("$companyPercent% dari ongkos", "$companyPercent% of delivery fees"), Palette.Green, Modifier.weight(1f)
                         )
                         StatTile(
-                            "Bagian driver", fmtRpShort(ongkosDriver),
-                            "$driverPercent% dari ongkos", Palette.Blue, Modifier.weight(1f)
+                            Lang.t("Bagian driver", "Driver share"), fmtRpShort(ongkosDriver),
+                            Lang.t("$driverPercent% dari ongkos", "$driverPercent% of delivery fees"), Palette.Blue, Modifier.weight(1f)
                         )
                     }
                     Spacer(Modifier.height(14.dp))
                     Text(
-                        "Atur persen perusahaan, sisanya otomatis bagian driver. Berlaku untuk semua ongkos antar dan COD, ikut tersinkron ke HP lain, dan masuk ke export.",
+                        Lang.t("Atur persen perusahaan, sisanya otomatis bagian driver. Berlaku untuk semua ongkos antar dan COD, ikut tersinkron ke HP lain, dan masuk ke export.", "Set the company percentage and the rest automatically goes to the driver. It applies to all delivery and COD fees, syncs to other phones, and is included in exports."),
                         style = MaterialTheme.typography.bodySmall, color = Palette.Muted
                     )
                     Spacer(Modifier.height(12.dp))
@@ -1145,15 +1145,15 @@ fun LaporanScreen(state: AppState, onOpenRental: (String) -> Unit) {
                     Spacer(Modifier.height(12.dp))
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
-                            Text("Persen perusahaan", style = MaterialTheme.typography.bodyMedium)
-                            Text("Driver dapat $driverPercent%", style = MaterialTheme.typography.bodySmall, color = Palette.Muted)
+                            Text(Lang.t("Persen perusahaan", "Company percentage"), style = MaterialTheme.typography.bodyMedium)
+                            Text(Lang.t("Driver dapat $driverPercent%", "Driver gets $driverPercent%"), style = MaterialTheme.typography.bodySmall, color = Palette.Muted)
                         }
                         QtyStepper(companyPercent, { setCompanyPercent(it) }, min = 0, max = 100)
                         Text(" %", style = MaterialTheme.typography.bodyMedium)
                     }
                     Spacer(Modifier.height(10.dp))
-                    KvRow("Total ongkos periode ini", fmtRp(ongkos))
-                    KvRow("Perusahaan ($companyPercent%)", fmtRp(ongkosCompany), bold = true, valueColor = Palette.Green)
+                    KvRow(Lang.t("Total ongkos periode ini", "Total delivery fees this period"), fmtRp(ongkos))
+                    KvRow(Lang.t("Perusahaan ($companyPercent%)", "Company ($companyPercent%)"), fmtRp(ongkosCompany), bold = true, valueColor = Palette.Green)
                     KvRow("Driver ($driverPercent%)", fmtRp(ongkosDriver), bold = true, valueColor = Palette.Blue)
                 }
             }
@@ -1168,16 +1168,16 @@ fun LaporanScreen(state: AppState, onOpenRental: (String) -> Unit) {
                     }
                 }
                 Box(Modifier.weight(1f)) {
-                    PrimaryButton("Export laporan") { exportChoice = true }
+                    PrimaryButton(Lang.t("Export laporan", "Export report")) { exportChoice = true }
                 }
             }
             Text(
-                "Preview untuk melihat laporan dulu tanpa mengirim. PDF-nya formal hitam putih Times New Roman 12, siap kirim atau cetak. Excel berisi sheet Ringkasan dan sheet Transaksi.",
+                Lang.t("Preview untuk melihat laporan dulu tanpa mengirim. PDF-nya formal hitam putih Times New Roman 12, siap kirim atau cetak. Excel berisi sheet Ringkasan dan sheet Transaksi.", "Preview the report before sending it. The PDF is formal black and white Times New Roman 12, ready to send or print. Excel contains Summary and Transactions sheets."),
                 style = MaterialTheme.typography.bodySmall, color = Palette.Muted,
                 modifier = Modifier.padding(top = 8.dp)
             )
             if (unpaidList.isNotEmpty()) {
-                SectionTitle("Belum lunas", fmtRp(sisa))
+                SectionTitle(Lang.t("Belum lunas", "Unpaid"), fmtRp(sisa))
             }
         }
         items(unpaidList, key = { it.id }) { r ->
@@ -1190,10 +1190,10 @@ fun LaporanScreen(state: AppState, onOpenRental: (String) -> Unit) {
     if (exportChoice) {
         AlertDialog(
             onDismissRequest = { exportChoice = false },
-            title = { Text("Export laporan $label") },
+            title = { Text(Lang.t("Export laporan $label", "Export report $label")) },
             text = {
                 Column {
-                    Text("${rentals.size} transaksi, total ${fmtRp(total)}, sisa ${fmtRp(sisa)}. Download dulu ke folder Download, kirim belakangan kalau mau.")
+                    Text(Lang.t("${rentals.size} transaksi, total ${fmtRp(total)}, sisa ${fmtRp(sisa)}. Download dulu ke folder Download, kirim belakangan kalau mau.", "${rentals.size} rentals, total ${fmtRp(total)}, remaining ${fmtRp(sisa)}. Download to the Downloads folder first, then send it later if you want."))
                     Spacer(Modifier.height(12.dp))
                     PrimaryButton("Download PDF") {
                         exportChoice = false
@@ -1213,7 +1213,7 @@ fun LaporanScreen(state: AppState, onOpenRental: (String) -> Unit) {
                             "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
                     }
                     Spacer(Modifier.height(8.dp))
-                    GhostButton("Preview PDF dulu") {
+                    GhostButton(Lang.t("Preview PDF dulu", "Preview PDF first")) {
                         exportChoice = false
                         previewFile = Export.writePdf(
                             context, data.settings.businessName, label, rentals, companyPercent, expenses,
@@ -1224,39 +1224,39 @@ fun LaporanScreen(state: AppState, onOpenRental: (String) -> Unit) {
             },
             confirmButton = {},
             dismissButton = {
-                TextButton(onClick = { exportChoice = false }) { Text("Batal") }
+                TextButton(onClick = { exportChoice = false }) { Text(Lang.t("Batal", "Cancel")) }
             }
         )
     }
     downloaded?.let { (file, mime) ->
         AlertDialog(
             onDismissRequest = { downloaded = null },
-            title = { Text("Sudah terdownload") },
-            text = { Text("${file.name} tersimpan di folder Download. Mau sekalian dikirim?") },
+            title = { Text(Lang.t("Sudah terdownload", "Downloaded")) },
+            text = { Text(Lang.t("${file.name} tersimpan di folder Download. Mau sekalian dikirim?", "${file.name} is saved in the Downloads folder. Send it now as well?")) },
             confirmButton = {
                 Row {
                     TextButton(onClick = {
                         downloaded = null
                         Export.openFile(context, file, mime)
-                    }) { Text("Buka") }
+                    }) { Text(Lang.t("Buka", "Open")) }
                     TextButton(onClick = {
                         downloaded = null
-                        Export.shareFile(context, file, mime, "Laporan keuangan")
-                    }) { Text("Kirim") }
+                        Export.shareFile(context, file, mime, Lang.t("Laporan keuangan", "Financial reports"))
+                    }) { Text(Lang.t("Kirim", "Send")) }
                 }
             },
             dismissButton = {
-                TextButton(onClick = { downloaded = null }) { Text("Nanti saja") }
+                TextButton(onClick = { downloaded = null }) { Text(Lang.t("Nanti saja", "Later")) }
             }
         )
     }
     previewFile?.let { file ->
         PdfPreviewDialog(
             file = file,
-            title = "Preview laporan $label",
+            title = Lang.t("Preview laporan $label", "Report preview $label"),
             onDismiss = { previewFile = null },
             onShare = {
-                Export.shareFile(context, file, "application/pdf", "Laporan keuangan PDF")
+                Export.shareFile(context, file, "application/pdf", Lang.t("Laporan keuangan PDF", "Financial report PDF"))
             }
         )
     }
@@ -1305,16 +1305,16 @@ fun PdfPreviewDialog(
                     Column(Modifier.weight(1f)) {
                         Text(title, style = MaterialTheme.typography.titleMedium)
                         Text(
-                            "${pages.size} halaman • belum terkirim ke mana pun",
+                            Lang.t("${pages.size} halaman • belum terkirim ke mana pun", "${pages.size} pages • not sent anywhere yet"),
                             style = MaterialTheme.typography.bodySmall, color = Palette.Muted
                         )
                     }
-                    GhostButton("Tutup") { onDismiss() }
+                    GhostButton(Lang.t("Tutup", "Close")) { onDismiss() }
                 }
                 if (pages.isEmpty()) {
                     EmptyState(
-                        "Preview tidak bisa dibuka",
-                        "File PDF tetap bisa dikirim langsung dari tombol Export laporan."
+                        Lang.t("Preview tidak bisa dibuka", "Preview could not be opened"),
+                        Lang.t("File PDF tetap bisa dikirim langsung dari tombol Export laporan.", "You can still send the PDF file directly from the Export report button.")
                     )
                 } else {
                     LazyColumn(
@@ -1329,7 +1329,7 @@ fun PdfPreviewDialog(
                             ) {
                                 androidx.compose.foundation.Image(
                                     bitmap = pages[i].asImageBitmap(),
-                                    contentDescription = "Halaman ${i + 1} laporan keuangan",
+                                    contentDescription = Lang.t("Halaman ${i + 1} laporan keuangan", "Page ${i + 1} of the financial report"),
                                     modifier = Modifier.fillMaxWidth(),
                                     contentScale = androidx.compose.ui.layout.ContentScale.FillWidth
                                 )
@@ -1344,10 +1344,10 @@ fun PdfPreviewDialog(
                         horizontalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
                         Box(Modifier.weight(1f)) {
-                            GhostButton("Kembali") { onDismiss() }
+                            GhostButton(Lang.t("Kembali", "Back")) { onDismiss() }
                         }
                         Box(Modifier.weight(1f)) {
-                            PrimaryButton("Kirim PDF") { onShare() }
+                            PrimaryButton(Lang.t("Kirim PDF", "Send PDF")) { onShare() }
                         }
                     }
                 }
@@ -1389,7 +1389,7 @@ fun SettingsScreen(state: AppState, onBack: (() -> Unit)? = null) {
         if (uri != null) {
             try {
                 val text = context.contentResolver.openInputStream(uri)?.bufferedReader()?.readText()
-                    ?: throw IllegalStateException("File kosong")
+                    ?: throw IllegalStateException(Lang.t("File kosong", "Empty file"))
                 val restored = Json.dataFromJson(JSONObject(text))
                 // Keep this phone's sync credentials if the backup has none.
                 val merged = restored.copy(
@@ -1406,9 +1406,9 @@ fun SettingsScreen(state: AppState, onBack: (() -> Unit)? = null) {
                     )
                 )
                 state.replace(merged)
-                message = "Backup dipulihkan: ${merged.liveItems.size} barang, ${merged.liveRentals.size} transaksi."
+                message = Lang.t("Backup dipulihkan: ${merged.liveItems.size} barang, ${merged.liveRentals.size} transaksi.", "Backup restored: ${merged.liveItems.size} items, ${merged.liveRentals.size} rentals.")
             } catch (e: Exception) {
-                message = "Gagal memulihkan: ${e.message}"
+                message = Lang.t("Gagal memulihkan: ${e.message}", "Restore failed: ${e.message}")
             }
         }
     }
@@ -1422,15 +1422,15 @@ fun SettingsScreen(state: AppState, onBack: (() -> Unit)? = null) {
                 )
             )
         }
-        message = "Pengaturan disimpan."
+        message = Lang.t("Pengaturan disimpan.", "Settings saved.")
     }
 
     LazyColumn(Modifier.fillMaxSize().padding(horizontal = 12.dp)) {
         item {
-            TopBar("Pengaturan", "Akun, notifikasi, dan sinkron multi HP", onBack)
+            TopBar(Lang.t("Pengaturan", "Settings"), Lang.t("Akun, notifikasi, dan sinkron multi HP", "Account, notifications, and multi-phone sync"), onBack)
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 val isOwner = data.settings.role == Role.OWNER
-                SectionTitle("Akun")
+                SectionTitle(Lang.t("Akun", "Account"))
                 LedgerCard {
                     Column {
                         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -1447,7 +1447,7 @@ fun SettingsScreen(state: AppState, onBack: (() -> Unit)? = null) {
                             Spacer(Modifier.width(10.dp))
                             Column(Modifier.weight(1f)) {
                                 Text(
-                                    data.settings.memberName.ifBlank { "Belum ada nama" },
+                                    data.settings.memberName.ifBlank { Lang.t("Belum ada nama", "No name yet") },
                                     style = MaterialTheme.typography.titleMedium
                                 )
                                 Text(
@@ -1467,20 +1467,20 @@ fun SettingsScreen(state: AppState, onBack: (() -> Unit)? = null) {
                             when {
                                 data.settings.accountEmail.isNotBlank() ->
                                     "Email ${data.settings.accountEmail}"
-                                data.settings.workspaceCode.isBlank() -> "Guest, tanpa akun"
-                                else -> "Kode usaha ${data.settings.workspaceCode}"
+                                data.settings.workspaceCode.isBlank() -> Lang.t("Guest, tanpa akun", "Guest, no account")
+                                else -> Lang.t("Kode usaha ${data.settings.workspaceCode}", "Business code ${data.settings.workspaceCode}")
                             }
                         )
                         KvRow(
-                            "Sinkron terakhir",
-                            if (data.settings.lastSyncAt > 0) fmtTimestamp(data.settings.lastSyncAt) else "Belum pernah"
+                            Lang.t("Sinkron terakhir", "Last sync"),
+                            if (data.settings.lastSyncAt > 0) fmtTimestamp(data.settings.lastSyncAt) else Lang.t("Belum pernah", "Never")
                         )
                         KvRow(
-                            "Akses",
-                            if (isOwner) "Semua fitur" else "Operasional, tanpa laporan"
+                            Lang.t("Akses", "Access"),
+                            if (isOwner) Lang.t("Semua fitur", "All features") else Lang.t("Operasional, tanpa laporan", "Operations, no reports")
                         )
                         Spacer(Modifier.height(6.dp))
-                        Text("Terhubung ke", style = MaterialTheme.typography.titleMedium)
+                        Text(Lang.t("Terhubung ke", "Connected to"), style = MaterialTheme.typography.titleMedium)
                         Spacer(Modifier.height(4.dp))
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text("Google", Modifier.weight(1f),
@@ -1506,7 +1506,7 @@ fun SettingsScreen(state: AppState, onBack: (() -> Unit)? = null) {
                         }
                         Spacer(Modifier.height(4.dp))
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text("Verifikasi email", Modifier.weight(1f),
+                            Text(Lang.t("Verifikasi email", "Email verification"), Modifier.weight(1f),
                                 style = MaterialTheme.typography.bodyLarge)
                             StatusPill(
                                 if (data.settings.emailVerified) "Verified" else "Not verified",
@@ -1519,12 +1519,12 @@ fun SettingsScreen(state: AppState, onBack: (() -> Unit)? = null) {
                         ) {
                             Spacer(Modifier.height(4.dp))
                             Text(
-                                "Wajib verifikasi email sesudah sign in Google. " +
-                                    "Cek inbox ${data.settings.accountEmail}, lalu sign in ulang.",
+                                Lang.t("Wajib verifikasi email sesudah sign in Google. ", "Email verification is required after signing in with Google. ") +
+                                    Lang.t("Cek inbox ${data.settings.accountEmail}, lalu sign in ulang.", "Check the inbox for ${data.settings.accountEmail}, then sign in again."),
                                 style = MaterialTheme.typography.bodyMedium, color = Palette.Red
                             )
                             Spacer(Modifier.height(4.dp))
-                            PrimaryButton("Sudah verifikasi, cek ulang") {
+                            PrimaryButton(Lang.t("Sudah verifikasi, cek ulang", "I have verified, check again")) {
                                 state.scope.launch {
                                     try {
                                         val (idToken, nonce) = GoogleSignIn.idToken(context)
@@ -1537,17 +1537,17 @@ fun SettingsScreen(state: AppState, onBack: (() -> Unit)? = null) {
                                             ))
                                         }
                                         state.linkMessage = if (session.emailVerified) {
-                                            "Email ${session.email} terverifikasi."
+                                            Lang.t("Email ${session.email} terverifikasi.", "Email ${session.email} is verified.")
                                         } else {
-                                            "Email belum terverifikasi, cek inbox dulu."
+                                            Lang.t("Email belum terverifikasi, cek inbox dulu.", "Email is not verified yet, check your inbox first.")
                                         }
                                     } catch (e: Exception) {
-                                        state.linkMessage = "Cek verifikasi gagal: ${e.message}"
+                                        state.linkMessage = Lang.t("Cek verifikasi gagal: ${e.message}", "Verification check failed: ${e.message}")
                                     }
                                 }
                             }
                             Spacer(Modifier.height(4.dp))
-                            PrimaryButton("Kirim ulang email verifikasi") {
+                            PrimaryButton(Lang.t("Kirim ulang email verifikasi", "Resend verification email")) {
                                 state.scope.launch {
                                     try {
                                         withContext(Dispatchers.IO) {
@@ -1556,11 +1556,11 @@ fun SettingsScreen(state: AppState, onBack: (() -> Unit)? = null) {
                                             )
                                         }
                                         state.linkMessage =
-                                            "Email verifikasi dikirim ke " +
+                                            Lang.t("Email verifikasi dikirim ke ", "Verification email sent to ") +
                                                 data.settings.accountEmail + "."
                                     } catch (e: Exception) {
                                         state.linkMessage =
-                                            "Kirim verifikasi gagal: ${e.message}"
+                                            Lang.t("Kirim verifikasi gagal: ${e.message}", "Sending verification failed: ${e.message}")
                                     }
                                 }
                             }
@@ -1575,9 +1575,9 @@ fun SettingsScreen(state: AppState, onBack: (() -> Unit)? = null) {
                         }
                         if (isOwner && !data.settings.googleConnected && Supabase.configured) {
                             Spacer(Modifier.height(6.dp))
-                            PrimaryButton("Hubungkan Google") {
+                            PrimaryButton(Lang.t("Hubungkan Google", "Connect Google")) {
                                 busy = true
-                                state.linkMessage = "Membuka pemilih akun Google..."
+                                state.linkMessage = Lang.t("Membuka pemilih akun Google...", "Opening the Google account picker...")
                                 state.scope.launch {
                                     try {
                                         val (idToken, nonce) = GoogleSignIn.idToken(context)
@@ -1599,14 +1599,14 @@ fun SettingsScreen(state: AppState, onBack: (() -> Unit)? = null) {
                                             ))
                                         }
                                         state.linkMessage = if (session.emailVerified) {
-                                            "Google terhubung ke ${session.email}, email terverifikasi."
+                                            Lang.t("Google terhubung ke ${session.email}, email terverifikasi.", "Google connected to ${session.email}, email verified.")
                                         } else {
-                                            "Google terhubung ke ${session.email}. " +
-                                                "Wajib verifikasi email, cek inbox kamu."
+                                            Lang.t("Google terhubung ke ${session.email}. ", "Google connected to ${session.email}. ") +
+                                                Lang.t("Wajib verifikasi email, cek inbox kamu.", "Email verification is required, check your inbox.")
                                         }
                                     } catch (e: Exception) {
                                         state.linkMessage =
-                                            "Hubungkan Google gagal: ${e.message}"
+                                            Lang.t("Hubungkan Google gagal: ${e.message}", "Connecting Google failed: ${e.message}")
                                     } finally {
                                         busy = false
                                     }
@@ -1615,20 +1615,20 @@ fun SettingsScreen(state: AppState, onBack: (() -> Unit)? = null) {
                         }
                     }
                 }
-                TextFieldS("Nama kamu", memberName, {
+                TextFieldS(Lang.t("Nama kamu", "Your name"), memberName, {
                     memberName = it
                     state.update { d -> d.copy(settings = d.settings.copy(memberName = it)) }
-                }, helper = "Tersimpan otomatis, tampil di struktur perusahaan")
+                }, helper = Lang.t("Tersimpan otomatis, tampil di struktur perusahaan", "Saved automatically, shown in the company structure"))
                 if (isOwner && !data.settings.emailConnected) {
                     LedgerCard {
                         Column {
-                            Text("Hubungkan email untuk sign in", style = MaterialTheme.typography.titleMedium)
+                            Text(Lang.t("Hubungkan email untuk sign in", "Connect email for sign in"), style = MaterialTheme.typography.titleMedium)
                             Spacer(Modifier.height(6.dp))
                             Text(
                                 if (data.settings.workspaceCode.isBlank())
-                                    "Buat kode usaha dulu di bagian Sinkron, lalu hubungkan email di sini. Sesudah itu sign in cukup email dan password, kode panjang tidak perlu disimpan."
+                                    Lang.t("Buat kode usaha dulu di bagian Sinkron, lalu hubungkan email di sini. Sesudah itu sign in cukup email dan password, kode panjang tidak perlu disimpan.", "Create a business code in the Sync section first, then connect your email here. After that, signing in only takes your email and password, and you do not need to keep the long code.")
                                 else
-                                    "Sesudah terhubung, sign in di HP mana pun cukup email dan password. Kode panjang tidak perlu disimpan lagi.",
+                                    Lang.t("Sesudah terhubung, sign in di HP mana pun cukup email dan password. Kode panjang tidak perlu disimpan lagi.", "Once connected, signing in on any phone only takes your email and password. You no longer need to keep the long code."),
                                 style = MaterialTheme.typography.bodySmall, color = Palette.Muted
                             )
                             if (data.settings.workspaceCode.isNotBlank()) {
@@ -1638,10 +1638,10 @@ fun SettingsScreen(state: AppState, onBack: (() -> Unit)? = null) {
                                 Spacer(Modifier.height(6.dp))
                                 TextFieldS("Password", linkPassword, { linkPassword = it },
                                     keyboard = androidx.compose.ui.text.input.KeyboardType.Password,
-                                    helper = "Minimal 8 karakter")
+                                    helper = Lang.t("Minimal 8 karakter", "At least 8 characters"))
                                 Spacer(Modifier.height(6.dp))
                                 PrimaryButton(
-                                    if (busy) "Menghubungkan..." else "Hubungkan email",
+                                    if (busy) Lang.t("Menghubungkan...", "Connecting...") else Lang.t("Hubungkan email", "Connect email"),
                                     enabled = !busy && linkEmail.isNotBlank() && linkPassword.length >= 8
                                 ) {
                                     busy = true
@@ -1655,7 +1655,7 @@ fun SettingsScreen(state: AppState, onBack: (() -> Unit)? = null) {
                                                 }
                                                 if (session.accessToken.isBlank()) {
                                                     throw IllegalStateException(
-                                                        "Akun dibuat, coba Hubungkan email sekali lagi untuk masuk."
+                                                        Lang.t("Akun dibuat, coba Hubungkan email sekali lagi untuk masuk.", "Account created, try Connect email once more to sign in.")
                                                     )
                                                 }
                                                 Supabase.saveWorkspace(
@@ -1669,9 +1669,9 @@ fun SettingsScreen(state: AppState, onBack: (() -> Unit)? = null) {
                                                     emailConnected = true
                                                 ))
                                             }
-                                            message = "Email terhubung. Sign in berikutnya cukup email dan password ini."
+                                            message = Lang.t("Email terhubung. Sign in berikutnya cukup email dan password ini.", "Email connected. Next time, sign in with just this email and password.")
                                         } catch (e: Exception) {
-                                            message = "Gagal menghubungkan email: ${e.message}"
+                                            message = Lang.t("Gagal menghubungkan email: ${e.message}", "Connecting email failed: ${e.message}")
                                         } finally { busy = false }
                                     }
                                 }
@@ -1682,44 +1682,44 @@ fun SettingsScreen(state: AppState, onBack: (() -> Unit)? = null) {
                 if (linkRecovery.isNotBlank()) {
                     LedgerCard {
                         Column {
-                            Text("Kode pemulihan, simpan sekarang", style = MaterialTheme.typography.titleMedium)
+                            Text(Lang.t("Kode pemulihan, simpan sekarang", "Recovery code, save it now"), style = MaterialTheme.typography.titleMedium)
                             Spacer(Modifier.height(4.dp))
                             Text(linkRecovery, style = MaterialTheme.typography.headlineSmall)
                             Spacer(Modifier.height(4.dp))
                             Text(
-                                "Dipakai kalau password lupa. Hanya ditampilkan sekali, screenshot atau catat di tempat aman.",
+                                Lang.t("Dipakai kalau password lupa. Hanya ditampilkan sekali, screenshot atau catat di tempat aman.", "Used if you forget your password. It is shown only once, so screenshot it or write it down somewhere safe."),
                                 style = MaterialTheme.typography.bodySmall, color = Palette.Muted
                             )
                             Spacer(Modifier.height(6.dp))
-                            GhostButton("Sudah saya simpan") { linkRecovery = "" }
+                            GhostButton(Lang.t("Sudah saya simpan", "I have saved it")) { linkRecovery = "" }
                         }
                     }
                 }
-                GhostButton("Sign out dari HP ini", Palette.Red) { showSignOutDialog = true }
+                GhostButton(Lang.t("Sign out dari HP ini", "Sign out of this phone"), Palette.Red) { showSignOutDialog = true }
                 if (isOwner) {
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         Box(Modifier.weight(1f)) {
-                            GhostButton(if (data.settings.ownerPinHash.isBlank()) "Buat PIN owner" else "Ganti PIN owner") {
+                            GhostButton(if (data.settings.ownerPinHash.isBlank()) Lang.t("Buat PIN owner", "Create owner PIN") else Lang.t("Ganti PIN owner", "Change owner PIN")) {
                                 pinInput = ""; showSetPinDialog = true
                             }
                         }
                     }
                 } else {
-                    PrimaryButton("Masuk sebagai Owner") { pinInput = ""; showPinDialog = true }
+                    PrimaryButton(Lang.t("Masuk sebagai Owner", "Sign in as Owner")) { pinInput = ""; showPinDialog = true }
                     Text(
-                        "Butuh PIN owner. Karyawan tetap bisa catat sewa, pembayaran, tambah hari, dan pengembalian.",
+                        Lang.t("Butuh PIN owner. Karyawan tetap bisa catat sewa, pembayaran, tambah hari, dan pengembalian.", "Owner PIN required. Employees can still record rentals, payments, extensions, and returns."),
                         style = MaterialTheme.typography.bodySmall, color = Palette.Muted
                     )
                 }
 
 
                 SectionTitle(
-                    "Struktur perusahaan",
-                    "${data.liveMembers.count { it.role == Role.OWNER }} owner • ${data.liveMembers.count { it.role == Role.EMPLOYEE }} karyawan"
+                    Lang.t("Struktur perusahaan", "Company structure"),
+                    Lang.t("${data.liveMembers.count { it.role == Role.OWNER }} owner • ${data.liveMembers.count { it.role == Role.EMPLOYEE }} karyawan", "${data.liveMembers.count { it.role == Role.OWNER }} owner • ${data.liveMembers.count { it.role == Role.EMPLOYEE }} employees")
                 )
                 if (data.liveMembers.isEmpty()) {
                     Text(
-                        "Belum ada anggota tercatat. Anggota muncul otomatis saat HP mereka membuka aplikasi dan tersinkron.",
+                        Lang.t("Belum ada anggota tercatat. Anggota muncul otomatis saat HP mereka membuka aplikasi dan tersinkron.", "No members recorded yet. Members appear automatically when their phones open the app and sync."),
                         style = MaterialTheme.typography.bodyMedium, color = Palette.Muted
                     )
                 }
@@ -1741,23 +1741,23 @@ fun SettingsScreen(state: AppState, onBack: (() -> Unit)? = null) {
                             Spacer(Modifier.width(12.dp))
                             Column(Modifier.weight(1f)) {
                                 Text(
-                                    member.name + if (member.id == data.settings.memberId) " (HP ini)" else "",
+                                    member.name + if (member.id == data.settings.memberId) Lang.t(" (HP ini)", " (this phone)") else "",
                                     style = MaterialTheme.typography.titleMedium
                                 )
                                 Text(
                                     listOf(
                                         member.position.ifBlank { member.role.label },
                                         member.phone,
-                                        if (!member.active) "Nonaktif"
+                                        if (!member.active) Lang.t("Nonaktif", "Inactive")
                                         else if (member.lastSeenAt > 0)
-                                            "terakhir aktif ${fmtTimestamp(member.lastSeenAt)}"
+                                            Lang.t("terakhir aktif ${fmtTimestamp(member.lastSeenAt)}", "last active ${fmtTimestamp(member.lastSeenAt)}")
                                         else ""
                                     ).filter { it.isNotBlank() }.joinToString(" • "),
                                     style = MaterialTheme.typography.bodySmall, color = Palette.Muted
                                 )
                             }
                             StatusPill(
-                                if (member.active) member.role.label else "Nonaktif",
+                                if (member.active) member.role.label else Lang.t("Nonaktif", "Inactive"),
                                 if (!member.active) Palette.Red
                                 else if (member.role == Role.OWNER) Palette.Green else Palette.Blue,
                                 if (!member.active) Palette.RedSoft
@@ -1768,29 +1768,29 @@ fun SettingsScreen(state: AppState, onBack: (() -> Unit)? = null) {
                 }
                 if (isOwner) {
                     Text(
-                        "Ketuk anggota untuk ubah jabatan, peran, nomor, atau nonaktifkan aksesnya.",
+                        Lang.t("Ketuk anggota untuk ubah jabatan, peran, nomor, atau nonaktifkan aksesnya.", "Tap a member to change their position, role, or number, or to deactivate their access."),
                         style = MaterialTheme.typography.bodySmall, color = Palette.Muted
                     )
                 }
 
-                SectionTitle("Notifikasi push")
+                SectionTitle(Lang.t("Notifikasi push", "Push notifications"))
                 LedgerCard {
                     Column {
                         val notifGranted = android.os.Build.VERSION.SDK_INT < 33 ||
                             androidx.core.content.ContextCompat.checkSelfPermission(
                                 context, android.Manifest.permission.POST_NOTIFICATIONS
                             ) == android.content.pm.PackageManager.PERMISSION_GRANTED
-                        KvRow("Izin notifikasi", if (notifGranted) "Aktif" else "Belum diizinkan",
+                        KvRow(Lang.t("Izin notifikasi", "Notification permission"), if (notifGranted) Lang.t("Aktif", "On") else Lang.t("Belum diizinkan", "Not allowed yet"),
                             valueColor = if (notifGranted) Palette.Green else Palette.Red)
-                        KvRow("H-1 booking", "19.00")
-                        KvRow("Pagi hari H dan kembali", fmtMinute(reminderHour * 60))
-                        KvRow("Telat", "Pagi setelah batas kembali")
+                        KvRow(Lang.t("H-1 booking", "Day before booking"), "19.00")
+                        KvRow(Lang.t("Pagi hari H dan kembali", "Morning of start and return"), fmtMinute(reminderHour * 60))
+                        KvRow(Lang.t("Telat", "Overdue"), Lang.t("Pagi setelah batas kembali", "Morning after the return deadline"))
                     }
                 }
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
-                        Text("Jam reminder pagi", style = MaterialTheme.typography.bodyMedium)
-                        Text("Untuk agenda hari ini, kembali, dan telat.", style = MaterialTheme.typography.bodySmall, color = Palette.Muted)
+                        Text(Lang.t("Jam reminder pagi", "Morning reminder time"), style = MaterialTheme.typography.bodyMedium)
+                        Text(Lang.t("Untuk agenda hari ini, kembali, dan telat.", "For today's schedule, returns, and overdue rentals."), style = MaterialTheme.typography.bodySmall, color = Palette.Muted)
                     }
                     QtyStepper(reminderHour, {
                         reminderHour = it
@@ -1801,19 +1801,19 @@ fun SettingsScreen(state: AppState, onBack: (() -> Unit)? = null) {
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     Box(Modifier.weight(1f)) {
-                        PrimaryButton("Tes notifikasi push") {
+                        PrimaryButton(Lang.t("Tes notifikasi push", "Test push notification")) {
                             saveSettings()
                             Reminders.notify(
                                 context, 999,
-                                "Tes notifikasi SewaTrack",
-                                "Push reminder bekerja. Agenda keluar, kembali, dan telat akan muncul seperti ini.",
+                                Lang.t("Tes notifikasi SewaTrack", "SewaTrack notification test"),
+                                Lang.t("Push reminder bekerja. Agenda keluar, kembali, dan telat akan muncul seperti ini.", "Push reminders work. Going out, return, and overdue alerts will look like this."),
                                 ""
                             )
-                            message = "Notifikasi tes dikirim. Cek panel notifikasi HP."
+                            message = Lang.t("Notifikasi tes dikirim. Cek panel notifikasi HP.", "Test notification sent. Check your phone's notification panel.")
                         }
                     }
                     Box(Modifier.weight(1f)) {
-                        GhostButton("Pengaturan notifikasi HP") {
+                        GhostButton(Lang.t("Pengaturan notifikasi HP", "Phone notification settings")) {
                             try {
                                 context.startActivity(
                                     android.content.Intent(
@@ -1823,38 +1823,38 @@ fun SettingsScreen(state: AppState, onBack: (() -> Unit)? = null) {
                                     )
                                 )
                             } catch (e: Exception) {
-                                message = "Halaman notifikasi HP tidak bisa dibuka otomatis."
+                                message = Lang.t("Halaman notifikasi HP tidak bisa dibuka otomatis.", "The phone notification page could not be opened automatically.")
                             }
                         }
                     }
                 }
 
                 if (isOwner) {
-                    SectionTitle("Usaha")
-                    TextFieldS("Nama usaha", businessName, {
+                    SectionTitle(Lang.t("Usaha", "Business"))
+                    TextFieldS(Lang.t("Nama usaha", "Business name"), businessName, {
                         businessName = it
                         state.update { d ->
                             d.copy(settings = d.settings.copy(businessName = it, updatedAt = nowMs()))
                         }
-                    }, helper = "Tersimpan otomatis, tampil di layar utama dan laporan")
-                    PrimaryButton("Simpan pengaturan") { saveSettings() }
+                    }, helper = Lang.t("Tersimpan otomatis, tampil di layar utama dan laporan", "Saved automatically, shown on the home screen and in reports"))
+                    PrimaryButton(Lang.t("Simpan pengaturan", "Save settings")) { saveSettings() }
                 } else {
-                    PrimaryButton("Simpan") { saveSettings() }
+                    PrimaryButton(Lang.t("Simpan", "Save")) { saveSettings() }
                 }
 
                 if (isOwner) {
-                SectionTitle("Sinkron multi HP")
+                SectionTitle(Lang.t("Sinkron multi HP", "Multi-phone sync"))
                 if (data.settings.workspaceCode.isBlank()) {
                     Text(
-                        "Buat kode usaha di HP utama, lalu HP lain gabung pakai kode yang sama. Data tetap bisa dipakai offline dan tersinkron saat ada internet.",
+                        Lang.t("Buat kode usaha di HP utama, lalu HP lain gabung pakai kode yang sama. Data tetap bisa dipakai offline dan tersinkron saat ada internet.", "Create a business code on the main phone, then other phones join with the same code. Data still works offline and syncs when there is internet."),
                         style = MaterialTheme.typography.bodyMedium, color = Palette.Muted
                     )
-                    PrimaryButton(if (busy) "Membuat kode..." else "Buat kode usaha baru", enabled = !busy) {
+                    PrimaryButton(if (busy) Lang.t("Membuat kode...", "Creating code...") else Lang.t("Buat kode usaha baru", "Create new business code"), enabled = !busy) {
                         busy = true
                         scope.launch {
                             try {
                                 val (code, key) = withContext(Dispatchers.IO) {
-                                    Sync.createWorkspace(businessName.trim().ifBlank { "Usaha saya" })
+                                    Sync.createWorkspace(businessName.trim().ifBlank { Lang.t("Usaha saya", "My business") })
                                 }
                                 state.update { d ->
                                     d.copy(
@@ -1864,17 +1864,17 @@ fun SettingsScreen(state: AppState, onBack: (() -> Unit)? = null) {
                                         )
                                     )
                                 }
-                                message = "Kode usaha dibuat. Salin kode gabung di bawah ke HP lain, jangan disebar ke orang asing."
+                                message = Lang.t("Kode usaha dibuat. Salin kode gabung di bawah ke HP lain, jangan disebar ke orang asing.", "Business code created. Copy the join code below to your other phones, and do not share it with strangers.")
                                 val result = withContext(Dispatchers.IO) { Sync.syncNow(state) }
-                                message = "Kode usaha dibuat. $result"
+                                message = Lang.t("Kode usaha dibuat. $result", "Business code created. $result")
                             } catch (e: Exception) {
-                                message = "Gagal membuat kode: ${e.message}"
+                                message = Lang.t("Gagal membuat kode: ${e.message}", "Creating the code failed: ${e.message}")
                             } finally { busy = false }
                         }
                     }
                     TextFieldS(
-                        "Gabung dari HP utama: tempel kode gabung", joinText, { joinText = it },
-                        helper = "Kode undangan 8 karakter dari Owner, atau format lama KODE:KUNCI"
+                        Lang.t("Gabung dari HP utama: tempel kode gabung", "Join from the main phone: paste the join code"), joinText, { joinText = it },
+                        helper = Lang.t("Kode undangan 8 karakter dari Owner, atau format lama KODE:KUNCI", "8-character invite code from the Owner, or the old CODE:KEY format")
                     )
                     Button(
                         onClick = {
@@ -1900,9 +1900,9 @@ fun SettingsScreen(state: AppState, onBack: (() -> Unit)? = null) {
                                         )
                                     }
                                     val result = withContext(Dispatchers.IO) { Sync.syncNow(state) }
-                                    message = "Terhubung ke $name. $result"
+                                    message = Lang.t("Terhubung ke $name. $result", "Connected to $name. $result")
                                 } catch (e: Exception) {
-                                    message = "Gagal gabung: ${e.message}"
+                                    message = Lang.t("Gagal gabung: ${e.message}", "Joining failed: ${e.message}")
                                 } finally { busy = false }
                             }
                         },
@@ -1910,23 +1910,23 @@ fun SettingsScreen(state: AppState, onBack: (() -> Unit)? = null) {
                         modifier = Modifier.fillMaxWidth().height(50.dp),
                         shape = RoundedCornerShape(14.dp),
                         colors = ButtonDefaults.buttonColors(containerColor = Palette.Blue)
-                    ) { Text("Gabung ke usaha itu", style = MaterialTheme.typography.labelLarge) }
+                    ) { Text(Lang.t("Gabung ke usaha itu", "Join that business"), style = MaterialTheme.typography.labelLarge) }
                 } else {
                     LedgerCard {
                         Column {
-                            KvRow("Kode usaha", data.settings.workspaceCode, bold = true)
+                            KvRow(Lang.t("Kode usaha", "Business code"), data.settings.workspaceCode, bold = true)
                             KvRow(
-                                "Sinkron otomatis",
-                                if (state.syncing) "Sedang menyinkron..." else "Aktif terus"
+                                Lang.t("Sinkron otomatis", "Automatic sync"),
+                                if (state.syncing) Lang.t("Sedang menyinkron...", "Syncing...") else Lang.t("Aktif terus", "Always on")
                             )
                             KvRow(
-                                "Sinkron terakhir",
-                                if (data.settings.lastSyncAt == 0L) "Belum pernah"
+                                Lang.t("Sinkron terakhir", "Last sync"),
+                                if (data.settings.lastSyncAt == 0L) Lang.t("Belum pernah", "Never")
                                 else java.text.SimpleDateFormat("d MMM HH.mm", java.util.Locale("in", "ID"))
                                     .format(java.util.Date(data.settings.lastSyncAt))
                             )
                             Text(
-                                "Untuk HP karyawan pakai kode undangan pendek di bawah. Kode panjang berisi kunci utama usaha, jangan disebar.",
+                                Lang.t("Untuk HP karyawan pakai kode undangan pendek di bawah. Kode panjang berisi kunci utama usaha, jangan disebar.", "For employee phones, use the short invite code below. The long code contains the master business key, do not share it."),
                                 style = MaterialTheme.typography.bodySmall, color = Palette.Amber
                             )
                         }
@@ -1937,7 +1937,7 @@ fun SettingsScreen(state: AppState, onBack: (() -> Unit)? = null) {
                                 clipboard.setText(
                                     AnnotatedString("${data.settings.workspaceCode}:${data.settings.syncKey}")
                                 )
-                                message = "Kode gabung disalin. Tempel di HP lain di menu Pengaturan."
+                                message = Lang.t("Kode gabung disalin. Tempel di HP lain di menu Pengaturan.", "Join code copied. Paste it on the other phone in Settings.")
                             },
                             modifier = Modifier.weight(1f).height(50.dp),
                             shape = RoundedCornerShape(14.dp),
@@ -1945,7 +1945,7 @@ fun SettingsScreen(state: AppState, onBack: (() -> Unit)? = null) {
                         ) {
                             Icon(Icons.Filled.ContentCopy, contentDescription = null)
                             Spacer(Modifier.width(8.dp))
-                            Text("Salin kode panjang", style = MaterialTheme.typography.labelLarge)
+                            Text(Lang.t("Salin kode panjang", "Copy long code"), style = MaterialTheme.typography.labelLarge)
                         }
                         Button(
                             onClick = {
@@ -1954,7 +1954,7 @@ fun SettingsScreen(state: AppState, onBack: (() -> Unit)? = null) {
                                     try {
                                         message = withContext(Dispatchers.IO) { Sync.syncNow(state) }
                                     } catch (e: Exception) {
-                                        message = "Sinkron gagal: ${e.message}. Data lokal tetap aman."
+                                        message = Lang.t("Sinkron gagal: ${e.message}. Data lokal tetap aman.", "Sync failed: ${e.message}. Local data is still safe.")
                                     } finally { busy = false }
                                 }
                             },
@@ -1965,19 +1965,19 @@ fun SettingsScreen(state: AppState, onBack: (() -> Unit)? = null) {
                         ) {
                             Icon(Icons.Filled.Sync, contentDescription = null)
                             Spacer(Modifier.width(8.dp))
-                            Text(if (busy) "Menyinkron..." else "Sinkron sekarang", style = MaterialTheme.typography.labelLarge)
+                            Text(if (busy) Lang.t("Menyinkron...", "Syncing...") else Lang.t("Sinkron sekarang", "Sync now"), style = MaterialTheme.typography.labelLarge)
                         }
                     }
                 }
                 if (isOwner && data.settings.workspaceCode.isNotBlank()) {
-                    PrimaryButton("Buat kode undangan karyawan") {
+                    PrimaryButton(Lang.t("Buat kode undangan karyawan", "Create employee invite code")) {
                         busy = true
                         scope.launch {
                             try {
                                 inviteCode = withContext(Dispatchers.IO) { Sync.createInvite(data) }
-                                message = "Kode undangan dibuat, berlaku 24 jam dan hanya bisa dipakai sekali."
+                                message = Lang.t("Kode undangan dibuat, berlaku 24 jam dan hanya bisa dipakai sekali.", "Invite code created, valid for 24 hours and usable only once.")
                             } catch (e: Exception) {
-                                message = "Gagal membuat undangan: ${e.message}"
+                                message = Lang.t("Gagal membuat undangan: ${e.message}", "Creating the invite failed: ${e.message}")
                             } finally { busy = false }
                         }
                     }
@@ -1985,23 +1985,23 @@ fun SettingsScreen(state: AppState, onBack: (() -> Unit)? = null) {
                         LedgerCard {
                             Column(horizontalAlignment = Alignment.CenterHorizontally,
                                 modifier = Modifier.fillMaxWidth()) {
-                                Text("Kode undangan karyawan", style = MaterialTheme.typography.bodyMedium,
+                                Text(Lang.t("Kode undangan karyawan", "Employee invite code"), style = MaterialTheme.typography.bodyMedium,
                                     color = Palette.Muted)
                                 Text(inviteCode, style = MaterialTheme.typography.headlineMedium)
-                                Text("Ketik kode pendek ini di HP karyawan saat gabung. Berlaku 24 jam, sekali pakai.",
+                                Text(Lang.t("Ketik kode pendek ini di HP karyawan saat gabung. Berlaku 24 jam, sekali pakai.", "Enter this short code on the employee phone when joining. Valid for 24 hours, single use."),
                                     style = MaterialTheme.typography.bodySmall, color = Palette.Muted)
                                 Spacer(Modifier.height(6.dp))
-                                GhostButton("Salin kode undangan") {
+                                GhostButton(Lang.t("Salin kode undangan", "Copy invite code")) {
                                     clipboard.setText(AnnotatedString(inviteCode))
-                                    message = "Kode undangan disalin."
+                                    message = Lang.t("Kode undangan disalin.", "Invite code copied.")
                                 }
                             }
                         }
                     }
-                    GhostButton("Ganti kunci sinkron (putuskan HP lama)", Palette.Red) {
+                    GhostButton(Lang.t("Ganti kunci sinkron (putuskan HP lama)", "Change sync key (disconnect old phones)"), Palette.Red) {
                         showRotateDialog = true
                     }
-                    GhostButton("Hapus data usaha dari server", Palette.Red) {
+                    GhostButton(Lang.t("Hapus data usaha dari server", "Delete business data from server"), Palette.Red) {
                         showDeleteDialog = true
                     }
                 }
@@ -2039,7 +2039,7 @@ fun SettingsScreen(state: AppState, onBack: (() -> Unit)? = null) {
                 SectionTitle("Legal")
                 LedgerCard {
                     Column {
-                        GhostButton("Kebijakan privasi") {
+                        GhostButton(Lang.t("Kebijakan privasi", "Privacy policy")) {
                             context.startActivity(
                                 android.content.Intent(
                                     android.content.Intent.ACTION_VIEW,
@@ -2049,7 +2049,7 @@ fun SettingsScreen(state: AppState, onBack: (() -> Unit)? = null) {
                                 )
                             )
                         }
-                        GhostButton("Syarat penggunaan") {
+                        GhostButton(Lang.t("Syarat penggunaan", "Terms of use")) {
                             context.startActivity(
                                 android.content.Intent(
                                     android.content.Intent.ACTION_VIEW,
@@ -2061,43 +2061,43 @@ fun SettingsScreen(state: AppState, onBack: (() -> Unit)? = null) {
                         }
                     }
                 }
-                SectionTitle("Update aplikasi")
+                SectionTitle(Lang.t("Update aplikasi", "App update"))
                 LedgerCard {
                     Column {
-                        KvRow("Versi terpasang", Updater.currentVersionName(context))
+                        KvRow(Lang.t("Versi terpasang", "Installed version"), Updater.currentVersionName(context))
                         Text(
-                            "Update terinstall langsung di atas versi ini. Data, pengaturan, dan kode usaha tetap aman, tidak perlu uninstall.",
+                            Lang.t("Update terinstall langsung di atas versi ini. Data, pengaturan, dan kode usaha tetap aman, tidak perlu uninstall.", "Updates install directly over this version. Data, settings, and business code stay safe, no uninstall needed."),
                             style = MaterialTheme.typography.bodySmall, color = Palette.Muted
                         )
                         if (updateChecked && updateInfo == null) {
                             Spacer(Modifier.height(4.dp))
-                            Text("Sudah versi terbaru.", style = MaterialTheme.typography.bodyMedium, color = Palette.Green)
+                            Text(Lang.t("Sudah versi terbaru.", "Already on the latest version."), style = MaterialTheme.typography.bodyMedium, color = Palette.Green)
                         }
                         val upd = updateInfo
                         if (upd != null) {
                             Spacer(Modifier.height(4.dp))
                             Text(
-                                "Versi ${upd.versionName} tersedia. ${upd.notes}",
+                                Lang.t("Versi ${upd.versionName} tersedia. ${upd.notes}", "Version ${upd.versionName} is available. ${upd.notes}"),
                                 style = MaterialTheme.typography.bodyMedium, color = Palette.Amber
                             )
                         }
                         Spacer(Modifier.height(6.dp))
                         if (upd == null) {
-                            PrimaryButton(if (busy) "Memeriksa..." else "Cek update", enabled = !busy) {
+                            PrimaryButton(if (busy) Lang.t("Memeriksa...", "Checking...") else Lang.t("Cek update", "Check for updates"), enabled = !busy) {
                                 busy = true
                                 scope.launch {
                                     try {
                                         updateInfo = withContext(Dispatchers.IO) { Updater.check(context) }
                                         updateChecked = true
                                     } catch (e: Exception) {
-                                        message = "Cek update gagal: ${e.message}"
+                                        message = Lang.t("Cek update gagal: ${e.message}", "Update check failed: ${e.message}")
                                     } finally { busy = false }
                                 }
                             }
                         } else {
                             PrimaryButton(
-                                if (downloadProgress == null) "Unduh dan install ${upd.versionName}"
-                                else "Mengunduh ${downloadProgress}%",
+                                if (downloadProgress == null) Lang.t("Unduh dan install ${upd.versionName}", "Download and install ${upd.versionName}")
+                                else Lang.t("Mengunduh ${downloadProgress}%", "Downloading ${downloadProgress}%"),
                                 enabled = downloadProgress == null
                             ) {
                                 downloadProgress = 0
@@ -2112,7 +2112,7 @@ fun SettingsScreen(state: AppState, onBack: (() -> Unit)? = null) {
                                         Updater.install(context, file)
                                     } catch (e: Exception) {
                                         downloadProgress = null
-                                        message = "Update gagal: ${e.message}"
+                                        message = Lang.t("Update gagal: ${e.message}", "Update failed: ${e.message}")
                                     }
                                 }
                             }
@@ -2131,17 +2131,17 @@ fun SettingsScreen(state: AppState, onBack: (() -> Unit)? = null) {
                         modifier = Modifier.weight(1f).height(50.dp),
                         shape = RoundedCornerShape(14.dp),
                         colors = ButtonDefaults.buttonColors(containerColor = Palette.Card, contentColor = Palette.Ink)
-                    ) { Text("Export backup", style = MaterialTheme.typography.labelLarge) }
+                    ) { Text(Lang.t("Export backup", "Export backup"), style = MaterialTheme.typography.labelLarge) }
                     Button(
                         onClick = { restoreLauncher.launch(arrayOf("application/json", "text/plain", "*/*")) },
                         modifier = Modifier.weight(1f).height(50.dp),
                         shape = RoundedCornerShape(14.dp),
                         colors = ButtonDefaults.buttonColors(containerColor = Palette.Card, contentColor = Palette.Ink)
-                    ) { Text("Pulihkan backup", style = MaterialTheme.typography.labelLarge) }
+                    ) { Text(Lang.t("Pulihkan backup", "Restore backup"), style = MaterialTheme.typography.labelLarge) }
                 }
                 }
                 Text(
-                    "SewaTrack. Data utama tersimpan di HP ini, salinan sinkron tersimpan di server usaha kamu.",
+                    Lang.t("SewaTrack. Data utama tersimpan di HP ini, salinan sinkron tersimpan di server usaha kamu.", "SewaTrack. Your main data is stored on this phone, and the sync copy is stored on your business server."),
                     style = MaterialTheme.typography.bodySmall, color = Palette.Muted
                 )
 
@@ -2154,20 +2154,20 @@ fun SettingsScreen(state: AppState, onBack: (() -> Unit)? = null) {
                     var mActive by remember(member.id) { mutableStateOf(member.active) }
                     AlertDialog(
                         onDismissRequest = { editingMember = null },
-                        title = { Text("Anggota perusahaan") },
+                        title = { Text(Lang.t("Anggota perusahaan", "Company member")) },
                         text = {
                             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                                TextFieldS("Nama", mName, { mName = it })
-                                TextFieldS("Jabatan", mPosition, { mPosition = it },
-                                    helper = "Contoh: Owner, Admin, Driver, Gudang")
-                                TextFieldS("Nomor HP", mPhone, { mPhone = it },
+                                TextFieldS(Lang.t("Nama", "Name"), mName, { mName = it })
+                                TextFieldS(Lang.t("Jabatan", "Position"), mPosition, { mPosition = it },
+                                    helper = Lang.t("Contoh: Owner, Admin, Driver, Gudang", "Example: Owner, Admin, Driver, Warehouse"))
+                                TextFieldS(Lang.t("Nomor HP", "Phone number"), mPhone, { mPhone = it },
                                     keyboard = androidx.compose.ui.text.input.KeyboardType.Phone)
-                                ChoiceChips(listOf("Owner", "Karyawan"), mRole) { mRole = it }
+                                ChoiceChips(listOf("Owner", Lang.t("Karyawan", "Employee")), mRole) { mRole = it }
                                 Row(verticalAlignment = Alignment.CenterVertically) {
                                     Column(Modifier.weight(1f)) {
-                                        Text("Akses aktif", style = MaterialTheme.typography.bodyMedium)
+                                        Text(Lang.t("Akses aktif", "Access active"), style = MaterialTheme.typography.bodyMedium)
                                         Text(
-                                            "Nonaktif memblokir aplikasi di HP anggota ini.",
+                                            Lang.t("Nonaktif memblokir aplikasi di HP anggota ini.", "Deactivating blocks the app on this member's phone."),
                                             style = MaterialTheme.typography.bodySmall, color = Palette.Muted
                                         )
                                     }
@@ -2188,8 +2188,8 @@ fun SettingsScreen(state: AppState, onBack: (() -> Unit)? = null) {
                                     })
                                 }
                                 editingMember = null
-                                message = "Struktur perusahaan diperbarui dan tersinkron."
-                            }) { Text("Simpan") }
+                                message = Lang.t("Struktur perusahaan diperbarui dan tersinkron.", "Company structure updated and synced.")
+                            }) { Text(Lang.t("Simpan", "Save")) }
                         },
                         dismissButton = {
                             Row {
@@ -2201,8 +2201,8 @@ fun SettingsScreen(state: AppState, onBack: (() -> Unit)? = null) {
                                         })
                                     }
                                     editingMember = null
-                                }) { Text("Hapus", color = Palette.Red) }
-                                TextButton(onClick = { editingMember = null }) { Text("Batal") }
+                                }) { Text(Lang.t("Hapus", "Delete"), color = Palette.Red) }
+                                TextButton(onClick = { editingMember = null }) { Text(Lang.t("Batal", "Cancel")) }
                             }
                         }
                     )
@@ -2210,11 +2210,11 @@ fun SettingsScreen(state: AppState, onBack: (() -> Unit)? = null) {
                 if (showRotateDialog) {
                     AlertDialog(
                         onDismissRequest = { showRotateDialog = false },
-                        title = { Text("Ganti kunci sinkron?") },
+                        title = { Text(Lang.t("Ganti kunci sinkron?", "Change sync key?")) },
                         text = {
                             Text(
-                                "Kunci lama langsung tidak berlaku. Semua HP lain harus gabung ulang memakai kode gabung baru. " +
-                                    "Pakai ini kalau kode gabung pernah bocor atau HP karyawan hilang."
+                                Lang.t("Kunci lama langsung tidak berlaku. Semua HP lain harus gabung ulang memakai kode gabung baru. ", "The old key stops working immediately. All other phones must rejoin with the new join code. ") +
+                                    Lang.t("Pakai ini kalau kode gabung pernah bocor atau HP karyawan hilang.", "Use this if the join code ever leaked or an employee phone was lost.")
                             )
                         },
                         confirmButton = {
@@ -2244,22 +2244,22 @@ fun SettingsScreen(state: AppState, onBack: (() -> Unit)? = null) {
                                                 }
                                             }.onFailure {
                                                 recoveryNote =
-                                                    " Hubungkan ulang Google di kartu akun agar salinan pemulihan ikut kunci baru."
+                                                    Lang.t(" Hubungkan ulang Google di kartu akun agar salinan pemulihan ikut kunci baru.", " Reconnect Google in the account card so the recovery copy uses the new key.")
                                             }
                                         } else if (data.settings.googleConnected) {
                                             recoveryNote =
-                                                " Hubungkan ulang Google di kartu akun agar salinan pemulihan ikut kunci baru."
+                                                Lang.t(" Hubungkan ulang Google di kartu akun agar salinan pemulihan ikut kunci baru.", " Reconnect Google in the account card so the recovery copy uses the new key.")
                                         }
-                                        message = "Kunci sinkron diganti, kode usaha tetap sama. " +
-                                            "HP lain dengan kunci lama terputus.$recoveryNote"
+                                        message = Lang.t("Kunci sinkron diganti, kode usaha tetap sama. ", "Sync key changed, business code stays the same. ") +
+                                            Lang.t("HP lain dengan kunci lama terputus.$recoveryNote", "Other phones with the old key are disconnected.$recoveryNote")
                                     } catch (e: Exception) {
-                                        message = "Gagal mengganti kunci: ${e.message}"
+                                        message = Lang.t("Gagal mengganti kunci: ${e.message}", "Changing the key failed: ${e.message}")
                                     } finally { busy = false }
                                 }
-                            }) { Text("Ya, ganti kunci", color = Palette.Red) }
+                            }) { Text(Lang.t("Ya, ganti kunci", "Yes, change key"), color = Palette.Red) }
                         },
                         dismissButton = {
-                            TextButton(onClick = { showRotateDialog = false }) { Text("Batal") }
+                            TextButton(onClick = { showRotateDialog = false }) { Text(Lang.t("Batal", "Cancel")) }
                         }
                     )
                 }
@@ -2267,12 +2267,12 @@ fun SettingsScreen(state: AppState, onBack: (() -> Unit)? = null) {
                 if (showDeleteDialog) {
                     AlertDialog(
                         onDismissRequest = { showDeleteDialog = false },
-                        title = { Text("Hapus data usaha?") },
+                        title = { Text(Lang.t("Hapus data usaha?", "Delete business data?")) },
                         text = {
                             Text(
-                                "Workspace dan semua datanya dihapus permanen dari server sinkron. " +
-                                    "HP lain terputus. Data lokal di HP ini tetap ada sampai app dihapus. " +
-                                    "Tidak bisa dibatalkan."
+                                Lang.t("Workspace dan semua datanya dihapus permanen dari server sinkron. ", "The workspace and all its data will be permanently deleted from the sync server. ") +
+                                    Lang.t("HP lain terputus. Data lokal di HP ini tetap ada sampai app dihapus. ", "Other phones will be disconnected. Local data on this phone stays until the app is deleted. ") +
+                                    Lang.t("Tidak bisa dibatalkan.", "This cannot be undone.")
                             )
                         },
                         confirmButton = {
@@ -2286,15 +2286,15 @@ fun SettingsScreen(state: AppState, onBack: (() -> Unit)? = null) {
                                                 workspaceCode = "", syncKey = ""
                                             ))
                                         }
-                                        message = "Data usaha dihapus dari server."
+                                        message = Lang.t("Data usaha dihapus dari server.", "Business data deleted from the server.")
                                     } catch (e: Exception) {
-                                        message = "Gagal menghapus: ${e.message}"
+                                        message = Lang.t("Gagal menghapus: ${e.message}", "Deleting failed: ${e.message}")
                                     }
                                 }
-                            }) { Text("Ya, hapus permanen", color = Palette.Red) }
+                            }) { Text(Lang.t("Ya, hapus permanen", "Yes, delete permanently"), color = Palette.Red) }
                         },
                         dismissButton = {
-                            TextButton(onClick = { showDeleteDialog = false }) { Text("Batal") }
+                            TextButton(onClick = { showDeleteDialog = false }) { Text(Lang.t("Batal", "Cancel")) }
                         }
                     )
                 }
@@ -2304,8 +2304,8 @@ fun SettingsScreen(state: AppState, onBack: (() -> Unit)? = null) {
                         title = { Text("Sign out?") },
                         text = {
                             Text(
-                                "Akun keluar dari HP ini dan sinkron berhenti. Data yang sudah ada di HP ini tetap tampil sebagai guest. " +
-                                    "Masuk lagi cukup sign in pakai email dan password."
+                                Lang.t("Akun keluar dari HP ini dan sinkron berhenti. Data yang sudah ada di HP ini tetap tampil sebagai guest. ", "The account signs out of this phone and sync stops. Data already on this phone stays visible as a guest. ") +
+                                    Lang.t("Masuk lagi cukup sign in pakai email dan password.", "To sign back in, just use your email and password.")
                             )
                         },
                         confirmButton = {
@@ -2318,23 +2318,23 @@ fun SettingsScreen(state: AppState, onBack: (() -> Unit)? = null) {
                                         emailVerified = false, ownerUnlockedAt = 0L
                                     ))
                                 }
-                                message = "Sudah sign out. Data lokal tetap ada sebagai guest."
+                                message = Lang.t("Sudah sign out. Data lokal tetap ada sebagai guest.", "Signed out. Local data stays as a guest.")
                             }) { Text("Sign out", color = Palette.Red) }
                         },
                         dismissButton = {
-                            TextButton(onClick = { showSignOutDialog = false }) { Text("Batal") }
+                            TextButton(onClick = { showSignOutDialog = false }) { Text(Lang.t("Batal", "Cancel")) }
                         }
                     )
                 }
                 if (showPinDialog) {
                     AlertDialog(
                         onDismissRequest = { showPinDialog = false },
-                        title = { Text("Masuk sebagai Owner") },
+                        title = { Text(Lang.t("Masuk sebagai Owner", "Sign in as Owner")) },
                         text = {
                             Column {
-                                Text("Masukkan PIN owner untuk membuka laporan dan pengaturan usaha.")
+                                Text(Lang.t("Masukkan PIN owner untuk membuka laporan dan pengaturan usaha.", "Enter the owner PIN to open reports and business settings."))
                                 Spacer(Modifier.height(6.dp))
-                                TextFieldS("PIN owner", pinInput, { pinInput = it.filter { c -> c.isDigit() }.take(8) },
+                                TextFieldS(Lang.t("PIN owner", "Owner PIN"), pinInput, { pinInput = it.filter { c -> c.isDigit() }.take(8) },
                                     keyboard = androidx.compose.ui.text.input.KeyboardType.NumberPassword)
                             }
                         },
@@ -2344,7 +2344,7 @@ fun SettingsScreen(state: AppState, onBack: (() -> Unit)? = null) {
                                 when {
                                     lockedUntil > nowMs() -> {
                                         val minutes = ((lockedUntil - nowMs()) / 60000L) + 1
-                                        message = "Terlalu banyak PIN salah. Coba lagi dalam $minutes menit."
+                                        message = Lang.t("Terlalu banyak PIN salah. Coba lagi dalam $minutes menit.", "Too many wrong PIN attempts. Try again in $minutes minutes.")
                                     }
                                     data.settings.ownerPinHash.isNotBlank() &&
                                         verifyPin(pinInput, data.settings.ownerPinHash) -> {
@@ -2356,7 +2356,7 @@ fun SettingsScreen(state: AppState, onBack: (() -> Unit)? = null) {
                                         }
                                         state.ensureMember()
                                         showPinDialog = false
-                                        message = "Masuk sebagai Owner. Sesi owner terkunci lagi setelah 30 menit."
+                                        message = Lang.t("Masuk sebagai Owner. Sesi owner terkunci lagi setelah 30 menit.", "Signed in as Owner. The owner session locks again after 30 minutes.")
                                     }
                                     else -> {
                                         val fails = data.settings.pinFailCount + 1
@@ -2367,27 +2367,27 @@ fun SettingsScreen(state: AppState, onBack: (() -> Unit)? = null) {
                                             ))
                                         }
                                         message = if (fails >= 5)
-                                            "PIN salah 5 kali. Terkunci 5 menit."
+                                            Lang.t("PIN salah 5 kali. Terkunci 5 menit.", "Wrong PIN 5 times. Locked for 5 minutes.")
                                         else
-                                            "PIN owner salah atau belum dibuat di HP owner. Percobaan $fails dari 5."
+                                            Lang.t("PIN owner salah atau belum dibuat di HP owner. Percobaan $fails dari 5.", "Owner PIN is wrong or has not been created on the owner phone. Attempt $fails of 5.")
                                     }
                                 }
-                            }) { Text("Masuk") }
+                            }) { Text(Lang.t("Masuk", "Sign in")) }
                         },
                         dismissButton = {
-                            TextButton(onClick = { showPinDialog = false }) { Text("Batal") }
+                            TextButton(onClick = { showPinDialog = false }) { Text(Lang.t("Batal", "Cancel")) }
                         }
                     )
                 }
                 if (showSetPinDialog) {
                     AlertDialog(
                         onDismissRequest = { showSetPinDialog = false },
-                        title = { Text("PIN owner") },
+                        title = { Text(Lang.t("PIN owner", "Owner PIN")) },
                         text = {
                             Column {
-                                Text("PIN ini dipakai karyawan untuk masuk sebagai Owner. Minimal 4 angka, ikut tersinkron sebagai hash, PIN aslinya tidak disimpan.")
+                                Text(Lang.t("PIN ini dipakai karyawan untuk masuk sebagai Owner. Minimal 4 angka, ikut tersinkron sebagai hash, PIN aslinya tidak disimpan.", "Employees use this PIN to sign in as Owner. At least 4 digits, synced as a hash, the PIN itself is never stored."))
                                 Spacer(Modifier.height(6.dp))
-                                TextFieldS("PIN baru", pinInput, { pinInput = it.filter { c -> c.isDigit() }.take(8) },
+                                TextFieldS(Lang.t("PIN baru", "New PIN"), pinInput, { pinInput = it.filter { c -> c.isDigit() }.take(8) },
                                     keyboard = androidx.compose.ui.text.input.KeyboardType.NumberPassword)
                             }
                         },
@@ -2400,14 +2400,14 @@ fun SettingsScreen(state: AppState, onBack: (() -> Unit)? = null) {
                                         ))
                                     }
                                     showSetPinDialog = false
-                                    message = "PIN owner disimpan."
+                                    message = Lang.t("PIN owner disimpan.", "Owner PIN saved.")
                                 } else {
-                                    message = "PIN minimal 4 angka."
+                                    message = Lang.t("PIN minimal 4 angka.", "PIN must be at least 4 digits.")
                                 }
-                            }) { Text("Simpan PIN") }
+                            }) { Text(Lang.t("Simpan PIN", "Save PIN")) }
                         },
                         dismissButton = {
-                            TextButton(onClick = { showSetPinDialog = false }) { Text("Batal") }
+                            TextButton(onClick = { showSetPinDialog = false }) { Text(Lang.t("Batal", "Cancel")) }
                         }
                     )
                 }

@@ -32,22 +32,22 @@ object Reminders {
             val events = mutableListOf<Triple<LocalDateTime, String, String>>()
             if (r.status == RentalStatus.BOOKING) {
                 val verb = when (r.method) {
-                    Method.ANTAR -> "Antar"
+                    Method.ANTAR -> Lang.t("Antar", "Deliver")
                     Method.COD -> "COD"
-                    Method.AMBIL -> "Diambil customer"
+                    Method.AMBIL -> Lang.t("Diambil customer", "Customer pickup")
                 }
                 events.add(
                     Triple(
                         LocalDate.ofEpochDay(r.startDay).minusDays(1).atTime(19, 0),
-                        "Besok: $verb untuk ${r.customerName}",
-                        "${r.itemsSummary()} • ${fmtDate(r.startDay)} ${fmtMinute(r.startMinute)} • Sisa ${fmtRp(r.sisa)}"
+                        Lang.t("Besok: $verb untuk ${r.customerName}", "Tomorrow: $verb for ${r.customerName}"),
+                        Lang.t("${r.itemsSummary()} • ${fmtDate(r.startDay)} ${fmtMinute(r.startMinute)} • Sisa ${fmtRp(r.sisa)}", "${r.itemsSummary()} • ${fmtDate(r.startDay)} ${fmtMinute(r.startMinute)} • Balance ${fmtRp(r.sisa)}")
                     )
                 )
                 events.add(
                     Triple(
                         LocalDate.ofEpochDay(r.startDay).atTime(hour, 0),
-                        "Hari ini: $verb untuk ${r.customerName}",
-                        "${r.itemsSummary()} • jam ${fmtMinute(r.startMinute)} • ${r.method.label} ongkos ${fmtRp(r.ongkos)} • Sisa ${fmtRp(r.sisa)}"
+                        Lang.t("Hari ini: $verb untuk ${r.customerName}", "Today: $verb for ${r.customerName}"),
+                        Lang.t("${r.itemsSummary()} • jam ${fmtMinute(r.startMinute)} • ${r.method.label} ongkos ${fmtRp(r.ongkos)} • Sisa ${fmtRp(r.sisa)}", "${r.itemsSummary()} • at ${fmtMinute(r.startMinute)} • ${r.method.label}, delivery fee ${fmtRp(r.ongkos)} • Balance ${fmtRp(r.sisa)}")
                     )
                 )
             }
@@ -55,16 +55,16 @@ object Reminders {
                 events.add(
                     Triple(
                         LocalDate.ofEpochDay(r.endDay).atTime(hour, 0),
-                        "Hari ini kembali: ${r.customerName}",
-                        "${r.itemsSummary()} • batas ${fmtMinute(r.endMinute)} • Jaminan ${r.guarantee.label} • Sisa ${fmtRp(r.sisa)}"
+                        Lang.t("Hari ini kembali: ${r.customerName}", "Due back today: ${r.customerName}"),
+                        Lang.t("${r.itemsSummary()} • batas ${fmtMinute(r.endMinute)} • Jaminan ${r.guarantee.label} • Sisa ${fmtRp(r.sisa)}", "${r.itemsSummary()} • due by ${fmtMinute(r.endMinute)} • Guarantee ${r.guarantee.label} • Balance ${fmtRp(r.sisa)}")
                     )
                 )
                 // Overdue nudge the next morning, then the owner sees it on Hari Ini.
                 events.add(
                     Triple(
                         LocalDate.ofEpochDay(r.endDay).plusDays(1).atTime(hour, 0),
-                        "Telat kembali: ${r.customerName}",
-                        "${r.itemsSummary()} • seharusnya ${fmtDate(r.endDay)} ${fmtMinute(r.endMinute)} • ${r.phone}"
+                        Lang.t("Telat kembali: ${r.customerName}", "Overdue return: ${r.customerName}"),
+                        Lang.t("${r.itemsSummary()} • seharusnya ${fmtDate(r.endDay)} ${fmtMinute(r.endMinute)} • ${r.phone}", "${r.itemsSummary()} • was due ${fmtDate(r.endDay)} ${fmtMinute(r.endMinute)} • ${r.phone}")
                     )
                 )
             }
@@ -83,8 +83,8 @@ object Reminders {
             append("Reminder ${business.ifBlank { "SewaTrack" }}\n")
             append(title).append("\n")
             append(body).append("\n")
-            append("Kode: ").append(r.code)
-            if (r.address.isNotBlank()) append("\nAlamat: ").append(r.address)
+            append(Lang.t("Kode: ", "Code: ")).append(r.code)
+            if (r.address.isNotBlank()) append(Lang.t("\nAlamat: ", "\nAddress: ")).append(r.address)
             if (r.phone.isNotBlank()) append("\nCustomer: ").append(r.customerName).append(" ").append(r.phone)
         }
 
@@ -134,8 +134,8 @@ object Reminders {
         val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         if (Build.VERSION.SDK_INT >= 26) {
             manager.createNotificationChannel(
-                NotificationChannel(CHANNEL, "Reminder persewaan", NotificationManager.IMPORTANCE_HIGH).apply {
-                    description = "Antar, ambil, kembali, dan telat"
+                NotificationChannel(CHANNEL, Lang.t("Reminder persewaan", "Rental reminders"), NotificationManager.IMPORTANCE_HIGH).apply {
+                    description = Lang.t("Antar, ambil, kembali, dan telat", "Deliveries, pickups, returns, and overdue rentals")
                 }
             )
         }
@@ -169,7 +169,7 @@ class ReminderReceiver : BroadcastReceiver() {
         Reminders.notify(
             context,
             intent.getIntExtra("id", 0),
-            intent.getStringExtra("title") ?: "Reminder persewaan",
+            intent.getStringExtra("title") ?: Lang.t("Reminder persewaan", "Rental reminder"),
             intent.getStringExtra("body") ?: "",
             waText
         )

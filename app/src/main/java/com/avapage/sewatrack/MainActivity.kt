@@ -21,6 +21,7 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -168,6 +169,7 @@ private fun routeDepth(route: Route): Int = when (route) {
 fun AppRoot(state: AppState) {
     val scope = rememberCoroutineScope()
     var route by remember { mutableStateOf<Route>(Route.HariIni) }
+    Lang.current = state.data.settings.language
     val needsSetup = state.data.settings.businessName.isBlank()
 
     var availableUpdate by remember { mutableStateOf<AppUpdate?>(null) }
@@ -234,7 +236,7 @@ fun AppRoot(state: AppState) {
             d.copy(settings = d.settings.copy(pendingGoogleHandoff = ""))
         }
         if (state.linkMessage.isBlank()) {
-            state.linkMessage = "Hubungkan Google belum menerima token. Coba lagi."
+            state.linkMessage = Lang.t("Hubungkan Google belum menerima token. Coba lagi.", "Connecting Google did not receive a token. Please try again.")
         }
     }
 
@@ -244,7 +246,7 @@ fun AppRoot(state: AppState) {
         val code = state.supabaseCode
         if (code.isBlank()) return@LaunchedEffect
         val verifier = state.data.settings.pendingPkceVerifier
-        state.linkMessage = "Kode Google diterima, menukar sesi..."
+        state.linkMessage = Lang.t("Kode Google diterima, menukar sesi...", "Google code received, exchanging session...")
         try {
             val session = withContext(Dispatchers.IO) {
                 Supabase.exchangePkceCode(code, verifier)
@@ -266,7 +268,7 @@ fun AppRoot(state: AppState) {
                             googleConnected = true, pendingPkceVerifier = ""
                         ))
                     }
-                    state.linkMessage = "Google terhubung ke ${session.email}."
+                    state.linkMessage = Lang.t("Google terhubung ke ${session.email}.", "Google connected to ${session.email}.")
                 }
                 session.code.isNotBlank() && session.syncKey.isNotBlank() -> {
                     state.supabaseToken = session.accessToken
@@ -281,12 +283,14 @@ fun AppRoot(state: AppState) {
                     state.supabaseToken = session.accessToken
                 }
                 else -> {
-                    state.linkMessage =
-                        "Akun Google ${session.email} belum terhubung ke usaha."
+                    state.linkMessage = Lang.t(
+                        "Akun Google ${session.email} belum terhubung ke usaha.",
+                        "The Google account ${session.email} is not connected to a business yet."
+                    )
                 }
             }
         } catch (e: Exception) {
-            state.linkMessage = "Tukar kode Google gagal: ${e.message}"
+            state.linkMessage = Lang.t("Tukar kode Google gagal: ${e.message}", "Google code exchange failed: ${e.message}")
         } finally {
             state.supabaseCode = ""
         }
@@ -319,9 +323,9 @@ fun AppRoot(state: AppState) {
                     googleConnected = true
                 ))
             }
-            state.linkMessage = "Google terhubung ke ${session.email}."
+            state.linkMessage = Lang.t("Google terhubung ke ${session.email}.", "Google connected to ${session.email}.")
         } catch (e: Exception) {
-            state.linkMessage = "Hubungkan Google gagal: ${e.message}. Coba lagi."
+            state.linkMessage = Lang.t("Hubungkan Google gagal: ${e.message}. Coba lagi.", "Connecting Google failed: ${e.message}. Please try again.")
         } finally {
             state.supabaseToken = ""
         }
@@ -332,11 +336,15 @@ fun AppRoot(state: AppState) {
         Box(Modifier.fillMaxSize().background(Palette.Paper).padding(24.dp)) {
             Column {
                 Spacer(Modifier.height(64.dp))
-                Text("Akses dinonaktifkan", style = MaterialTheme.typography.headlineMedium)
+                Text(Lang.t("Akses dinonaktifkan", "Access deactivated"), style = MaterialTheme.typography.headlineMedium)
                 Spacer(Modifier.height(12.dp))
                 Text(
-                    "Owner menonaktifkan akun ${ownMember.name} di struktur perusahaan. " +
-                        "Hubungi owner untuk mengaktifkan lagi. Aplikasi tetap memeriksa status ini lewat sinkron.",
+                    Lang.t(
+                        "Owner menonaktifkan akun ${ownMember.name} di struktur perusahaan. " +
+                            "Hubungi owner untuk mengaktifkan lagi. Aplikasi tetap memeriksa status ini lewat sinkron.",
+                        "The owner deactivated the account ${ownMember.name} in the company structure. " +
+                            "Contact the owner to reactivate it. The app keeps checking this status through sync."
+                    ),
                     style = MaterialTheme.typography.bodyLarge, color = Palette.Muted
                 )
             }
@@ -389,9 +397,9 @@ fun AppRoot(state: AppState) {
                         Spacer(Modifier.width(6.dp))
                         Text(
                             when (route) {
-                                Route.Barang -> "Barang"
-                                Route.Customer -> "Customer"
-                                else -> "Sewa"
+                                Route.Barang -> Lang.t("Barang", "Item")
+                                Route.Customer -> Lang.t("Customer", "Customer")
+                                else -> Lang.t("Sewa", "Rental")
                             },
                             style = MaterialTheme.typography.labelLarge
                         )
@@ -546,11 +554,11 @@ fun AppRoot(state: AppState) {
                 ) {
                     Column {
                         Text(
-                            "Update SewaTrack ${update.versionName} tersedia",
+                            Lang.t("Update SewaTrack ${update.versionName} tersedia", "SewaTrack ${update.versionName} update available"),
                             style = MaterialTheme.typography.titleMedium, color = Color.White
                         )
                         Text(
-                            update.notes.ifBlank { "Install langsung di atas versi ini, data tetap aman, tidak perlu uninstall." },
+                            update.notes.ifBlank { Lang.t("Install langsung di atas versi ini, data tetap aman, tidak perlu uninstall.", "Installs over this version. Your data stays safe, no need to uninstall.") },
                             style = MaterialTheme.typography.bodySmall, color = Color.White
                         )
                         if (updateError.isNotBlank()) {
@@ -573,7 +581,7 @@ fun AppRoot(state: AppState) {
                                             Updater.install(context, file)
                                         } catch (e: Exception) {
                                             downloadProgress = null
-                                            updateError = "Update gagal dibuka. Coba lagi, atau install APK terbaru secara manual sekali ini."
+                                            updateError = Lang.t("Update gagal dibuka. Coba lagi, atau install APK terbaru secara manual sekali ini.", "The update could not be opened. Try again, or install the latest APK manually this once.")
                                         }
                                     }
                                 },
@@ -584,15 +592,15 @@ fun AppRoot(state: AppState) {
                                 shape = RoundedCornerShape(12.dp)
                             ) {
                                 Text(
-                                    if (downloadProgress == null) "Update sekarang"
-                                    else "Mengunduh ${downloadProgress}%",
+                                    if (downloadProgress == null) Lang.t("Update sekarang", "Update now")
+                                    else Lang.t("Mengunduh ${downloadProgress}%", "Downloading ${downloadProgress}%"),
                                     style = MaterialTheme.typography.labelLarge
                                 )
                             }
                             Spacer(Modifier.width(10.dp))
                             androidx.compose.material3.TextButton(
                                 onClick = { updateDismissed = true }
-                            ) { Text("Nanti", color = Color.White) }
+                            ) { Text(Lang.t("Nanti", "Later"), color = Color.White) }
                         }
                     }
                 }
@@ -609,11 +617,11 @@ fun AktivitasScreen(state: AppState) {
         contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = 88.dp)
     ) {
         item {
-            TopBar("Log aktivitas", "Perubahan tercatat di HP ini, terbaru dulu")
+            TopBar(Lang.t("Log aktivitas", "Activity log"), Lang.t("Perubahan tercatat di HP ini, terbaru dulu", "Changes recorded on this phone, newest first"))
             if (data.activity.isEmpty()) {
                 EmptyState(
-                    "Belum ada catatan",
-                    "Buat atau ubah sewa, pengeluaran, dan barang. Setiap perubahan tercatat di sini dengan siapa dan kapan."
+                    Lang.t("Belum ada catatan", "No entries yet"),
+                    Lang.t("Buat atau ubah sewa, pengeluaran, dan barang. Setiap perubahan tercatat di sini dengan siapa dan kapan.", "Create or edit rentals, expenses, and items. Every change is recorded here with who made it and when.")
                 )
             }
         }
@@ -644,26 +652,26 @@ fun LainnyaScreen(
             Column {
                 MenuRow(
                     Icons.Filled.People, Lang.t("Customer", "Customers"),
-                    "${data.liveCustomers.size} customer, riwayat dan sisa tagihan", onCustomer
+                    Lang.t("${data.liveCustomers.size} customer, riwayat dan sisa tagihan", "${data.liveCustomers.size} customers, history and outstanding balances"), onCustomer
                 )
                 Spacer(Modifier.height(10.dp))
                 if (data.settings.role == Role.OWNER) {
                     MenuRow(
                         Icons.Filled.BarChart, Lang.t("Laporan keuangan", "Financial reports"),
-                        "Pemasukan, sisa, ongkos, export Excel atau PDF", onLaporan
+                        Lang.t("Pemasukan, sisa, ongkos, export Excel atau PDF", "Income, balances, delivery fees, Excel or PDF export"), onLaporan
                     )
                     Spacer(Modifier.height(10.dp))
                 }
                 if (data.settings.role == Role.OWNER) {
                     MenuRow(
                         Icons.Filled.BarChart, Lang.t("Log aktivitas", "Activity log"),
-                        "${data.activity.size} catatan perubahan di HP ini", onAktivitas
+                        Lang.t("${data.activity.size} catatan perubahan di HP ini", "${data.activity.size} change records on this phone"), onAktivitas
                     )
                     Spacer(Modifier.height(10.dp))
                 }
                 MenuRow(
                     Icons.Filled.Settings, Lang.t("Pengaturan", "Settings"),
-                    "${data.settings.role.label} · Notifikasi · Sinkron",
+                    Lang.t("${data.settings.role.label} · Notifikasi · Sinkron", "${data.settings.role.label} · Notifications · Sync"),
                     onPengaturan
                 )
                 Spacer(Modifier.height(96.dp))
@@ -803,14 +811,18 @@ fun Onboarding(state: AppState) {
                     finish(legacy, Role.OWNER, session.email, google = true)
                 }
                 else -> {
-                    error = "Akun Google ${session.email} belum terhubung ke usaha. " +
-                        "Pilih Owner lama untuk memasukkan kode usaha lama, atau Sign up untuk usaha baru."
+                    error = Lang.t(
+                        "Akun Google ${session.email} belum terhubung ke usaha. " +
+                            "Pilih Owner lama untuk memasukkan kode usaha lama, atau Sign up untuk usaha baru.",
+                        "The Google account ${session.email} is not connected to a business yet. " +
+                            "Choose Existing owner to enter your old business code, or Sign up for a new business."
+                    )
                     screen = 6
                     busy = false
                 }
             }
         } catch (e: Exception) {
-            error = e.message ?: "Sign in Google gagal."
+            error = e.message ?: Lang.t("Sign in Google gagal.", "Google sign-in failed.")
             busy = false
         } finally {
             state.supabaseToken = ""
@@ -851,14 +863,18 @@ fun Onboarding(state: AppState) {
                         finish(legacy, Role.OWNER, session.email, google = true)
                     }
                     else -> {
-                        error = "Akun Google ${session.email} belum terhubung ke usaha. " +
-                            "Pilih Owner lama untuk memasukkan kode usaha lama, atau Sign up untuk usaha baru."
+                        error = Lang.t(
+                            "Akun Google ${session.email} belum terhubung ke usaha. " +
+                                "Pilih Owner lama untuk memasukkan kode usaha lama, atau Sign up untuk usaha baru.",
+                            "The Google account ${session.email} is not connected to a business yet. " +
+                                "Choose Existing owner to enter your old business code, or Sign up for a new business."
+                        )
                         screen = 6
                         busy = false
                     }
                 }
             } catch (e: Exception) {
-                error = "Sign in Google gagal: ${e.message}"
+                error = Lang.t("Sign in Google gagal: ${e.message}", "Google sign-in failed: ${e.message}")
                 busy = false
             }
         }
@@ -877,7 +893,7 @@ fun Onboarding(state: AppState) {
                 Spacer(Modifier.height(20.dp))
                 Text("SewaTrack", style = MaterialTheme.typography.headlineMedium)
                 Text(
-                    "Catat inventory, jadwal, customer, pengeluaran, dan uang persewaan dalam satu tempat.",
+                    Lang.t("Catat inventory, jadwal, customer, pengeluaran, dan uang persewaan dalam satu tempat.", "Track inventory, schedules, customers, expenses, and rental money in one place."),
                     style = MaterialTheme.typography.bodyLarge, color = Palette.Muted
                 )
                 Spacer(Modifier.height(28.dp))
@@ -885,17 +901,21 @@ fun Onboarding(state: AppState) {
                 if (shownRecovery.isNotBlank()) {
                     LedgerCard {
                         Column {
-                            Text("Simpan kode pemulihan ini", style = MaterialTheme.typography.titleLarge)
+                            Text(Lang.t("Simpan kode pemulihan ini", "Save this recovery code"), style = MaterialTheme.typography.titleLarge)
                             Spacer(Modifier.height(8.dp))
                             Text(
-                                "Kode ini satu satunya cara masuk lagi kalau password lupa. " +
-                                    "Screenshot atau catat di tempat aman, kode hanya ditampilkan sekali.",
+                                Lang.t(
+                                    "Kode ini satu satunya cara masuk lagi kalau password lupa. " +
+                                        "Screenshot atau catat di tempat aman, kode hanya ditampilkan sekali.",
+                                    "This code is the only way back in if you forget your password. " +
+                                        "Screenshot it or write it down somewhere safe. It is shown only once."
+                                ),
                                 style = MaterialTheme.typography.bodyMedium, color = Palette.Muted
                             )
                             Spacer(Modifier.height(16.dp))
                             Text(shownRecovery, style = MaterialTheme.typography.headlineSmall)
                             Spacer(Modifier.height(20.dp))
-                            PrimaryButton("Sudah saya simpan, masuk") {
+                            PrimaryButton(Lang.t("Sudah saya simpan, masuk", "I have saved it, continue")) {
                                 val account = pendingAccount
                                 shownRecovery = ""
                                 finish(account, pendingRole, pendingEmail)
@@ -946,31 +966,39 @@ fun Onboarding(state: AppState) {
                         }
                         PrimaryButton("Sign in", enabled = !busy) { screen = 1; error = "" }
                         Spacer(Modifier.height(12.dp))
-                        GhostButton("Sign up, buat akun usaha baru") { screen = 2; error = "" }
+                        GhostButton(Lang.t("Sign up, buat akun usaha baru", "Sign up, create a new business account")) { screen = 2; error = "" }
                         Spacer(Modifier.height(12.dp))
-                        GhostButton("Continue as guest, tanpa akun") { screen = 3; error = "" }
+                        GhostButton(Lang.t("Continue as guest, tanpa akun", "Continue as guest, no account")) { screen = 3; error = "" }
                         Spacer(Modifier.height(12.dp))
-                        GhostButton("Saya karyawan, punya kode undangan") { screen = 4; error = "" }
+                        GhostButton(Lang.t("Saya karyawan, punya kode undangan", "I am an employee with an invite code")) { screen = 4; error = "" }
                         Spacer(Modifier.height(12.dp))
-                        GhostButton("Owner lama, punya kode usaha lama") { screen = 6; error = "" }
+                        GhostButton(Lang.t("Owner lama, punya kode usaha lama", "Existing owner with an old business code")) { screen = 6; error = "" }
                         Spacer(Modifier.height(16.dp))
                         Text(
-                            "Sign in cukup email dan password, tidak perlu kode panjang. " +
-                                "Guest datanya hanya di HP ini dan bisa dibuatkan akun belakangan.",
+                            Lang.t(
+                                "Sign in cukup email dan password, tidak perlu kode panjang. " +
+                                    "Guest datanya hanya di HP ini dan bisa dibuatkan akun belakangan.",
+                                "Sign in with just your email and password, no long code needed. " +
+                                    "Guest data stays on this phone and can get an account later."
+                            ),
                             style = MaterialTheme.typography.bodyMedium, color = Palette.Muted
                         )
                         Spacer(Modifier.height(12.dp))
                         Text(
-                            "Dengan melanjutkan, kamu menyetujui Syarat Penggunaan dan " +
-                                "Kebijakan Privasi SewaTrack (tautan di Pengaturan, bagian Legal).",
+                            Lang.t(
+                                "Dengan melanjutkan, kamu menyetujui Syarat Penggunaan dan " +
+                                    "Kebijakan Privasi SewaTrack (tautan di Pengaturan, bagian Legal).",
+                                "By continuing, you agree to the SewaTrack Terms of Use and " +
+                                    "Privacy Policy (links in Settings, under Legal)."
+                            ),
                             style = MaterialTheme.typography.bodySmall, color = Palette.Muted
                         )
                     }
                     1 -> {
                         Text("Sign in", style = MaterialTheme.typography.titleLarge)
                         Spacer(Modifier.height(16.dp))
-                        TextFieldS("Nama kamu", memberName, { memberName = it },
-                            helper = "Nama yang tampil di struktur perusahaan")
+                        TextFieldS(Lang.t("Nama kamu", "Your name"), memberName, { memberName = it },
+                            helper = Lang.t("Nama yang tampil di struktur perusahaan", "The name shown in the company structure"))
                         Spacer(Modifier.height(14.dp))
                         TextFieldS("Email", email, { email = it }, keyboard = KeyboardType.Email)
                         Spacer(Modifier.height(14.dp))
@@ -978,7 +1006,7 @@ fun Onboarding(state: AppState) {
                             keyboard = KeyboardType.Password)
                         Spacer(Modifier.height(20.dp))
                         PrimaryButton(
-                            if (busy) "Masuk..." else "Sign in",
+                            if (busy) Lang.t("Masuk...", "Signing in...") else "Sign in",
                             enabled = !busy && memberName.isNotBlank() &&
                                 email.isNotBlank() && password.isNotBlank()
                         ) {
@@ -989,8 +1017,12 @@ fun Onboarding(state: AppState) {
                                         Supabase.signIn(email.trim(), password)
                                     }
                                     if (session.code.isBlank() || session.syncKey.isBlank()) {
-                                        error = "Akun ini belum terhubung ke usaha. " +
-                                            "Pilih Owner lama untuk memasukkan kode usaha lama sekali, lalu hubungkan."
+                                        error = Lang.t(
+                                            "Akun ini belum terhubung ke usaha. " +
+                                                "Pilih Owner lama untuk memasukkan kode usaha lama sekali, lalu hubungkan.",
+                                            "This account is not connected to a business yet. " +
+                                                "Choose Existing owner to enter your old business code once, then connect it."
+                                        )
                                         busy = false
                                     } else {
                                         finish(
@@ -1000,36 +1032,36 @@ fun Onboarding(state: AppState) {
                                         )
                                     }
                                 } catch (e: Exception) {
-                                    error = e.message ?: "Sign in gagal."
+                                    error = e.message ?: Lang.t("Sign in gagal.", "Sign in failed.")
                                     busy = false
                                 }
                             }
                         }
                         Spacer(Modifier.height(12.dp))
-                        GhostButton("Lupa password, pakai kode pemulihan") { screen = 5; error = "" }
+                        GhostButton(Lang.t("Lupa password, pakai kode pemulihan", "Forgot password, use a recovery code")) { screen = 5; error = "" }
                         Spacer(Modifier.height(12.dp))
-                        GhostButton("Kembali") { screen = 0; error = "" }
+                        GhostButton(Lang.t("Kembali", "Back")) { screen = 0; error = "" }
                     }
                     2 -> {
                         Text("Sign up", style = MaterialTheme.typography.titleLarge)
                         Spacer(Modifier.height(16.dp))
-                        TextFieldS("Nama usaha", businessName, { businessName = it })
+                        TextFieldS(Lang.t("Nama usaha", "Business name"), businessName, { businessName = it })
                         Spacer(Modifier.height(14.dp))
-                        TextFieldS("Nama kamu (Owner)", memberName, { memberName = it })
+                        TextFieldS(Lang.t("Nama kamu (Owner)", "Your name (Owner)"), memberName, { memberName = it })
                         Spacer(Modifier.height(14.dp))
                         TextFieldS("Email", email, { email = it }, keyboard = KeyboardType.Email)
                         Spacer(Modifier.height(14.dp))
                         TextFieldS("Password", password, { password = it },
-                            keyboard = KeyboardType.Password, helper = "Minimal 8 karakter")
+                            keyboard = KeyboardType.Password, helper = Lang.t("Minimal 8 karakter", "At least 8 characters"))
                         Spacer(Modifier.height(14.dp))
                         TextFieldS(
-                            "PIN owner", pin, { pin = it.filter { c -> c.isDigit() }.take(8) },
+                            Lang.t("PIN owner", "Owner PIN"), pin, { pin = it.filter { c -> c.isDigit() }.take(8) },
                             keyboard = KeyboardType.NumberPassword,
-                            helper = "Minimal 4 angka, untuk masuk Owner dari HP karyawan"
+                            helper = Lang.t("Minimal 4 angka, untuk masuk Owner dari HP karyawan", "At least 4 digits, to sign in as Owner from an employee phone")
                         )
                         Spacer(Modifier.height(20.dp))
                         PrimaryButton(
-                            if (busy) "Membuat akun..." else "Sign up dan buat usaha",
+                            if (busy) Lang.t("Membuat akun...", "Creating account...") else Lang.t("Sign up dan buat usaha", "Sign up and create business"),
                             enabled = !busy && businessName.isNotBlank() && memberName.isNotBlank() &&
                                 email.isNotBlank() && password.length >= 8 && pin.length >= 4
                         ) {
@@ -1040,7 +1072,7 @@ fun Onboarding(state: AppState) {
                                         val session = Supabase.signUp(email.trim(), password)
                                         if (session.accessToken.isBlank()) {
                                             throw IllegalStateException(
-                                                "Akun dibuat, cek email untuk konfirmasi lalu Sign in."
+                                                Lang.t("Akun dibuat, cek email untuk konfirmasi lalu Sign in.", "Account created. Check your email to confirm, then sign in.")
                                             )
                                         }
                                         val (code, key) = Sync.createWorkspace(businessName.trim())
@@ -1049,57 +1081,61 @@ fun Onboarding(state: AppState) {
                                     }
                                     finish(account, Role.OWNER, email, emailAccount = true)
                                 } catch (e: Exception) {
-                                    error = e.message ?: "Sign up gagal."
+                                    error = e.message ?: Lang.t("Sign up gagal.", "Sign up failed.")
                                     busy = false
                                 }
                             }
                         }
                         Spacer(Modifier.height(12.dp))
-                        GhostButton("Kembali") { screen = 0; error = "" }
+                        GhostButton(Lang.t("Kembali", "Back")) { screen = 0; error = "" }
                     }
                     3 -> {
                         Text("Continue as guest", style = MaterialTheme.typography.titleLarge)
                         Spacer(Modifier.height(8.dp))
                         Text(
-                            "Tanpa akun, data hanya tersimpan di HP ini. Nanti bisa dibuatkan " +
-                                "akun email di Pengaturan supaya bisa sign in dari HP lain.",
+                            Lang.t(
+                                "Tanpa akun, data hanya tersimpan di HP ini. Nanti bisa dibuatkan " +
+                                    "akun email di Pengaturan supaya bisa sign in dari HP lain.",
+                                "Without an account, data is stored only on this phone. You can create " +
+                                    "an email account later in Settings to sign in from another phone."
+                            ),
                             style = MaterialTheme.typography.bodyMedium, color = Palette.Muted
                         )
                         Spacer(Modifier.height(16.dp))
-                        TextFieldS("Nama usaha", businessName, { businessName = it })
+                        TextFieldS(Lang.t("Nama usaha", "Business name"), businessName, { businessName = it })
                         Spacer(Modifier.height(14.dp))
-                        TextFieldS("Nama kamu", memberName, { memberName = it })
+                        TextFieldS(Lang.t("Nama kamu", "Your name"), memberName, { memberName = it })
                         Spacer(Modifier.height(14.dp))
                         TextFieldS(
-                            "PIN owner", pin, { pin = it.filter { c -> c.isDigit() }.take(8) },
+                            Lang.t("PIN owner", "Owner PIN"), pin, { pin = it.filter { c -> c.isDigit() }.take(8) },
                             keyboard = KeyboardType.NumberPassword,
-                            helper = "Minimal 4 angka"
+                            helper = Lang.t("Minimal 4 angka", "At least 4 digits")
                         )
                         Spacer(Modifier.height(20.dp))
                         PrimaryButton(
-                            "Mulai sebagai guest",
+                            Lang.t("Mulai sebagai guest", "Start as guest"),
                             enabled = !busy && businessName.isNotBlank() &&
                                 memberName.isNotBlank() && pin.length >= 4
                         ) {
                             finish(null, Role.OWNER)
                         }
                         Spacer(Modifier.height(12.dp))
-                        GhostButton("Kembali") { screen = 0; error = "" }
+                        GhostButton(Lang.t("Kembali", "Back")) { screen = 0; error = "" }
                     }
                     4 -> {
-                        Text("Masuk sebagai karyawan", style = MaterialTheme.typography.titleLarge)
+                        Text(Lang.t("Masuk sebagai karyawan", "Join as an employee"), style = MaterialTheme.typography.titleLarge)
                         Spacer(Modifier.height(8.dp))
                         Text(
-                            "Minta kode undangan 8 karakter ke Owner, kode berlaku 24 jam dan sekali pakai.",
+                            Lang.t("Minta kode undangan 8 karakter ke Owner, kode berlaku 24 jam dan sekali pakai.", "Ask the owner for an 8-character invite code. It is valid for 24 hours and can be used once."),
                             style = MaterialTheme.typography.bodyMedium, color = Palette.Muted
                         )
                         Spacer(Modifier.height(16.dp))
-                        TextFieldS("Nama kamu", memberName, { memberName = it })
+                        TextFieldS(Lang.t("Nama kamu", "Your name"), memberName, { memberName = it })
                         Spacer(Modifier.height(14.dp))
-                        TextFieldS("Kode undangan", inviteText, { inviteText = it })
+                        TextFieldS(Lang.t("Kode undangan", "Invite code"), inviteText, { inviteText = it })
                         Spacer(Modifier.height(20.dp))
                         PrimaryButton(
-                            if (busy) "Menghubungkan..." else "Gabung sebagai karyawan",
+                            if (busy) Lang.t("Menghubungkan...", "Connecting...") else Lang.t("Gabung sebagai karyawan", "Join as an employee"),
                             enabled = !busy && memberName.isNotBlank() && inviteText.isNotBlank()
                         ) {
                             busy = true; error = ""
@@ -1117,30 +1153,34 @@ fun Onboarding(state: AppState) {
                                     }
                                     finish(joined, Role.EMPLOYEE)
                                 } catch (e: Exception) {
-                                    error = e.message ?: "Kode undangan tidak berlaku."
+                                    error = e.message ?: Lang.t("Kode undangan tidak berlaku.", "The invite code is not valid.")
                                     busy = false
                                 }
                             }
                         }
                         Spacer(Modifier.height(12.dp))
-                        GhostButton("Kembali") { screen = 0; error = "" }
+                        GhostButton(Lang.t("Kembali", "Back")) { screen = 0; error = "" }
                     }
                     6 -> {
-                        Text("Owner lama", style = MaterialTheme.typography.titleLarge)
+                        Text(Lang.t("Owner lama", "Existing owner"), style = MaterialTheme.typography.titleLarge)
                         Spacer(Modifier.height(8.dp))
                         Text(
-                            "Masukkan kode usaha lama sekali saja. Sesudah terhubung ke akun Google " +
-                                "atau email, login berikutnya tidak perlu kode ini lagi dan data lama tetap sinkron.",
+                            Lang.t(
+                                "Masukkan kode usaha lama sekali saja. Sesudah terhubung ke akun Google " +
+                                    "atau email, login berikutnya tidak perlu kode ini lagi dan data lama tetap sinkron.",
+                                "Enter your old business code just once. After connecting a Google " +
+                                    "or email account, future sign-ins will not need this code and your old data keeps syncing."
+                            ),
                             style = MaterialTheme.typography.bodyMedium, color = Palette.Muted
                         )
                         Spacer(Modifier.height(16.dp))
-                        TextFieldS("Nama kamu", memberName, { memberName = it })
+                        TextFieldS(Lang.t("Nama kamu", "Your name"), memberName, { memberName = it })
                         Spacer(Modifier.height(14.dp))
-                        TextFieldS("Kode usaha lama", inviteText, { inviteText = it },
-                            helper = "Format lama KODE:KUNCI")
+                        TextFieldS(Lang.t("Kode usaha lama", "Old business code"), inviteText, { inviteText = it },
+                            helper = Lang.t("Format lama KODE:KUNCI", "Old format CODE:KEY"))
                         Spacer(Modifier.height(20.dp))
                         PrimaryButton(
-                            if (busy) "Memeriksa kode..." else "Periksa kode lama",
+                            if (busy) Lang.t("Memeriksa kode...", "Checking code...") else Lang.t("Periksa kode lama", "Check old code"),
                             enabled = !busy && memberName.isNotBlank() && inviteText.contains(":")
                         ) {
                             busy = true; error = ""
@@ -1165,7 +1205,7 @@ fun Onboarding(state: AppState) {
                                     }
                                     busy = false
                                 } catch (e: Exception) {
-                                    error = e.message ?: "Kode lama tidak berlaku."
+                                    error = e.message ?: Lang.t("Kode lama tidak berlaku.", "The old code is not valid.")
                                     busy = false
                                 }
                             }
@@ -1173,38 +1213,42 @@ fun Onboarding(state: AppState) {
                         if (legacyAccount != null) {
                             Spacer(Modifier.height(16.dp))
                             Text(
-                                "Kode valid untuk usaha ${legacyAccount!!.businessName}. " +
-                                    "Hubungkan ke akun supaya login berikutnya gampang:",
+                                Lang.t(
+                                    "Kode valid untuk usaha ${legacyAccount!!.businessName}. " +
+                                        "Hubungkan ke akun supaya login berikutnya gampang:",
+                                    "Valid code for the business ${legacyAccount!!.businessName}. " +
+                                        "Connect it to an account so future sign-ins are easy:"
+                                ),
                                 style = MaterialTheme.typography.bodyMedium, color = Palette.Green
                             )
                             Spacer(Modifier.height(12.dp))
                             if (Supabase.configured) {
-                                PrimaryButton("Hubungkan dan sign in with Google") {
+                                PrimaryButton(Lang.t("Hubungkan dan sign in with Google", "Connect and sign in with Google")) {
                                     googleNative()
                                 }
                                 Spacer(Modifier.height(12.dp))
                             }
-                            GhostButton("Lanjut tanpa akun, pakai kode lama") {
+                            GhostButton(Lang.t("Lanjut tanpa akun, pakai kode lama", "Continue without an account, use the old code")) {
                                 finish(legacyAccount, Role.OWNER)
                             }
                         }
                         Spacer(Modifier.height(12.dp))
-                        GhostButton("Kembali") { screen = 0; error = "" }
+                        GhostButton(Lang.t("Kembali", "Back")) { screen = 0; error = "" }
                     }
                     else -> {
-                        Text("Pulihkan akun", style = MaterialTheme.typography.titleLarge)
+                        Text(Lang.t("Pulihkan akun", "Recover account"), style = MaterialTheme.typography.titleLarge)
                         Spacer(Modifier.height(16.dp))
-                        TextFieldS("Nama kamu", memberName, { memberName = it })
+                        TextFieldS(Lang.t("Nama kamu", "Your name"), memberName, { memberName = it })
                         Spacer(Modifier.height(14.dp))
                         TextFieldS("Email", email, { email = it }, keyboard = KeyboardType.Email)
                         Spacer(Modifier.height(14.dp))
-                        TextFieldS("Kode pemulihan", recoveryText, { recoveryText = it })
+                        TextFieldS(Lang.t("Kode pemulihan", "Recovery code"), recoveryText, { recoveryText = it })
                         Spacer(Modifier.height(14.dp))
-                        TextFieldS("Password baru", password, { password = it },
-                            keyboard = KeyboardType.Password, helper = "Minimal 8 karakter")
+                        TextFieldS(Lang.t("Password baru", "New password"), password, { password = it },
+                            keyboard = KeyboardType.Password, helper = Lang.t("Minimal 8 karakter", "At least 8 characters"))
                         Spacer(Modifier.height(20.dp))
                         PrimaryButton(
-                            if (busy) "Memulihkan..." else "Pulihkan dan sign in",
+                            if (busy) Lang.t("Memulihkan...", "Recovering...") else Lang.t("Pulihkan dan sign in", "Recover and sign in"),
                             enabled = !busy && memberName.isNotBlank() && email.isNotBlank() &&
                                 recoveryText.isNotBlank() && password.length >= 8
                         ) {
@@ -1216,13 +1260,13 @@ fun Onboarding(state: AppState) {
                                     }
                                     finish(account, Role.OWNER, email, account.recovery)
                                 } catch (e: Exception) {
-                                    error = e.message ?: "Pemulihan gagal."
+                                    error = e.message ?: Lang.t("Pemulihan gagal.", "Recovery failed.")
                                     busy = false
                                 }
                             }
                         }
                         Spacer(Modifier.height(12.dp))
-                        GhostButton("Kembali") { screen = 1; error = "" }
+                        GhostButton(Lang.t("Kembali", "Back")) { screen = 1; error = "" }
                     }
                 }
                 if (error.isNotBlank()) {
