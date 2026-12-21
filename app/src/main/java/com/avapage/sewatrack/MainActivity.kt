@@ -361,6 +361,8 @@ fun AppRoot(state: AppState) {
         floatingActionButton = {
             AnimatedVisibility(
                 visible = showChrome && route != Route.Pengeluaran &&
+                    route != Route.Lainnya && route != Route.Laporan &&
+                    route != Route.Pengaturan &&
                     !(route == Route.Barang && state.data.settings.role == Role.EMPLOYEE),
                 enter = scaleIn(tween(220)) + fadeIn(tween(220)),
                 exit = scaleOut(tween(160)) + fadeOut(tween(160))
@@ -615,7 +617,7 @@ fun LainnyaScreen(
                 }
                 MenuRow(
                     Icons.Filled.Settings, "Pengaturan",
-                    "Masuk sebagai ${data.settings.memberName.ifBlank { data.settings.role.label }} (${data.settings.role.label}), notifikasi, sinkron",
+                    "${data.settings.role.label} · Notifikasi · Sinkron",
                     onPengaturan
                 )
                 Spacer(Modifier.height(96.dp))

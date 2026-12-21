@@ -129,14 +129,11 @@ fun RentalRow(rental: Rental, stockWarning: Boolean = false, onDelete: (() -> Un
                 Text(rental.itemsSummary(), style = MaterialTheme.typography.bodyMedium, color = Palette.Ink)
                 if (stockWarning) {
                     Spacer(Modifier.height(4.dp))
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        StatusPill("⚠ Stok kurang", Palette.Red, Palette.RedSoft)
-                        Spacer(Modifier.width(8.dp))
-                        Text(
-                            "ditambahkan dengan peringatan, cek detail",
-                            style = MaterialTheme.typography.bodySmall, color = Palette.Red
-                        )
-                    }
+                    Text(
+                        "⚠ Stok kurang · ketuk untuk cek detail",
+                        style = MaterialTheme.typography.bodySmall, color = Palette.Red,
+                        maxLines = 1, softWrap = false
+                    )
                 }
                 Spacer(Modifier.height(3.dp))
                 Text(
@@ -220,7 +217,9 @@ fun HariIniScreen(
     val critical = data.liveItems.map { it to data.availableOn(it, today()) }
         .filter { it.second <= 1 }.sortedBy { it.second }
 
-    LazyColumn(Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
+    LazyColumn(
+            Modifier.fillMaxSize().padding(horizontal = 16.dp),
+            contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = 88.dp)) {
         item {
             Spacer(Modifier.height(14.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -359,7 +358,9 @@ fun JadwalScreen(state: AppState, onOpenRental: (String) -> Unit) {
             r.occupies(selected)
     }.distinctBy { it.id }.sortedBy { it.startMinute }
 
-    LazyColumn(Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
+    LazyColumn(
+            Modifier.fillMaxSize().padding(horizontal = 16.dp),
+            contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = 88.dp)) {
         item {
             TopBar("Jadwal dan stok", "Ketuk tanggal untuk lihat sisa barang")
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -435,7 +436,7 @@ fun JadwalScreen(state: AppState, onOpenRental: (String) -> Unit) {
                 Spacer(Modifier.height(5.dp))
             }
             Text(
-                "Titik biru: ada agenda keluar atau kembali. Merah muda: ada barang habis. Kuning: hari ini.",
+                "● agenda keluar atau kembali  ● barang habis  ◯ hari ini",
                 style = MaterialTheme.typography.bodySmall, color = Palette.Muted
             )
             SectionTitle("Sisa stok ${fmtDate(selected.toEpochDay())}")
@@ -522,7 +523,9 @@ fun SewaListScreen(state: AppState, onOpenRental: (String) -> Unit, onNewRental:
         matchFilter && matchQuery
     }.sortedWith(compareByDescending<Rental> { it.isOverdue() }.thenBy { it.startDay }.thenBy { it.startMinute }) }
 
-    LazyColumn(Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
+    LazyColumn(
+            Modifier.fillMaxSize().padding(horizontal = 16.dp),
+            contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = 88.dp)) {
         item {
             TopBar("Transaksi sewa", "${data.liveRentals.size} transaksi")
             TextFieldS("Cari customer, barang, kode, nomor WA", query, { query = it })
@@ -608,7 +611,9 @@ fun BarangScreen(state: AppState, onAddItem: () -> Unit, onEditItem: (String) ->
             query.isBlank() || it.name.contains(query, true) || it.category.contains(query, true)
         }
     }
-    LazyColumn(Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
+    LazyColumn(
+            Modifier.fillMaxSize().padding(horizontal = 16.dp),
+            contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = 88.dp)) {
         item {
             TopBar("Inventory barang", "${data.liveItems.size} jenis barang")
             TextFieldS("Cari barang atau kategori", query, { query = it })
@@ -666,7 +671,7 @@ fun BarangScreen(state: AppState, onAddItem: () -> Unit, onEditItem: (String) ->
                     }
                     Spacer(Modifier.width(10.dp))
                     StatusPill(
-                        if (item.isPaket) "bisa $availToday paket" else "sisa hari ini $availToday",
+                        if (item.isPaket) "bisa $availToday paket" else "sisa $availToday",
                         when { availToday <= 0 -> Palette.Red; availToday <= 2 -> Palette.Amber; else -> Palette.Green },
                         when { availToday <= 0 -> Palette.RedSoft; availToday <= 2 -> Palette.AmberSoft; else -> Palette.GreenSoft }
                     )
@@ -696,7 +701,9 @@ fun CustomerScreen(
             query.isBlank() || it.name.contains(query, true) || it.phone.contains(query)
         }
     }
-    LazyColumn(Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
+    LazyColumn(
+            Modifier.fillMaxSize().padding(horizontal = 16.dp),
+            contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = 88.dp)) {
         item {
             TopBar("Customer", "${data.liveCustomers.size} customer")
             TextFieldS("Cari nama atau nomor WA", query, { query = it })
@@ -793,7 +800,9 @@ fun PengeluaranScreen(state: AppState) {
         .mapValues { (_, list) -> list.sumOf { it.amount } }
         .entries.sortedByDescending { it.value }
 
-    LazyColumn(Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
+    LazyColumn(
+            Modifier.fillMaxSize().padding(horizontal = 16.dp),
+            contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = 88.dp)) {
         item {
             TopBar("Pengeluaran", "Tercatat terpisah, tersinkron ke laporan keuangan")
             ChoiceChips(listOf("7 hari", "Bulan ini", "Semua"), period) { period = it }
@@ -1035,7 +1044,9 @@ fun LaporanScreen(state: AppState, onOpenRental: (String) -> Unit) {
         }
     }
 
-    LazyColumn(Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
+    LazyColumn(
+            Modifier.fillMaxSize().padding(horizontal = 16.dp),
+            contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = 88.dp)) {
         item {
             TopBar("Laporan keuangan", "$label • ${fmtTimestamp(nowMs())}")
             ChoiceChips(listOf("7 hari", "Bulan ini", "Semua"), period) { period = it }

@@ -127,7 +127,8 @@ fun StatusPill(text: String, fg: Color, bg: Color) {
         Modifier.clip(RoundedCornerShape(50)).background(bg)
             .padding(horizontal = 8.dp, vertical = 3.dp)
     ) {
-        Text(text.uppercase(), style = MaterialTheme.typography.labelSmall, color = fg)
+        Text(text.uppercase(), style = MaterialTheme.typography.labelSmall, color = fg,
+            maxLines = 1, softWrap = false)
     }
 }
 

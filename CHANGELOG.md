@@ -2,6 +2,10 @@
 
 Every SewaTrack release, newest first. Release notes on GitHub mirror this file.
 
+## v1.15.1
+
+UI tightening from design review: pills never wrap mid-word, duplicate role label removed, calendar legend matches rendered states, lists get bottom padding so the FAB never covers content, stock warning is one clean line, FAB hidden on Lainnya, Laporan, and Pengaturan.
+
 ## v1.15.0
 
 Delta sync: server assigns a cursor, phones pull only records changed since their last sync instead of the whole workspace. Tombstones older than 90 days are pruned. Code-guessing endpoints are rate limited, permissive CORS removed, CI release signing fails fast when keys are missing.
