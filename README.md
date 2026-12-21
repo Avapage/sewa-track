@@ -2,6 +2,8 @@
 
 # SewaTrack
 
+![SewaTrack, the free open-source rental business app for Android](docs/social-preview.png)
+
 **The free, open-source rental business app for Android.**
 Inventory, packages, bookings, customers, payments, staff roles, push reminders,
 and company-grade financial reports. Offline first, multi-phone sync, no subscription.
