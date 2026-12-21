@@ -2,6 +2,10 @@
 
 Every SewaTrack release, newest first. Release notes on GitHub mirror this file.
 
+## v1.15.2
+
+Expense totals show exact rupiah, and expense delete moved from the list row into the edit dialog so scrolling cannot tap it by accident.
+
 ## v1.15.1
 
 UI tightening from design review: pills never wrap mid-word, duplicate role label removed, calendar legend matches rendered states, lists get bottom padding so the FAB never covers content, stock warning is one clean line, FAB hidden on Lainnya, Laporan, and Pengaturan.

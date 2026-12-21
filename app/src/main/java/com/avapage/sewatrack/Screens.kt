@@ -808,10 +808,10 @@ fun PengeluaranScreen(state: AppState) {
             ChoiceChips(listOf("7 hari", "Bulan ini", "Semua"), period) { period = it }
             Spacer(Modifier.height(14.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                StatTile("Total pengeluaran", fmtRpShort(total), "${expenses.size} catatan", Palette.Red, Modifier.weight(1f))
+                StatTile("Total pengeluaran", fmtRp(total), "${expenses.size} catatan", Palette.Red, Modifier.weight(1f))
                 StatTile(
                     "Hari ini",
-                    fmtRpShort(data.expensesBetween(t.toEpochDay(), t.toEpochDay()).sumOf { it.amount }),
+                    fmtRp(data.expensesBetween(t.toEpochDay(), t.toEpochDay()).sumOf { it.amount }),
                     fmtDate(t.toEpochDay()), Palette.Amber, Modifier.weight(1f)
                 )
             }
@@ -868,11 +868,6 @@ fun PengeluaranScreen(state: AppState) {
                         color = Palette.Red, fontFamily = Tabular,
                         textAlign = androidx.compose.ui.text.style.TextAlign.End
                     )
-                    if (isOwner) {
-                        IconButton(onClick = { deleteTarget = expense }) {
-                            Icon(Icons.Filled.Delete, contentDescription = "Hapus pengeluaran", tint = Palette.Red)
-                        }
-                    }
                 }
             }
             Spacer(Modifier.height(10.dp))
@@ -882,6 +877,9 @@ fun PengeluaranScreen(state: AppState) {
 
     if (adding || editing != null) {
         ExpenseDialog(
+            onDelete = if (editing != null) ({
+                deleteTarget = editing; editing = null
+            }) else null,
             initial = editing,
             onDismiss = { adding = false; editing = null },
             onSave = { raw ->
@@ -922,7 +920,7 @@ fun PengeluaranScreen(state: AppState) {
 }
 
 @Composable
-fun ExpenseDialog(initial: Expense?, onDismiss: () -> Unit, onSave: (Expense) -> Unit) {
+fun ExpenseDialog(onDelete: (() -> Unit)? = null,initial: Expense?, onDismiss: () -> Unit, onSave: (Expense) -> Unit) {
     var title by remember { mutableStateOf(initial?.title ?: "") }
     var categoryIndex by remember {
         mutableStateOf(EXPENSE_CATEGORIES.indexOf(initial?.category).coerceAtLeast(0))
@@ -957,7 +955,16 @@ fun ExpenseDialog(initial: Expense?, onDismiss: () -> Unit, onSave: (Expense) ->
                 }
             ) { Text("Simpan") }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Batal") } }
+        dismissButton = {
+            Row {
+                if (initial != null && onDelete != null) {
+                    TextButton(onClick = onDelete) {
+                        Text("Hapus", color = Palette.Red)
+                    }
+                }
+                TextButton(onClick = onDismiss) { Text("Batal") }
+            }
+        }
     )
 }
 
