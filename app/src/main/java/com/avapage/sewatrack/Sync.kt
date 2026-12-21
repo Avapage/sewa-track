@@ -167,6 +167,7 @@ object Sync {
                 .put("syncKey", settings.syncKey)
                 .put("memberId", settings.memberId)
                 .put("records", recordsOf(initial))
+                .put("since", settings.syncCursor)
         )
         val remote = res.optJSONArray("records") ?: JSONArray()
         var data = current()
@@ -237,7 +238,10 @@ object Sync {
         ) {
             data = data.copy(settings = data.settings.copy(role = ownMember.role))
         }
-        data = data.copy(settings = data.settings.copy(lastSyncAt = nowMs()))
+        data = data.copy(settings = data.settings.copy(
+            lastSyncAt = nowMs(),
+            syncCursor = maxOf(data.settings.syncCursor, res.optLong("cursor"))
+        ))
         return data to "Sinkron selesai. ${remote.length()} data diperiksa."
     }
 }

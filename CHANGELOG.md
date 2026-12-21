@@ -2,6 +2,10 @@
 
 Every SewaTrack release, newest first. Release notes on GitHub mirror this file.
 
+## v1.15.0
+
+Delta sync: server assigns a cursor, phones pull only records changed since their last sync instead of the whole workspace. Tombstones older than 90 days are pruned. Code-guessing endpoints are rate limited, permissive CORS removed, CI release signing fails fast when keys are missing.
+
 ## v1.14.3
 
 Employee token security hardening, tested live: member tokens cannot overwrite settings or owner PIN hash, promote themselves, demote the owner, delete items or rentals, or overwrite recovery email. Invite, rotate, and link-email are master-key only.

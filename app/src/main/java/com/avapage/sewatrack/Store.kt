@@ -34,7 +34,7 @@ object Json {
                 put("ongkosCompanyPercent", s.ongkosCompanyPercent)
         put("workspaceCode", s.workspaceCode)
         put("syncKey", s.syncKey)
-        put("lastSyncAt", s.lastSyncAt)
+        put("lastSyncAt", s.lastSyncAt); put("syncCursor", s.syncCursor)
         put("updatedAt", s.updatedAt)
     }
 
@@ -62,6 +62,7 @@ object Json {
         workspaceCode = o.optString("workspaceCode"),
         syncKey = o.optString("syncKey"),
         lastSyncAt = o.optLong("lastSyncAt"),
+            syncCursor = o.optLong("syncCursor"),
         updatedAt = o.optLong("updatedAt")
     )
 

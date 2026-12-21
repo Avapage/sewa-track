@@ -58,6 +58,7 @@ data class Settings(
     val workspaceCode: String = "",
     val syncKey: String = "",
     val lastSyncAt: Long = 0L,
+    val syncCursor: Long = 0L,
     val updatedAt: Long = 0L
 )
 

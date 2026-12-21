@@ -30,7 +30,9 @@ function ensureSchema(env) {
           "updated_at INTEGER NOT NULL, deleted INTEGER NOT NULL, " +
           "data TEXT NOT NULL, PRIMARY KEY (code, kind, id))"
       ),
-    ]).catch((err) => {
+    ]).then(() => env.DB.prepare(
+      "ALTER TABLE records ADD COLUMN server_at INTEGER NOT NULL DEFAULT 0"
+    ).run().catch(() => {})).catch((err) => {
       schemaReady = null; // allow retry on a later request
       throw err;
     });
@@ -283,9 +285,11 @@ async function sync(env, body) {
 
   if (incoming.length > 0) {
     const upsert = env.DB.prepare(
-      "INSERT INTO records (code, kind, id, updated_at, deleted, data) VALUES (?, ?, ?, ?, ?, ?) " +
+      "INSERT INTO records (code, kind, id, updated_at, deleted, data, server_at) " +
+        "VALUES (?, ?, ?, ?, ?, ?, ?) " +
         "ON CONFLICT (code, kind, id) DO UPDATE SET " +
-        "updated_at = excluded.updated_at, deleted = excluded.deleted, data = excluded.data " +
+        "updated_at = excluded.updated_at, deleted = excluded.deleted, " +
+        "data = excluded.data, server_at = excluded.server_at " +
         "WHERE excluded.updated_at > records.updated_at"
     );
     await env.DB.batch(
@@ -296,7 +300,8 @@ async function sync(env, body) {
           rec.id,
           rec.updatedAt,
           rec.deleted ? 1 : 0,
-          JSON.stringify(rec.data)
+          JSON.stringify(rec.data),
+          Date.now()
         )
       )
     );
@@ -321,9 +326,20 @@ async function sync(env, body) {
     }
   }
 
+  // Delta pull: clients send their cursor, only newer records return.
+  // One millisecond of overlap is harmless, merge is idempotent.
+  await env.DB.prepare(
+    "UPDATE records SET server_at = updated_at WHERE code = ? AND server_at = 0"
+  ).bind(workspace.code).run();
+  const since = typeof body.since === "number" && body.since > 0 ? body.since - 1 : 0;
+  // Prune tombstones older than 90 days so history cannot grow forever.
+  await env.DB.prepare(
+    "DELETE FROM records WHERE code = ? AND deleted = 1 AND server_at > 0 AND server_at < ?"
+  ).bind(workspace.code, Date.now() - 90 * 24 * 3600 * 1000).run();
   const { results } = await env.DB.prepare(
-    "SELECT kind, id, updated_at, deleted, data FROM records WHERE code = ?"
-  ).bind(workspace.code).all();
+    "SELECT kind, id, updated_at, deleted, data, server_at FROM records " +
+    "WHERE code = ? AND server_at > ?"
+  ).bind(workspace.code, since).all();
   const records = results.map((row) => ({
     kind: row.kind,
     id: row.id,
@@ -331,7 +347,7 @@ async function sync(env, body) {
     deleted: row.deleted === 1,
     data: JSON.parse(row.data),
   }));
-  return json({ records, serverTime: Date.now() });
+  return json({ records, serverTime: Date.now(), cursor: Date.now() });
 }
 
 // ---- In-app update distribution ----
