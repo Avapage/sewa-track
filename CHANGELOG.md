@@ -4,7 +4,7 @@ Every SewaTrack release, newest first. Release notes on GitHub mirror this file.
 
 ## v1.18.2
 
-Appendix ongkos and dibayar sub-lines no longer overlap: label and amount on separate small lines inside their columns.
+Appendix ongkos and dibayar sub-lines no longer overlap: label and amount on separate small lines inside their columns. Column widths rebalanced, customer dates on one line, method and status on their own lines.
 
 ## v1.18.1
 

@@ -620,7 +620,7 @@ object Export {
         canvas.drawLine(left, y, right, y, rulePaint); y += 20f
         // Fixed table columns that exactly fill the text width, Word style:
         // every cell wraps inside its own column, amounts right aligned.
-        val colWidths = listOf(86f, 84f, 137f, 80f, 80f)
+        val colWidths = listOf(82f, 96f, 129f, 80f, 80f)
         val colX = mutableListOf<Float>()
         var acc = left
         for (w in colWidths) { colX.add(acc); acc += w }
@@ -647,11 +647,9 @@ object Export {
         for (r in rentals) {
             val kodeLines = wrap(r.code, ink, colWidths[0] - cellPad * 2)
             val customerLines = wrap(r.customerName, ink, colWidths[1] - cellPad * 2) +
-                wrap(
-                    "${fmtDateShort(r.startDay)} sampai ${fmtDateShort(r.endDay)}",
-                    ink, colWidths[1] - cellPad * 2
-                ) +
-                wrap("${r.method.label} • ${r.status.label}", ink, colWidths[1] - cellPad * 2)
+                listOf("${fmtDateShort(r.startDay)} - ${fmtDateShort(r.endDay)}") +
+                listOf(r.method.label) +
+                listOf(r.status.label)
             val barangLines = wrap(r.itemsDetailSummary(), ink, colWidths[2] - cellPad * 2)
             val rowLines = maxOf(kodeLines.size, customerLines.size, barangLines.size, 3)
             val rowHeight = rowLines * lineHeight + 8f
