@@ -165,6 +165,7 @@ object Sync {
             JSONObject()
                 .put("code", settings.workspaceCode)
                 .put("syncKey", settings.syncKey)
+                .put("memberId", settings.memberId)
                 .put("records", recordsOf(initial))
         )
         val remote = res.optJSONArray("records") ?: JSONArray()

@@ -110,13 +110,13 @@ async function authenticate(env, code, syncKey) {
   ).bind(cleanCode).first();
   if (!row) return null;
   const hash = await sha256Hex(syncKey);
-  if (timingSafeEqual(hash, row.key_hash)) return row;
+  if (timingSafeEqual(hash, row.key_hash)) return { ...row, authKind: "master" };
   // Member tokens issued through short invite codes also authenticate.
   try {
     const token = await env.DB.prepare(
       "SELECT code FROM member_tokens WHERE code = ? AND token_hash = ? AND revoked = 0"
     ).bind(cleanCode, hash).first();
-    if (token) return row;
+    if (token) return { ...row, authKind: "member", tokenHash: hash };
   } catch (err) { /* table may not exist yet */ }
   return null;
 }
@@ -190,7 +190,76 @@ async function sync(env, body) {
     if (problem) return fail(400, problem);
   }
 
-  if (body.records.length > 0) {
+  // A member token is an employee phone, not the owner. It may operate
+  // rentals, customers and expenses, but it must never rewrite the shared
+  // settings (owner PIN hash lives there), the item catalogue, other
+  // members, or its own role and active flag. Unauthorized records are
+  // dropped, not rejected, because every client pushes its full local
+  // state on each sync and rejecting would break employee sync entirely.
+  let incoming = body.records;
+  if (workspace.authKind === "member") {
+    await ensureInviteTables(env);
+    const tokenRow = await env.DB.prepare(
+      "SELECT member_id FROM member_tokens WHERE code = ? AND token_hash = ? AND revoked = 0"
+    ).bind(workspace.code, workspace.tokenHash).first();
+    let boundId = tokenRow && tokenRow.member_id ? tokenRow.member_id : null;
+    const claimed = typeof body.memberId === "string" && body.memberId.length >= 1 &&
+      body.memberId.length <= 128 ? body.memberId : null;
+    const memberRow = async (id) => env.DB.prepare(
+      "SELECT deleted, data FROM records WHERE code = ? AND kind = 'member' AND id = ?"
+    ).bind(workspace.code, id).first();
+    if (!boundId && claimed) {
+      const existing = await memberRow(claimed);
+      let existingRole = null;
+      if (existing) {
+        try { existingRole = JSON.parse(existing.data).role; } catch { existingRole = null; }
+      }
+      // Never let a fresh employee token claim the owner member record.
+      if (!existing || existingRole !== "OWNER") {
+        await env.DB.prepare(
+          "UPDATE member_tokens SET member_id = ? WHERE code = ? AND token_hash = ?"
+        ).bind(claimed, workspace.code, workspace.tokenHash).run();
+        boundId = claimed;
+      }
+    }
+    let boundExisting = null;
+    if (boundId) {
+      const row = await memberRow(boundId);
+      if (row) {
+        let data = {};
+        try { data = JSON.parse(row.data); } catch { data = {}; }
+        boundExisting = { deleted: row.deleted === 1, data };
+      }
+    }
+    const promotedOwner = !!(boundExisting && !boundExisting.deleted &&
+      boundExisting.data.role === "OWNER" && boundExisting.data.active !== false);
+    incoming = [];
+    for (const rec of body.records) {
+      if ((rec.kind === "settings" || rec.kind === "item") && !promotedOwner) continue;
+      if (rec.kind === "rental" && rec.deleted && !promotedOwner) continue;
+      if (rec.kind === "member") {
+        if (!boundId || rec.id !== boundId) continue;
+        // Role, active and deleted are owner-controlled. The employee
+        // phone may refresh its own name, phone and last seen only.
+        const keepDeleted = boundExisting ? boundExisting.deleted : false;
+        incoming.push({
+          ...rec,
+          deleted: keepDeleted,
+          data: {
+            ...rec.data,
+            id: boundId,
+            role: boundExisting && boundExisting.data.role ? boundExisting.data.role : "EMPLOYEE",
+            active: boundExisting ? boundExisting.data.active !== false : true,
+            deleted: keepDeleted,
+          },
+        });
+        continue;
+      }
+      incoming.push(rec);
+    }
+  }
+
+  if (incoming.length > 0) {
     const upsert = env.DB.prepare(
       "INSERT INTO records (code, kind, id, updated_at, deleted, data) VALUES (?, ?, ?, ?, ?, ?) " +
         "ON CONFLICT (code, kind, id) DO UPDATE SET " +
@@ -198,7 +267,7 @@ async function sync(env, body) {
         "WHERE excluded.updated_at > records.updated_at"
     );
     await env.DB.batch(
-      body.records.map((rec) =>
+      incoming.map((rec) =>
         upsert.bind(
           workspace.code,
           rec.kind,
@@ -211,7 +280,7 @@ async function sync(env, body) {
     );
 
     // Keep the workspace display name in step with the newest settings record.
-    if (body.records.some((r) => r.kind === "settings")) {
+    if (incoming.some((r) => r.kind === "settings")) {
       const settings = await env.DB.prepare(
         "SELECT data FROM records WHERE code = ? AND kind = 'settings' " +
           "ORDER BY updated_at DESC LIMIT 1"
@@ -301,6 +370,9 @@ async function ensureInviteTables(env) {
   await env.DB.prepare(
     "CREATE TABLE IF NOT EXISTS member_tokens (token_hash TEXT PRIMARY KEY, code TEXT, created_at INTEGER, revoked INTEGER DEFAULT 0)"
   ).run();
+  try {
+    await env.DB.prepare("ALTER TABLE member_tokens ADD COLUMN member_id TEXT").run();
+  } catch (err) { /* column already exists */ }
 }
 
 async function createInvite(env, body) {
@@ -451,7 +523,9 @@ async function signin(env, body) {
 
 // Link an existing workspace (phone already authenticated) to an email.
 async function linkEmail(env, body) {
-  const workspace = await authenticate(env, body.code, body.syncKey);
+  // Master key only: a member token must not overwrite the email account
+  // that recovers the workspace, or downgrade it to an employee token.
+  const workspace = await authenticateMaster(env, body.code, body.syncKey);
   if (!workspace) return fail(401, "invalid code or syncKey");
   const email = validEmail(body.email) ? body.email.trim().toLowerCase() : "";
   const password = typeof body.password === "string" ? body.password : "";
