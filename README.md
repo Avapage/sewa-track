@@ -14,6 +14,14 @@ and company-grade financial reports. Offline first, multi-phone sync, no subscri
 [![Kotlin](https://img.shields.io/badge/Kotlin-Jetpack%20Compose-7F52FF?logo=kotlin&logoColor=white)](#tech-stack)
 [![License](https://img.shields.io/github/license/Avapage/sewa-track?color=1D4E89)](LICENSE)
 [![Stars](https://img.shields.io/github/stars/Avapage/sewa-track?style=social)](https://github.com/Avapage/sewa-track/stargazers)
+[![Forks](https://img.shields.io/github/forks/Avapage/sewa-track?style=social)](https://github.com/Avapage/sewa-track/forks)
+[![Last commit](https://img.shields.io/github/last-commit/Avapage/sewa-track?color=0E5B45)](https://github.com/Avapage/sewa-track/commits/main)
+[![Issues](https://img.shields.io/github/issues/Avapage/sewa-track?color=B96A00)](https://github.com/Avapage/sewa-track/issues)
+[![Repo size](https://img.shields.io/github/repo-size/Avapage/sewa-track?color=1D4E89)](https://github.com/Avapage/sewa-track)
+[![Cloudflare Workers](https://img.shields.io/badge/Cloudflare-Workers%20%2B%20D1-F38020?logo=cloudflare&logoColor=white)](#tech-stack)
+[![Supabase](https://img.shields.io/badge/Supabase-Auth-3FCF8E?logo=supabase&logoColor=white)](#tech-stack)
+[![Offline first](https://img.shields.io/badge/Offline-first-0E5B45)](#why-sewatrack)
+[![No subscription](https://img.shields.io/badge/No-subscription-B96A00)](#why-sewatrack)
 
 **[Download the APK](https://github.com/Avapage/sewa-track/releases/latest)** ·
 [Report a bug](https://github.com/Avapage/sewa-track/issues/new/choose) ·
