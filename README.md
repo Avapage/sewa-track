@@ -85,6 +85,27 @@ cd sewa-track
 ./gradlew :app:testReleaseUnitTest :app:assembleRelease
 ```
 
+## FAQ
+
+**Is there a free rental management app for Android?**
+Yes. SewaTrack is a free, open-source rental software for small businesses:
+equipment rental, party rental, tool rental, camera rental, tent rental, and
+vehicle rental, with inventory tracking, booking calendar, customer records,
+down payments, deposits, delivery fees, staff roles, and financial reports.
+
+**Does it work offline?**
+Yes. SewaTrack is offline first. Bookings, stock, and payments work without
+internet, then sync across your team's phones automatically.
+
+**Is it an alternative to paid rental booking software?**
+For daily rental businesses that need booking, inventory, and reports without a
+subscription, yes. It exports formal PDF and Excel financial reports.
+
+**Aplikasi sewa gratis untuk usaha rental?**
+SewaTrack adalah aplikasi manajemen sewa gratis dan open source untuk usaha
+rental Indonesia: stok barang, paket sewa, booking, pelanggan, DP, deposit,
+ongkos antar, karyawan, dan laporan keuangan PDF dan Excel.
+
 ## Contributing
 
 Issues, ideas, and pull requests are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md).
