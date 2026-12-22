@@ -45,6 +45,9 @@ function json(body, status = 200) {
     status,
     headers: {
       "Content-Type": "application/json",
+      "X-Content-Type-Options": "nosniff",
+      "Referrer-Policy": "no-referrer",
+      "Cache-Control": "no-store",
     },
   });
 }
@@ -220,7 +223,10 @@ async function sync(env, body) {
   // members, or its own role and active flag. Unauthorized records are
   // dropped, not rejected, because every client pushes its full local
   // state on each sync and rejecting would break employee sync entirely.
-  let incoming = body.records;
+  let incoming = body.records.map((rec) => ({
+    ...rec,
+    updatedAt: Math.min(rec.updatedAt, Date.now() + 5 * 60 * 1000),
+  }));
   if (workspace.authKind === "member") {
     await ensureInviteTables(env);
     const tokenRow = await env.DB.prepare(
@@ -257,9 +263,14 @@ async function sync(env, body) {
     }
     const promotedOwner = !!(boundExisting && !boundExisting.deleted &&
       boundExisting.data.role === "OWNER" && boundExisting.data.active !== false);
+    if (boundExisting && (boundExisting.deleted || boundExisting.data.active === false)) {
+      return fail(403, "member deactivated");
+    }
+    workspace.promotedOwner = promotedOwner;
     incoming = [];
     for (const rec of body.records) {
-      if ((rec.kind === "settings" || rec.kind === "item") && !promotedOwner) continue;
+      if ((rec.kind === "settings" || rec.kind === "item" || rec.kind === "activity") && !promotedOwner) continue;
+      if ((rec.kind === "customer" || rec.kind === "expense") && rec.deleted && !promotedOwner) continue;
       if (rec.kind === "rental" && rec.deleted && !promotedOwner) continue;
       if (rec.kind === "member") {
         if (!boundId || rec.id !== boundId) continue;
@@ -340,13 +351,22 @@ async function sync(env, body) {
     "SELECT kind, id, updated_at, deleted, data, server_at FROM records " +
     "WHERE code = ? AND server_at > ?"
   ).bind(workspace.code, since).all();
-  const records = results.map((row) => ({
+  const visible = workspace.authKind === "member" && !workspace.promotedOwner
+    ? results.filter((row) => row.kind !== "activity")
+    : results;
+  const records = visible.map((row) => {
+    const data = JSON.parse(row.data);
+    if (workspace.authKind === "member" && !workspace.promotedOwner && row.kind === "settings") {
+      delete data.ownerPinHash;
+    }
+    return {
     kind: row.kind,
     id: row.id,
     updatedAt: row.updated_at,
-    deleted: row.deleted === 1,
-    data: JSON.parse(row.data),
-  }));
+      deleted: row.deleted === 1,
+      data,
+    };
+  });
   return json({ records, serverTime: Date.now(), cursor: Date.now() });
 }
 
@@ -385,6 +405,10 @@ async function appPublish(request, env, url) {
   const notes = (url.searchParams.get("notes") || "").slice(0, 500);
   if (!Number.isInteger(versionCode) || versionCode < 1 || !versionName) {
     return fail(400, "versionCode and versionName are required");
+  }
+  const current = await env.APP_KV.get("app:latest", "json");
+  if (current && versionCode < current.versionCode) {
+    return fail(409, "version rollback refused");
   }
   const apk = await request.arrayBuffer();
   if (apk.byteLength < 100000 || apk.byteLength > 30 * 1024 * 1024) {
@@ -434,7 +458,7 @@ async function createInvite(env, body) {
   ).run();
   await env.DB.prepare(
     "INSERT INTO invite_tokens (invite_hash, token) VALUES (?, ?)"
-  ).bind(await sha256Hex(invite), token).run();
+  ).bind(await sha256Hex(invite), await encryptWith(invite, token)).run();
   return json({ ok: true, invite, expiresInHours: 24 });
 }
 
@@ -453,13 +477,18 @@ async function joinInvite(env, body) {
     "SELECT token FROM invite_tokens WHERE invite_hash = ?"
   ).bind(inviteHash).first();
   if (!tokenRow) return fail(401, "invite expired or already used");
-  await env.DB.prepare("UPDATE invites SET used = 1 WHERE invite_hash = ?").bind(inviteHash).run();
+  const claim = await env.DB.prepare(
+    "UPDATE invites SET used = 1 WHERE invite_hash = ? AND used = 0 AND expires_at > ?"
+  ).bind(inviteHash, Date.now()).run();
+  if (!claim.meta || claim.meta.changes !== 1) {
+    return fail(401, "invite expired or already used");
+  }
   await env.DB.prepare("DELETE FROM invite_tokens WHERE invite_hash = ?").bind(inviteHash).run();
   const workspace = await env.DB.prepare(
     "SELECT business_name FROM workspaces WHERE code = ?"
   ).bind(row.code).first();
   return json({
-    ok: true, code: row.code, syncKey: tokenRow.token,
+    ok: true, code: row.code, syncKey: tokenRow.token.includes(".") ? await decryptWith(invite, tokenRow.token) : tokenRow.token,
     businessName: workspace ? workspace.business_name : ""
   });
 }
@@ -593,7 +622,10 @@ async function deleteWorkspace(env, body) {
   const workspace = await authenticateMaster(env, body.code, body.syncKey);
   if (!workspace) return fail(401, "invalid code or syncKey");
   if (body.confirm !== "HAPUS") return fail(400, "confirm must be HAPUS");
-  for (const table of ["records", "member_tokens", "invites", "users"]) {
+  await env.DB.prepare(
+    "DELETE FROM invite_tokens WHERE invite_hash IN (SELECT invite_hash FROM invites WHERE code = ?)"
+  ).bind(workspace.code).run().catch(() => {});
+  for (const table of ["records", "member_tokens", "invites", "users", "wa_jobs"]) {
     await env.DB.prepare(`DELETE FROM ${table} WHERE code = ?`)
       .bind(workspace.code).run().catch(() => {});
   }
@@ -639,6 +671,11 @@ async function rotate(env, body) {
   const syncKey = randomSyncKey();
   await env.DB.prepare("UPDATE workspaces SET key_hash = ? WHERE code = ?")
     .bind(await sha256Hex(syncKey), workspace.code).run();
+  await ensureInviteTables(env);
+  await env.DB.prepare("UPDATE member_tokens SET revoked = 1 WHERE code = ?")
+    .bind(workspace.code).run().catch(() => {});
+  await env.DB.prepare("UPDATE invites SET used = 1 WHERE code = ?")
+    .bind(workspace.code).run().catch(() => {});
   return json({ ok: true, syncKey });
 }
 
@@ -687,7 +724,13 @@ if (handoff && token) {
 }
 </script></body></html>`;
         return new Response(html, {
-          headers: { "Content-Type": "text/html; charset=utf-8" }
+          headers: {
+            "Content-Type": "text/html; charset=utf-8",
+            "X-Content-Type-Options": "nosniff",
+            "Referrer-Policy": "no-referrer",
+            "Cache-Control": "no-store",
+            "Content-Security-Policy": "default-src 'none'; script-src 'unsafe-inline'",
+          }
         });
       }
       if (url.pathname === "/auth-handoff") {
@@ -697,24 +740,25 @@ if (handoff && token) {
         if (request.method === "POST") {
           const body = await request.json().catch(() => ({}));
           if (typeof body.handoff !== "string" || typeof body.token !== "string" ||
-              body.handoff.length < 8 || body.handoff.length > 64) {
+              body.handoff.length < 32 || body.handoff.length > 128 || body.token.length > 8192) {
             return fail(400, "invalid handoff");
           }
           await env.DB.prepare(
             "INSERT INTO auth_handoffs (id, token, created_at) VALUES (?, ?, ?) " +
-            "ON CONFLICT(id) DO UPDATE SET token = excluded.token, created_at = excluded.created_at"
-          ).bind(body.handoff, body.token, Date.now()).run();
+            "ON CONFLICT(id) DO NOTHING"
+          ).bind(await sha256Hex(body.handoff), body.token, Date.now()).run();
           return json({ ok: true });
         }
         if (request.method === "GET") {
           const id = url.searchParams.get("id") || "";
           const row = await env.DB.prepare(
             "SELECT token, created_at FROM auth_handoffs WHERE id = ?"
-          ).bind(id).first();
+          ).bind(await sha256Hex(id)).first();
           if (!row || Date.now() - row.created_at > 10 * 60 * 1000) {
             return json({ ok: true, token: "" });
           }
-          await env.DB.prepare("DELETE FROM auth_handoffs WHERE id = ?").bind(id).run();
+          await env.DB.prepare("DELETE FROM auth_handoffs WHERE id = ?")
+            .bind(await sha256Hex(id)).run();
           return json({ ok: true, token: row.token });
         }
       }

@@ -1522,14 +1522,30 @@ fun SettingsScreen(state: AppState, onBack: (() -> Unit)? = null) {
     ) { uri ->
         if (uri != null) {
             try {
-                val text = context.contentResolver.openInputStream(uri)?.bufferedReader()?.readText()
-                    ?: throw IllegalStateException(Lang.t("File kosong", "Empty file"))
+                val text = context.contentResolver.openInputStream(uri)?.bufferedReader()?.use {
+                    val sb = StringBuilder()
+                    val buf = CharArray(8192)
+                    while (true) {
+                        val n = it.read(buf)
+                        if (n < 0) break
+                        sb.append(buf, 0, n)
+                        if (sb.length > 20_000_000) throw IllegalStateException(
+                            Lang.t("File backup terlalu besar", "Backup file is too large")
+                        )
+                    }
+                    sb.toString()
+                } ?: throw IllegalStateException(Lang.t("File kosong", "Empty file"))
                 val restored = Json.dataFromJson(JSONObject(text))
                 // Keep this phone's sync credentials if the backup has none.
                 val merged = restored.copy(
                     settings = restored.settings.copy(
-                        workspaceCode = restored.settings.workspaceCode.ifBlank { data.settings.workspaceCode },
-                        syncKey = restored.settings.syncKey.ifBlank { data.settings.syncKey },
+                        workspaceCode = data.settings.workspaceCode,
+                        syncKey = data.settings.syncKey,
+                        ownerPinHash = data.settings.ownerPinHash,
+                        googleConnected = data.settings.googleConnected,
+                        emailConnected = data.settings.emailConnected,
+                        emailVerified = data.settings.emailVerified,
+                        accountEmail = data.settings.accountEmail,
                         // Identity of this phone never comes from a backup file.
                         memberName = data.settings.memberName,
                         memberId = data.settings.memberId,
@@ -2532,7 +2548,8 @@ fun SettingsScreen(state: AppState, onBack: (() -> Unit)? = null) {
                                     d.copy(settings = d.settings.copy(
                                         accountEmail = "", workspaceCode = "", syncKey = "",
                                         googleConnected = false, emailConnected = false,
-                                        emailVerified = false, ownerUnlockedAt = 0L
+                                        emailVerified = false, ownerUnlockedAt = 0L,
+                                        role = Role.EMPLOYEE, ownerPinHash = ""
                                     ))
                                 }
                                 message = Lang.t("Sudah sign out. Data lokal tetap ada sebagai guest.", "Signed out. Local data stays as a guest.")

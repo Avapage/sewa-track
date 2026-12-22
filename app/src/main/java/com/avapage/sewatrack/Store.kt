@@ -52,7 +52,7 @@ object Json {
         pendingGoogleHandoff = o.optString("pendingGoogleHandoff"),
         pendingPkceVerifier = o.optString("pendingPkceVerifier"),
         memberId = o.optString("memberId"),
-        role = runCatching { Role.valueOf(o.optString("role", "OWNER")) }.getOrDefault(Role.OWNER),
+        role = runCatching { Role.valueOf(o.optString("role", "EMPLOYEE")) }.getOrDefault(Role.EMPLOYEE),
         ownerPinHash = o.optString("ownerPinHash"),
         pinFailCount = o.optInt("pinFailCount"),
         pinLockedUntil = o.optLong("pinLockedUntil"),
@@ -285,7 +285,10 @@ class AppState(private val context: Context) {
     @Volatile private var syncQueued = false
 
     private fun load(): AppData = try {
-        if (file.exists()) Json.dataFromJson(JSONObject(file.readText())) else AppData()
+        if (file.exists()) {
+            val raw = file.readText()
+            Json.dataFromJson(JSONObject(Crypto.decrypt(raw) ?: raw))
+        } else AppData()
     } catch (e: Exception) {
         // Quarantine corrupt data instead of overwriting it on next persist.
         try {
@@ -420,9 +423,9 @@ class AppState(private val context: Context) {
             try {
                 val tmp = File(context.filesDir,
                     "sewatrack-data-${Thread.currentThread().id}.tmp")
-                tmp.writeText(Json.dataToJson(snapshot).toString())
+                tmp.writeText(Crypto.encrypt(Json.dataToJson(snapshot).toString()))
                 if (!tmp.renameTo(file)) {
-                    file.writeText(Json.dataToJson(snapshot).toString())
+                    file.writeText(Crypto.encrypt(Json.dataToJson(snapshot).toString()))
                     tmp.delete()
                 }
             } catch (e: Exception) {

@@ -2,6 +2,10 @@
 
 Every SewaTrack release, newest first. Release notes on GitHub mirror this file.
 
+## v1.27.0
+
+Security batch 2 and 3: local data encrypted at rest with an Android Keystore AES-GCM key, plaintext installs migrate on next save. Restore keeps this phone credentials, PIN, and connection flags, backup size capped. Sign out resets role and clears PIN hash. Unknown role defaults to employee. Server: employee pull redacts owner PIN hash and hides activity, deactivated members rejected, timestamps clamped, invite tokens encrypted and claimed atomically, key rotation revokes employee tokens and invites, workspace deletion complete, handoff hardened, publish rollback refused, security headers.
+
 ## v1.26.2
 
 Security batch 1: password and PIN fields masked, Android backup disabled, FileProvider narrowed to cache exports, Excel formula injection guard, update download requires checksum and exact size with sanitized filename, dial number sanitized, notifications private on lock screen.
