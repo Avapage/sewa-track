@@ -2,6 +2,10 @@
 
 Every SewaTrack release, newest first. Release notes on GitHub mirror this file.
 
+## v1.27.1
+
+Security batch 4 and 5: server password authentication by decryption with PBKDF2 600k versioned ciphertext and legacy re-encryption, wider rate limits. Client refuses implicit-flow deep link tokens, logo decode bounds checked, owner PIN hash upgraded to 210k iterations on unlock.
+
 ## v1.27.0
 
 Security batch 2 and 3: local data encrypted at rest with an Android Keystore AES-GCM key, plaintext installs migrate on next save. Restore keeps this phone credentials, PIN, and connection flags, backup size capped. Sign out resets role and clears PIN hash. Unknown role defaults to employee. Server: employee pull redacts owner PIN hash and hides activity, deactivated members rejected, timestamps clamped, invite tokens encrypted and claimed atomically, key rotation revokes employee tokens and invites, workspace deletion complete, handoff hardened, publish rollback refused, security headers.

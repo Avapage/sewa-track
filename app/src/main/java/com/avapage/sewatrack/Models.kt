@@ -499,7 +499,7 @@ private fun pbkdf2(pin: String, salt: ByteArray, iterations: Int): ByteArray {
 fun hashPin(pin: String): String {
     val salt = ByteArray(16)
     java.security.SecureRandom().nextBytes(salt)
-    val iterations = 60_000
+    val iterations = 210_000
     val hash = pbkdf2(pin, salt, iterations)
     fun hex(bytes: ByteArray) = bytes.joinToString("") { "%02x".format(it) }
     return "pbkdf2\$$iterations\$${hex(salt)}\$${hex(hash)}"

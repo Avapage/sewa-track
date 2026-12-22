@@ -125,12 +125,7 @@ class MainActivity : ComponentActivity() {
             state.supabaseCode = code
             return
         }
-        val fragment = data.fragment ?: data.query ?: return
-        val token = fragment.split("&")
-            .firstOrNull { it.startsWith("access_token=") }
-            ?.substringAfter("access_token=")
-            ?.let { java.net.URLDecoder.decode(it, "UTF-8") }
-        if (!token.isNullOrBlank()) state.supabaseToken = token
+        // Implicit-flow tokens are refused: PKCE code exchange only.
     }
 
     private val notificationPermission =

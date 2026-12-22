@@ -1568,8 +1568,19 @@ fun SettingsScreen(state: AppState, onBack: (() -> Unit)? = null) {
     ) { uri ->
         if (uri != null) {
             try {
+                val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                context.contentResolver.openInputStream(uri)?.use {
+                    BitmapFactory.decodeStream(it, null, bounds)
+                }
+                if (bounds.outWidth <= 0 || bounds.outHeight <= 0 ||
+                    bounds.outWidth > 8000 || bounds.outHeight > 8000
+                ) throw IllegalStateException("bad image")
+                var sample = 1
+                while (maxOf(bounds.outWidth, bounds.outHeight) / sample > 1024) sample *= 2
                 val bmp = context.contentResolver.openInputStream(uri)?.use {
-                    BitmapFactory.decodeStream(it)
+                    BitmapFactory.decodeStream(
+                        it, null, BitmapFactory.Options().apply { inSampleSize = sample }
+                    )
                 } ?: throw IllegalStateException("bad image")
                 val scale = 256f / maxOf(bmp.width, bmp.height).toFloat()
                 val small = if (scale < 1f) Bitmap.createScaledBitmap(
@@ -2585,7 +2596,9 @@ fun SettingsScreen(state: AppState, onBack: (() -> Unit)? = null) {
                                         state.update { d ->
                                             d.copy(settings = d.settings.copy(
                                                 role = Role.OWNER, pinFailCount = 0,
-                                                pinLockedUntil = 0L, ownerUnlockedAt = nowMs()
+                                                pinLockedUntil = 0L, ownerUnlockedAt = nowMs(),
+                                                ownerPinHash = if (d.settings.ownerPinHash.startsWith("pbkdf2$210000$"))
+                                                    d.settings.ownerPinHash else hashPin(pinInput)
                                             ))
                                         }
                                         state.ensureMember()

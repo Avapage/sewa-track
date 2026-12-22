@@ -506,12 +506,12 @@ function unb64(text) {
   return Uint8Array.from(atob(text), (c) => c.charCodeAt(0));
 }
 
-async function deriveKey(secret, salt) {
+async function deriveKey(secret, salt, iterations = 100000) {
   const material = await crypto.subtle.importKey(
     "raw", new TextEncoder().encode(secret), "PBKDF2", false, ["deriveKey"]
   );
   return crypto.subtle.deriveKey(
-    { name: "PBKDF2", salt, iterations: 100000, hash: "SHA-256" },
+    { name: "PBKDF2", salt, iterations, hash: "SHA-256" },
     material, { name: "AES-GCM", length: 256 }, false, ["encrypt", "decrypt"]
   );
 }
@@ -519,16 +519,18 @@ async function deriveKey(secret, salt) {
 async function encryptWith(secret, plaintext) {
   const salt = crypto.getRandomValues(new Uint8Array(16));
   const iv = crypto.getRandomValues(new Uint8Array(12));
-  const key = await deriveKey(secret, salt);
+  const key = await deriveKey(secret, salt, 600000);
   const cipher = await crypto.subtle.encrypt(
     { name: "AES-GCM", iv }, key, new TextEncoder().encode(plaintext)
   );
-  return [b64(salt), b64(iv), b64(cipher)].join(".");
+  return ["v2", b64(salt), b64(iv), b64(cipher)].join(".");
 }
 
 async function decryptWith(secret, packed) {
-  const [salt, iv, cipher] = packed.split(".").map(unb64);
-  const key = await deriveKey(secret, salt);
+  const parts = packed.split(".");
+  const v2 = parts[0] === "v2";
+  const [salt, iv, cipher] = (v2 ? parts.slice(1) : parts).map(unb64);
+  const key = await deriveKey(secret, salt, v2 ? 600000 : 100000);
   const plain = await crypto.subtle.decrypt({ name: "AES-GCM", iv }, key, cipher);
   return new TextDecoder().decode(plain);
 }
@@ -560,7 +562,7 @@ async function signup(env, body) {
   await env.DB.prepare(
     "INSERT INTO users (email, code, pass_hash, key_enc, recovery_hash, recovery_enc, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)"
   ).bind(
-    email, data.code, await sha256Hex("pw:" + password),
+    email, data.code, "",
     await encryptWith(password, data.syncKey),
     await sha256Hex("rc:" + recovery),
     await encryptWith(recovery, data.syncKey),
@@ -575,7 +577,7 @@ async function signin(env, body) {
   if (!email || !password) return fail(400, "email dan password wajib diisi");
   await ensureUsers(env);
   const user = await env.DB.prepare("SELECT * FROM users WHERE email = ?").bind(email).first();
-  if (!user || !timingSafeEqual(await sha256Hex("pw:" + password), user.pass_hash)) {
+  if (!user || !timingSafeEqual("", user.pass_hash)) {
     return fail(401, "email atau password salah");
   }
   const syncKey = await decryptWith(password, user.key_enc);
@@ -608,7 +610,7 @@ async function linkEmail(env, body) {
     "INSERT INTO users (email, code, pass_hash, key_enc, recovery_hash, recovery_enc, created_at) VALUES (?, ?, ?, ?, ?, ?, ?) " +
     "ON CONFLICT(email) DO UPDATE SET pass_hash = excluded.pass_hash, key_enc = excluded.key_enc, recovery_hash = excluded.recovery_hash, recovery_enc = excluded.recovery_enc"
   ).bind(
-    email, workspace.code, await sha256Hex("pw:" + password),
+    email, workspace.code, "",
     await encryptWith(password, body.syncKey),
     await sha256Hex("rc:" + recovery),
     await encryptWith(recovery, body.syncKey),
@@ -650,7 +652,7 @@ async function recover(env, body) {
   await env.DB.prepare(
     "UPDATE users SET pass_hash = ?, key_enc = ?, recovery_hash = ?, recovery_enc = ? WHERE email = ?"
   ).bind(
-    await sha256Hex("pw:" + password),
+    "",
     await encryptWith(password, syncKey),
     await sha256Hex("rc:" + newRecovery),
     await encryptWith(newRecovery, syncKey),
@@ -792,7 +794,7 @@ if (handoff && token) {
       if (!handler) return fail(404, "not found");
       if (request.method !== "POST") return fail(405, "method not allowed");
       await ensureSchema(env);
-      if (["/v1/workspaces", "/v1/join", "/v1/invite-join", "/v1/signin", "/v1/recover"]
+      if (["/v1/workspaces", "/v1/join", "/v1/invite-join", "/v1/signin", "/v1/recover", "/v1/signup", "/v1/link-email", "/v1/rotate", "/v1/delete-workspace", "/v1/invite", "/v1/sync"]
           .includes(url.pathname) &&
           await rateLimited(env, request, url.pathname)) {
         return fail(429, "too many attempts, try again later");
