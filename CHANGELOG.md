@@ -2,6 +2,10 @@
 
 Every SewaTrack release, newest first. Release notes on GitHub mirror this file.
 
+## v1.27.2
+
+Security batch 7: copied master key and invite codes are marked sensitive on Android 13+ and clear from the clipboard after one minute if still present. Server reads request bodies with a streaming 8 MB cap instead of buffering the whole body first.
+
 ## v1.27.1
 
 Security batch 4 and 5: server password authentication by decryption with PBKDF2 600k versioned ciphertext and legacy re-encryption, wider rate limits. Client refuses implicit-flow deep link tokens, logo decode bounds checked, owner PIN hash upgraded to 210k iterations on unlock.

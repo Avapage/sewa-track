@@ -1,6 +1,14 @@
 package com.avapage.sewatrack
 
+import android.content.ClipData
+import android.content.ClipDescription
+import android.content.ClipboardManager
+import android.content.Context
 import android.content.Intent
+import android.os.Build
+import android.os.Handler
+import android.os.Looper
+import android.os.PersistableBundle
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.util.Base64
@@ -76,9 +84,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.Dispatchers
@@ -1490,10 +1496,27 @@ fun PdfPreviewDialog(
     }
 }
 
+// Master key and invite codes: mark the clip sensitive so Android hides it
+// from clipboard previews, and clear it after a minute if it is still ours.
+private fun copySensitive(context: Context, text: String) {
+    val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+    val clip = ClipData.newPlainText("SewaTrack", text)
+    if (Build.VERSION.SDK_INT >= 33) {
+        clip.description.extras = PersistableBundle().apply {
+            putBoolean(ClipDescription.EXTRA_IS_SENSITIVE, true)
+        }
+    }
+    cm.setPrimaryClip(clip)
+    Handler(Looper.getMainLooper()).postDelayed({
+        val current = cm.primaryClip?.takeIf { it.itemCount > 0 }
+            ?.getItemAt(0)?.coerceToText(context)?.toString()
+        if (current == text) cm.clearPrimaryClip()
+    }, 60_000)
+}
+
 @Composable
 fun SettingsScreen(state: AppState, onBack: (() -> Unit)? = null) {
     val context = LocalContext.current
-    val clipboard = LocalClipboardManager.current
     val scope = rememberCoroutineScope()
     val data = state.data
     var businessName by remember(data.settings.businessName) { mutableStateOf(data.settings.businessName) }
@@ -2171,10 +2194,8 @@ fun SettingsScreen(state: AppState, onBack: (() -> Unit)? = null) {
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         Button(
                             onClick = {
-                                clipboard.setText(
-                                    AnnotatedString("${data.settings.workspaceCode}:${data.settings.syncKey}")
-                                )
-                                message = Lang.t("Kode gabung disalin. Tempel di HP lain di menu Pengaturan.", "Join code copied. Paste it on the other phone in Settings.")
+                                copySensitive(context, "${data.settings.workspaceCode}:${data.settings.syncKey}")
+                                message = Lang.t("Kode gabung disalin, otomatis terhapus dari clipboard dalam 1 menit. Tempel di HP lain di menu Pengaturan.", "Join code copied, it clears from the clipboard in 1 minute. Paste it on the other phone in Settings.")
                             },
                             modifier = Modifier.weight(1f).height(50.dp),
                             shape = RoundedCornerShape(14.dp),
@@ -2229,8 +2250,8 @@ fun SettingsScreen(state: AppState, onBack: (() -> Unit)? = null) {
                                     style = MaterialTheme.typography.bodySmall, color = Palette.Muted)
                                 Spacer(Modifier.height(6.dp))
                                 GhostButton(Lang.t("Salin kode undangan", "Copy invite code")) {
-                                    clipboard.setText(AnnotatedString(inviteCode))
-                                    message = Lang.t("Kode undangan disalin.", "Invite code copied.")
+                                    copySensitive(context, inviteCode)
+                                    message = Lang.t("Kode undangan disalin, otomatis terhapus dari clipboard dalam 1 menit.", "Invite code copied, it clears from the clipboard in 1 minute.")
                                 }
                             }
                         }
