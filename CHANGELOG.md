@@ -2,6 +2,10 @@
 
 Every SewaTrack release, newest first. Release notes on GitHub mirror this file.
 
+## v1.25.0
+
+All six approved DesignBookmark motions, real implementations: custom bottom bar with spring tab pill, segmented control pill, loading to success check on primary buttons, rolling number stepper, pull to refresh sync, animated availability bar.
+
 ## v1.24.3
 
 Real segmented control: one track with a green pill that springs between segments, replacing colour-only chips.

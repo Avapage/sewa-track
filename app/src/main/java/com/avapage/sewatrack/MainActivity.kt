@@ -20,6 +20,10 @@ import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
+import androidx.compose.material3.Surface
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -411,52 +415,72 @@ fun AppRoot(state: AppState) {
         },
         bottomBar = {
             if (showChrome) {
-                NavigationBar(containerColor = Palette.Card, tonalElevation = 0.dp) {
-                    val items = listOf(
-                        Triple(Route.HariIni, Icons.Filled.Home, Lang.t("Hari Ini", "Today")),
-                        Triple(Route.Jadwal, Icons.Filled.CalendarMonth, Lang.t("Jadwal", "Schedule")),
-                        Triple(Route.Sewa, Icons.Filled.ReceiptLong, Lang.t("Sewa", "Rentals")),
-                        Triple(Route.Pengeluaran, Icons.Filled.BarChart, Lang.t("Keluar", "Expenses")),
-                        Triple(Route.Barang, Icons.Filled.Inventory2, Lang.t("Barang", "Inventory")),
-                        Triple(Route.Lainnya, Icons.Filled.MoreHoriz, Lang.t("Lainnya", "More"))
-                    )
-                    val telatCount = state.data.liveRentals.count { it.isOverdue() }
-                    val todayCount = state.data.liveRentals.count {
-                        (it.status == RentalStatus.BOOKING && it.startDay == today().toEpochDay()) ||
-                            (it.status == RentalStatus.KELUAR && it.endDay == today().toEpochDay())
-                    }
-                    items.forEach { (target, icon, label) ->
-                        val badge = when (target) {
-                            Route.Sewa -> telatCount
-                            Route.HariIni -> todayCount
-                            else -> 0
-                        }
-                        val selected = route == target ||
-                            (target == Route.Lainnya && route in listOf(Route.Customer, Route.Laporan, Route.Pengaturan))
-                        NavigationBarItem(
-                            selected = selected,
-                            onClick = { route = target },
-                            icon = {
-                                if (badge > 0) {
-                                    BadgedBox(badge = {
-                                        Badge(
-                                            containerColor = if (target == Route.Sewa) Palette.Red else Palette.Gold,
-                                            contentColor = Color.White
-                                        ) { Text(badge.toString()) }
-                                    }) { Icon(icon, contentDescription = label) }
-                                } else {
-                                    Icon(icon, contentDescription = label)
-                                }
-                            },
-                            label = { Text(label, style = MaterialTheme.typography.labelMedium) },
-                            colors = NavigationBarItemDefaults.colors(
-                                selectedIconColor = Palette.Green,
-                                selectedTextColor = Palette.Green,
-                                indicatorColor = Palette.GreenSoft,
-                                unselectedIconColor = Palette.Muted,
-                                unselectedTextColor = Palette.Muted
-                            )
+                val items = listOf(
+                    Triple(Route.HariIni, Icons.Filled.Home, Lang.t("Hari Ini", "Today")),
+                    Triple(Route.Jadwal, Icons.Filled.CalendarMonth, Lang.t("Jadwal", "Schedule")),
+                    Triple(Route.Sewa, Icons.Filled.ReceiptLong, Lang.t("Sewa", "Rentals")),
+                    Triple(Route.Pengeluaran, Icons.Filled.BarChart, Lang.t("Keluar", "Expenses")),
+                    Triple(Route.Barang, Icons.Filled.Inventory2, Lang.t("Barang", "Inventory")),
+                    Triple(Route.Lainnya, Icons.Filled.MoreHoriz, Lang.t("Lainnya", "More"))
+                )
+                val telatCount = state.data.liveRentals.count { it.isOverdue() }
+                val todayCount = state.data.liveRentals.count {
+                    (it.status == RentalStatus.BOOKING && it.startDay == today().toEpochDay()) ||
+                        (it.status == RentalStatus.KELUAR && it.endDay == today().toEpochDay())
+                }
+                val selectedIndex = items.indexOfFirst { (target, _, _) ->
+                    route == target ||
+                        (target == Route.Lainnya && route in listOf(Route.Customer, Route.Laporan, Route.Pengaturan, Route.Aktivitas))
+                }.coerceAtLeast(0)
+                Surface(color = Palette.Card, tonalElevation = 0.dp) {
+                    androidx.compose.foundation.layout.BoxWithConstraints(
+                        Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 8.dp, vertical = 6.dp)
+                    ) {
+                        val segW = maxWidth / items.size
+                        val pillX by androidx.compose.animation.core.animateDpAsState(
+                            segW * selectedIndex,
+                            androidx.compose.animation.core.spring(
+                                dampingRatio = 0.85f,
+                                stiffness = androidx.compose.animation.core.Spring.StiffnessMediumLow
+                            ),
+                            label = "tabPill"
                         )
+                        Box(
+                            Modifier.offset(x = pillX + segW * 0.14f).width(segW * 0.72f).height(34.dp)
+                                .clip(RoundedCornerShape(50)).background(Palette.GreenSoft)
+                        )
+                        Row(Modifier.fillMaxWidth()) {
+                            items.forEach { (target, icon, label) ->
+                                val badge = when (target) {
+                                    Route.Sewa -> telatCount
+                                    Route.HariIni -> todayCount
+                                    else -> 0
+                                }
+                                val selected = items[selectedIndex].first == target
+                                val tint by androidx.compose.animation.animateColorAsState(
+                                    if (selected) Palette.Green else Palette.Muted, label = "tabTint"
+                                )
+                                Column(
+                                    Modifier.weight(1f).clip(RoundedCornerShape(14.dp))
+                                        .clickable { route = target }.padding(vertical = 4.dp),
+                                    horizontalAlignment = Alignment.CenterHorizontally
+                                ) {
+                                    Box(Modifier.height(34.dp), contentAlignment = Alignment.Center) {
+                                        if (badge > 0) {
+                                            BadgedBox(badge = {
+                                                Badge(
+                                                    containerColor = if (target == Route.Sewa) Palette.Red else Palette.Gold,
+                                                    contentColor = Color.White
+                                                ) { Text(badge.toString()) }
+                                            }) { Icon(icon, contentDescription = label, tint = tint) }
+                                        } else {
+                                            Icon(icon, contentDescription = label, tint = tint)
+                                        }
+                                    }
+                                    Text(label, style = MaterialTheme.typography.labelMedium, color = tint, maxLines = 1)
+                                }
+                            }
+                        }
                     }
                 }
             }

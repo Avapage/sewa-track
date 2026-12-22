@@ -1,6 +1,8 @@
 package com.avapage.sewatrack
 
 import androidx.compose.animation.animateColorAsState
+import kotlinx.coroutines.launch
+import androidx.compose.animation.togetherWith
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
@@ -336,17 +338,41 @@ fun WrapChips(
 fun PrimaryButton(text: String, enabled: Boolean = true, onClick: () -> Unit) {
     val interaction = remember { MutableInteractionSource() }
     val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
+    var done by remember { mutableStateOf(false) }
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
     Button(
         onClick = {
             haptic.performHapticFeedback(
                 androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress
             )
             onClick()
+            done = true
+            scope.launch {
+                kotlinx.coroutines.delay(900)
+                done = false
+            }
         }, enabled = enabled, interactionSource = interaction,
         modifier = Modifier.fillMaxWidth().height(52.dp).pressScale(interaction),
         shape = RoundedCornerShape(14.dp),
         colors = ButtonDefaults.buttonColors(containerColor = Palette.Green)
-    ) { Text(text, style = MaterialTheme.typography.labelLarge) }
+    ) {
+        androidx.compose.animation.AnimatedContent(
+            targetState = done, label = "loadingSuccess",
+            transitionSpec = {
+                (androidx.compose.animation.scaleIn() + androidx.compose.animation.fadeIn())
+                    .togetherWith(androidx.compose.animation.scaleOut() + androidx.compose.animation.fadeOut())
+            }
+        ) { success ->
+            if (success) {
+                Icon(
+                    androidx.compose.material.icons.Icons.Filled.Check,
+                    contentDescription = Lang.t("Berhasil", "Done"), tint = Color.White
+                )
+            } else {
+                Text(text, style = MaterialTheme.typography.labelLarge)
+            }
+        }
+    }
 }
 
 @Composable
