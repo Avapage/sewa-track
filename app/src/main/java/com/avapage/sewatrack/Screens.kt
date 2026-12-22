@@ -697,7 +697,7 @@ fun BarangScreen(state: AppState, onAddItem: () -> Unit, onEditItem: (String) ->
                             .clip(RoundedCornerShape(50)).background(Palette.Line.copy(alpha = 0.5f))
                     ) {
                         Box(
-                            Modifier.fillMaxWidth(frac).height(3.dp)
+                            Modifier.fillMaxWidth(androidx.compose.animation.core.animateFloatAsState(frac, androidx.compose.animation.core.spring(dampingRatio = 0.8f), label = "stockBar").value).height(3.dp)
                                 .clip(RoundedCornerShape(50))
                                 .background(
                                     when {

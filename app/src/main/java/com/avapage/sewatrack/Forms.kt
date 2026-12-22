@@ -1,6 +1,7 @@
 package com.avapage.sewatrack
 
 import android.content.Intent
+import androidx.compose.animation.togetherWith
 import android.net.Uri
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -126,10 +127,22 @@ fun QtyStepper(qty: Int, onQty: (Int) -> Unit, min: Int = 0, max: Int = 999) {
                 .clickable { if (qty > min) onQty(qty - 1) },
             contentAlignment = Alignment.Center
         ) { Icon(Icons.Filled.Remove, contentDescription = Lang.t("Kurangi", "Decrease"), tint = Palette.Green, modifier = Modifier.size(18.dp)) }
-        Text(
-            qty.toString(), style = MaterialTheme.typography.titleMedium,
-            modifier = Modifier.width(44.dp), fontFamily = Tabular
-        )
+        androidx.compose.animation.AnimatedContent(
+            targetState = qty, label = "qty",
+            transitionSpec = {
+                val up = targetState > initialState
+                (androidx.compose.animation.slideInVertically { if (up) it else -it } +
+                    androidx.compose.animation.fadeIn()) togetherWith
+                    (androidx.compose.animation.slideOutVertically { if (up) -it else it } +
+                        androidx.compose.animation.fadeOut())
+            }
+        ) { value ->
+            Text(
+                value.toString(), style = MaterialTheme.typography.titleMedium,
+                modifier = Modifier.width(44.dp), fontFamily = Tabular,
+                textAlign = androidx.compose.ui.text.style.TextAlign.Center
+            )
+        }
         Box(
             Modifier.size(36.dp).clip(CircleShape).background(Palette.Green)
                 .clickable { if (qty < max) onQty(qty + 1) },

@@ -2,6 +2,10 @@
 
 Every SewaTrack release, newest first. Release notes on GitHub mirror this file.
 
+## v1.24.0
+
+Motion picks from DesignBookmark, user selected: tab pill and segmented control already sliding, number stepper digits roll, stock bar springs as an animated availability meter, pull to refresh sync on Today. Odometer, copy button, expand card skipped by user order.
+
 ## v1.23.0
 
 Shop logo: pick an image in Settings under Business, or tap the profile avatar. Compressed on the phone, shown in the profile, synced to other phones.
