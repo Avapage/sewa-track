@@ -34,6 +34,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -367,7 +368,7 @@ fun PrimaryButton(text: String, enabled: Boolean = true, onClick: () -> Unit) {
         ) { success ->
             if (success) {
                 Icon(
-                    androidx.compose.material.icons.Icons.Filled.Check,
+                    androidx.compose.material.icons.Icons.Default.Check,
                     contentDescription = Lang.t("Berhasil", "Done"), tint = Color.White
                 )
             } else {
