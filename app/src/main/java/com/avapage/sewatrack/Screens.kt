@@ -224,6 +224,12 @@ fun HariIniScreen(
     val critical = data.liveItems.map { it to data.availableOn(it, today()) }
         .filter { it.second <= 1 }.sortedBy { it.second }
 
+    @OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
+    androidx.compose.material3.pulltorefresh.PullToRefreshBox(
+        isRefreshing = state.syncing,
+        onRefresh = { state.runAutoSync() },
+        modifier = Modifier.fillMaxSize()
+    ) {
     LazyColumn(
             Modifier.fillMaxSize().padding(horizontal = 16.dp),
             contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = 88.dp)) {
@@ -333,6 +339,7 @@ fun HariIniScreen(
         item {
             Spacer(Modifier.height(96.dp))
         }
+    }
     }
 }
 
