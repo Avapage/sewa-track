@@ -815,6 +815,7 @@ fun PengeluaranScreen(state: AppState) {
     var editing by remember { mutableStateOf<Expense?>(null) }
     var adding by remember { mutableStateOf(false) }
     var deleteTarget by remember { mutableStateOf<Expense?>(null) }
+    var undoExpense by remember { mutableStateOf<Expense?>(null) }
     val t = today()
     val fromDay = when (period) {
         0 -> t.minusDays(6).toEpochDay()
@@ -936,6 +937,7 @@ fun PengeluaranScreen(state: AppState) {
                             if (it.id == target.id) it.copy(deleted = true, updatedAt = nowMs()) else it
                         })
                     }
+                    undoExpense = target
                     deleteTarget = null
                 }) { Text(Lang.t("Ya, hapus", "Yes, delete"), color = Palette.Red) }
             },
@@ -943,6 +945,33 @@ fun PengeluaranScreen(state: AppState) {
                 TextButton(onClick = { deleteTarget = null }) { Text(Lang.t("Tidak", "No")) }
             }
         )
+    }
+    undoExpense?.let { gone ->
+        Box(
+            Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)
+                .clip(RoundedCornerShape(14.dp)).background(Palette.Ink)
+                .padding(horizontal = 16.dp, vertical = 12.dp)
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    Lang.t("Pengeluaran dihapus", "Expense deleted"),
+                    color = Color.White,
+                    style = MaterialTheme.typography.bodyMedium,
+                    modifier = Modifier.weight(1f)
+                )
+                TextButton(onClick = {
+                    state.update { d ->
+                        d.copy(expenses = d.expenses.map {
+                            if (it.id == gone.id) it.copy(deleted = false, updatedAt = nowMs()) else it
+                        })
+                    }
+                    undoExpense = null
+                }) { Text(Lang.t("Urungkan", "Undo"), color = Palette.Gold) }
+                TextButton(onClick = { undoExpense = null }) {
+                    Text(Lang.t("Tutup", "Dismiss"), color = Color.White)
+                }
+            }
+        }
     }
 }
 

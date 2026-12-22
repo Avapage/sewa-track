@@ -2,6 +2,10 @@
 
 Every SewaTrack release, newest first. Release notes on GitHub mirror this file.
 
+## v1.22.0
+
+New design skills applied (mobile-design craft floor, ux-designer): deleting an expense now offers Undo, destructive actions stay explicitly named, edge-to-edge from v1.21.1 included.
+
 ## v1.21.1
 
 UI/UX update from the installed design skills (UI/UX Pro Max, Material 3 Android, Compose): edge-to-edge layout under the system bars, list content types for smoother scrolling, same identity and tab order.
