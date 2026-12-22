@@ -72,6 +72,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
@@ -435,7 +436,7 @@ fun JadwalScreen(state: AppState, onOpenRental: (String) -> Unit) {
                         )
                         Box(
                             Modifier.weight(1f).height(52.dp)
-                                .androidx.compose.ui.graphics.graphicsLayer {
+                                .graphicsLayer {
                                     scaleX = cellScale; scaleY = cellScale
                                 }
                                 .clip(RoundedCornerShape(10.dp))

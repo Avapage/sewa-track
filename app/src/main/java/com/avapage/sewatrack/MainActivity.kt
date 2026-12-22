@@ -72,6 +72,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
@@ -503,7 +504,7 @@ fun AppRoot(state: AppState) {
             }
         }
     ) { padding ->
-        Box(Modifier.fillMaxSize().padding(padding).background(Palette.Paper).androidx.compose.ui.input.nestedscroll.nestedScroll(fabScroll)) {
+        Box(Modifier.fillMaxSize().padding(padding).background(Palette.Paper).nestedScroll(fabScroll)) {
           AnimatedContent(
               targetState = route,
               label = "route",
