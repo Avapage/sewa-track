@@ -2,6 +2,10 @@
 
 Every SewaTrack release, newest first. Release notes on GitHub mirror this file.
 
+## v1.24.2
+
+Financial report screen: exact rupiah amounts instead of truncated thousands so figures add up at a glance, equal-height KPI cards, shorter delivery split title with company/driver preset caption and Custom badge, one-line helper, thinner KPI accent.
+
 ## v1.24.1
 
 Account card revision: Sign in with shows the current method only, email one line with ellipsis, last sync without seconds, dividers between profile, metadata, and linked accounts, Email and password row without repeating the address, verification warning as a soft callout, resend as secondary button. Palette and six tabs unchanged.

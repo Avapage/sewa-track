@@ -434,7 +434,7 @@ fun ReportSection(number: String, title: String) {
         color = Palette.Green,
         fontWeight = androidx.compose.ui.text.font.FontWeight.Bold
     )
-    Spacer(Modifier.height(4.dp))
+    Spacer(Modifier.height(2.dp))
     Box(Modifier.fillMaxWidth().height(1.dp).background(Palette.Line))
 }
 

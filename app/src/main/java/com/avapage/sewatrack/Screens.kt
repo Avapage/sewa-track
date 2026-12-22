@@ -175,11 +175,11 @@ fun RentalRow(rental: Rental, stockWarning: Boolean = false, onDelete: (() -> Un
 @Composable
 fun StatTile(label: String, value: String, sub: String, color: Color, modifier: Modifier = Modifier) {
     Box(
-        modifier.heightIn(min = 96.dp).clip(RoundedCornerShape(16.dp)).background(Palette.Card)
+        modifier.fillMaxHeight().heightIn(min = 96.dp).clip(RoundedCornerShape(16.dp)).background(Palette.Card)
             .border(1.dp, Palette.Line, RoundedCornerShape(16.dp))
     ) {
         Column {
-            Box(Modifier.padding(start = 12.dp, top = 10.dp).width(28.dp).height(4.dp)
+            Box(Modifier.padding(start = 12.dp, top = 10.dp).width(28.dp).height(2.dp)
                     .clip(RoundedCornerShape(50)).background(color))
             Column(Modifier.padding(12.dp)) {
                 Text(label.uppercase(), style = MaterialTheme.typography.labelSmall, color = Palette.Muted)
@@ -1131,39 +1131,47 @@ fun LaporanScreen(state: AppState, onOpenRental: (String) -> Unit) {
 
             // Simple in-app summary. The formal printed style lives only in the PDF export.
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                StatTile(Lang.t("Nilai sewa", "Rental value"), fmtRpShort(total), Lang.t("${rentals.size} transaksi", "${rentals.size} rentals"), Palette.Ink, Modifier.weight(1f))
-                StatTile(Lang.t("Sudah masuk", "Received"), fmtRpShort(paid), Lang.t("termasuk DP", "including down payments"), Palette.Green, Modifier.weight(1f))
+                StatTile(Lang.t("Nilai sewa", "Rental value"), fmtRp(total), Lang.t("${rentals.size} transaksi", "${rentals.size} rentals"), Palette.Ink, Modifier.weight(1f))
+                StatTile(Lang.t("Sudah masuk", "Received"), fmtRp(paid), Lang.t("termasuk DP", "including down payments"), Palette.Green, Modifier.weight(1f))
             }
             Spacer(Modifier.height(10.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                StatTile(Lang.t("Sisa tagihan", "Remaining balance"), fmtRpShort(sisa), Lang.t("${unpaidList.size} belum lunas", "${unpaidList.size} unpaid"), if (sisa > 0) Palette.Red else Palette.Green, Modifier.weight(1f))
-                StatTile(Lang.t("Ongkos terkumpul", "Delivery fees collected"), fmtRpShort(ongkos), Lang.t("antar dan COD", "delivery and COD"), Palette.Blue, Modifier.weight(1f))
+                StatTile(Lang.t("Sisa tagihan", "Remaining balance"), fmtRp(sisa), Lang.t("${unpaidList.size} belum lunas", "${unpaidList.size} unpaid"), if (sisa > 0) Palette.Red else Palette.Green, Modifier.weight(1f))
+                StatTile(Lang.t("Ongkos terkumpul", "Delivery fees collected"), fmtRp(ongkos), Lang.t("antar dan COD", "delivery and COD"), Palette.Blue, Modifier.weight(1f))
             }
             Spacer(Modifier.height(10.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                StatTile(Lang.t("Pengeluaran", "Expenses"), fmtRpShort(expenseTotal), Lang.t("${expenses.size} catatan", "${expenses.size} entries"), Palette.Red, Modifier.weight(1f))
-                StatTile(Lang.t("Bersih masuk", "Net received"), fmtRpShort(netCash), Lang.t("masuk dikurangi pengeluaran", "received minus expenses"),
+                StatTile(Lang.t("Pengeluaran", "Expenses"), fmtRp(expenseTotal), Lang.t("${expenses.size} catatan", "${expenses.size} entries"), Palette.Red, Modifier.weight(1f))
+                StatTile(Lang.t("Bersih masuk", "Net received"), fmtRp(netCash), Lang.t("masuk - pengeluaran", "inflow - expenses"),
                     if (netCash >= 0) Palette.Green else Palette.Red, Modifier.weight(1f))
             }
             Spacer(Modifier.height(10.dp))
-            SectionTitle(Lang.t("Pembagian uang ongkos", "Delivery fee split"), Lang.t("perusahaan $companyPercent% \u2022 driver $driverPercent%", "company $companyPercent% \u2022 driver $driverPercent%"))
+            SectionTitle(Lang.t("Bagi ongkos", "Delivery split"), Lang.t("perusahaan $companyPercent% \u2022 driver $driverPercent%", "company $companyPercent% \u2022 driver $driverPercent%"))
             LedgerCard {
                 Column {
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         StatTile(
-                            Lang.t("Bagian perusahaan", "Company share"), fmtRpShort(ongkosCompany),
+                            Lang.t("Bagian perusahaan", "Company share"), fmtRp(ongkosCompany),
                             Lang.t("$companyPercent% dari ongkos", "$companyPercent% of delivery fees"), Palette.Green, Modifier.weight(1f)
                         )
                         StatTile(
-                            Lang.t("Bagian driver", "Driver share"), fmtRpShort(ongkosDriver),
+                            Lang.t("Bagian driver", "Driver share"), fmtRp(ongkosDriver),
                             Lang.t("$driverPercent% dari ongkos", "$driverPercent% of delivery fees"), Palette.Blue, Modifier.weight(1f)
                         )
                     }
                     Spacer(Modifier.height(14.dp))
                     Text(
-                        Lang.t("Atur persen perusahaan, sisanya otomatis bagian driver. Berlaku untuk semua ongkos antar dan COD, ikut tersinkron ke HP lain, dan masuk ke export.", "Set the company percentage and the rest automatically goes to the driver. It applies to all delivery and COD fees, syncs to other phones, and is included in exports."),
+                        Lang.t("Preset perusahaan / driver. Berlaku semua ongkos antar dan COD, tersinkron.",
+                            "Company / driver presets. Applies to all delivery and COD fees, synced."),
                         style = MaterialTheme.typography.bodySmall, color = Palette.Muted
                     )
+                    if (companyPercent !in listOf(50, 60, 70, 100)) {
+                        Spacer(Modifier.height(6.dp))
+                        StatusPill(
+                            Lang.t("Custom $companyPercent/$driverPercent", "Custom $companyPercent/$driverPercent"),
+                            Palette.Green, Palette.GreenSoft
+                        )
+                    }
                     Spacer(Modifier.height(12.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         listOf(50, 60, 70, 100).forEach { pct ->
