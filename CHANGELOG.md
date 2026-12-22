@@ -2,6 +2,10 @@
 
 Every SewaTrack release, newest first. Release notes on GitHub mirror this file.
 
+## v1.25.1
+
+Bottom bar tab pill no longer stacks with the click ripple.
+
 ## v1.25.0
 
 All six approved DesignBookmark motions, real implementations: custom bottom bar with spring tab pill, segmented control pill, loading to success check on primary buttons, rolling number stepper, pull to refresh sync, animated availability bar.

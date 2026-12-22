@@ -462,7 +462,7 @@ fun AppRoot(state: AppState) {
                                 )
                                 Column(
                                     Modifier.weight(1f).clip(RoundedCornerShape(14.dp))
-                                        .clickable { route = target }.padding(vertical = 4.dp),
+                                        .clickable(interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, indication = null) { route = target }.padding(vertical = 4.dp),
                                     horizontalAlignment = Alignment.CenterHorizontally
                                 ) {
                                     Box(Modifier.height(34.dp), contentAlignment = Alignment.Center) {
