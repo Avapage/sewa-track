@@ -175,6 +175,19 @@ private fun routeDepth(route: Route): Int = when (route) {
 fun AppRoot(state: AppState) {
     val scope = rememberCoroutineScope()
     var route by remember { mutableStateOf<Route>(Route.HariIni) }
+    var fabExpanded by remember { mutableStateOf(true) }
+    val fabScroll = remember {
+        object : androidx.compose.ui.input.nestedscroll.NestedScrollConnection {
+            override fun onPreScroll(
+                available: androidx.compose.ui.geometry.Offset,
+                source: androidx.compose.ui.input.nestedscroll.NestedScrollSource
+            ): androidx.compose.ui.geometry.Offset {
+                if (available.y < -8f) fabExpanded = false
+                if (available.y > 8f) fabExpanded = true
+                return androidx.compose.ui.geometry.Offset.Zero
+            }
+        }
+    }
     Lang.current = state.data.settings.language
     val needsSetup = state.data.settings.businessName.isBlank()
 
@@ -400,15 +413,19 @@ fun AppRoot(state: AppState) {
                 ) {
                     Row(Modifier.padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
                         Icon(Icons.Filled.Add, contentDescription = null)
-                        Spacer(Modifier.width(6.dp))
-                        Text(
+                        AnimatedVisibility(visible = fabExpanded) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Spacer(Modifier.width(6.dp))
+                                Text(
                             when (route) {
                                 Route.Barang -> Lang.t("Barang", "Item")
                                 Route.Customer -> Lang.t("Customer", "Customer")
                                 else -> Lang.t("Sewa", "Rental")
                             },
-                            style = MaterialTheme.typography.labelLarge
-                        )
+                                    style = MaterialTheme.typography.labelLarge
+                                )
+                            }
+                        }
                     }
                 }
             }
@@ -486,7 +503,7 @@ fun AppRoot(state: AppState) {
             }
         }
     ) { padding ->
-        Box(Modifier.fillMaxSize().padding(padding).background(Palette.Paper)) {
+        Box(Modifier.fillMaxSize().padding(padding).background(Palette.Paper).androidx.compose.ui.input.nestedscroll.nestedScroll(fabScroll)) {
           AnimatedContent(
               targetState = route,
               label = "route",

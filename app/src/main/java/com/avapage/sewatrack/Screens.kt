@@ -136,11 +136,16 @@ fun RentalRow(rental: Rental, stockWarning: Boolean = false, onDelete: (() -> Un
                 Text(rental.itemsSummary(), style = MaterialTheme.typography.bodyMedium, color = Palette.Ink)
                 if (stockWarning) {
                     Spacer(Modifier.height(4.dp))
-                    Text(
-                        Lang.t("⚠ Stok kurang · ketuk untuk cek detail", "⚠ Not enough stock · tap for details"),
-                        style = MaterialTheme.typography.bodySmall, color = Palette.Red,
-                        maxLines = 1, softWrap = false
-                    )
+                    Box(
+                        Modifier.clip(RoundedCornerShape(8.dp)).background(Palette.RedSoft)
+                            .padding(horizontal = 8.dp, vertical = 4.dp)
+                    ) {
+                        Text(
+                            Lang.t("Stok kurang · ketuk untuk cek detail", "Not enough stock · tap for details"),
+                            style = MaterialTheme.typography.bodySmall, color = Palette.Red,
+                            maxLines = 1, softWrap = false
+                        )
+                    }
                 }
                 Spacer(Modifier.height(3.dp))
                 Text(
@@ -382,7 +387,21 @@ fun JadwalScreen(state: AppState, onOpenRental: (String) -> Unit) {
                 IconButton(onClick = { month = month.minusMonths(1) }) {
                     Icon(Icons.Filled.ChevronLeft, contentDescription = Lang.t("Bulan sebelumnya", "Previous month"))
                 }
-                Text(fmtMonth(month.atDay(1)), style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+                androidx.compose.animation.AnimatedContent(
+                    targetState = month, label = "monthSlide",
+                    modifier = Modifier.weight(1f),
+                    transitionSpec = {
+                        val dir = if (targetState > initialState) 1 else -1
+                        (androidx.compose.animation.slideInHorizontally { it / 3 * dir } +
+                            androidx.compose.animation.fadeIn())
+                            .togetherWith(
+                                androidx.compose.animation.slideOutHorizontally { -it / 3 * dir } +
+                                    androidx.compose.animation.fadeOut()
+                            )
+                    }
+                ) { shown ->
+                    Text(fmtMonth(shown.atDay(1)), style = MaterialTheme.typography.titleMedium)
+                }
                 GhostButton(Lang.t("Hari ini", "Today")) { month = YearMonth.now(); selected = today() }
                 IconButton(onClick = { month = month.plusMonths(1) }) {
                     Icon(Icons.Filled.ChevronRight, contentDescription = Lang.t("Bulan berikutnya", "Next month"))
@@ -409,8 +428,17 @@ fun JadwalScreen(state: AppState, onOpenRental: (String) -> Unit) {
                             minAvail != null && minAvail <= 0 && data.liveItems.isNotEmpty() -> Palette.RedSoft
                             else -> Palette.Card
                         }
+                        val cellScale by androidx.compose.animation.core.animateFloatAsState(
+                            if (date == selected) 1.06f else 1f,
+                            androidx.compose.animation.core.spring(dampingRatio = 0.6f),
+                            label = "dateScale"
+                        )
                         Box(
-                            Modifier.weight(1f).height(52.dp).clip(RoundedCornerShape(10.dp))
+                            Modifier.weight(1f).height(52.dp)
+                                .androidx.compose.ui.graphics.graphicsLayer {
+                                    scaleX = cellScale; scaleY = cellScale
+                                }
+                                .clip(RoundedCornerShape(10.dp))
                                 .background(bg)
                                 .border(1.dp, if (date == today()) Palette.Gold else Palette.Line, RoundedCornerShape(10.dp))
                                 .clickable { selected = date; month = YearMonth.from(date) }
@@ -545,6 +573,7 @@ fun SewaListScreen(state: AppState, onOpenRental: (String) -> Unit, onNewRental:
             TopBar(Lang.t("Transaksi sewa", "Rental transactions"), Lang.t("${data.liveRentals.size} transaksi", "${data.liveRentals.size} rentals"))
             TextFieldS(Lang.t("Cari customer, barang, kode, nomor WA", "Search customer, item, code, WhatsApp number"), query, { query = it })
             Spacer(Modifier.height(12.dp))
+            Box {
             LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 items(filters.indices.toList()) { i ->
                     val active = filter == i
@@ -557,6 +586,15 @@ fun SewaListScreen(state: AppState, onOpenRental: (String) -> Unit, onNewRental:
                         Text(filters[i], style = MaterialTheme.typography.labelLarge, color = if (active) Color.White else Palette.Ink)
                     }
                 }
+            }
+            Box(
+                Modifier.align(Alignment.CenterEnd).width(36.dp).height(38.dp)
+                    .background(
+                        androidx.compose.ui.graphics.Brush.horizontalGradient(
+                            listOf(Color.Transparent, Palette.Paper)
+                        )
+                    )
+            )
             }
             if (batalList.isNotEmpty()) {
                 Spacer(Modifier.height(10.dp))
@@ -583,7 +621,36 @@ fun SewaListScreen(state: AppState, onOpenRental: (String) -> Unit, onNewRental:
             }
         }
         items(rentals, key = { it.id }, contentType = { "row" }) { r ->
-            RentalRow(r, stockWarning = data.hasStockConflict(r), onDelete = if (data.settings.role == Role.OWNER) ({ deleteTarget = r }) else null, modifier = Modifier.animateItem()) { onOpenRental(r.id) }
+            val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
+            val dismissState = androidx.compose.material3.rememberSwipeToDismissBoxState(
+                confirmValueChange = { value ->
+                    if (value != androidx.compose.material3.SwipeToDismissBoxValue.Settled) {
+                        haptic.performHapticFeedback(
+                            androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress
+                        )
+                        onOpenRental(r.id)
+                    }
+                    false
+                }
+            )
+            androidx.compose.material3.SwipeToDismissBox(
+                state = dismissState,
+                enableDismissFromEndToStart = false,
+                backgroundContent = {
+                    Box(
+                        Modifier.fillMaxSize().clip(RoundedCornerShape(16.dp))
+                            .background(Palette.GreenSoft).padding(start = 18.dp),
+                        contentAlignment = Alignment.CenterStart
+                    ) {
+                        Text(
+                            Lang.t("Buka detail", "Open details"),
+                            style = MaterialTheme.typography.labelLarge, color = Palette.Green
+                        )
+                    }
+                }
+            ) {
+                RentalRow(r, stockWarning = data.hasStockConflict(r), onDelete = if (data.settings.role == Role.OWNER) ({ deleteTarget = r }) else null, modifier = Modifier.animateItem()) { onOpenRental(r.id) }
+            }
             Spacer(Modifier.height(10.dp))
         }
         item { Spacer(Modifier.height(96.dp)) }

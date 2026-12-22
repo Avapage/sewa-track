@@ -2,6 +2,10 @@
 
 Every SewaTrack release, newest first. Release notes on GitHub mirror this file.
 
+## v1.26.0
+
+Motion per screen: smart extended FAB shrinks to a round icon on scroll down, calendar month slides by direction, active date springs, swipe a rental card to open details with haptic, filter edge fade, stock warning as a soft pill. Stock bar, animateItem lists, and tab transitions already animated.
+
 ## v1.25.2
 
 Settings polish checklist: no truncated overdue row, member timestamp without seconds, reminder hour shown as 07:00, one-line copy and sync buttons with sync outlined, sign out, PIN and danger actions grouped in cards with dividers, amber sync warning callout, legal rows with divider and chevron, sans font for word values, update card spacing.
