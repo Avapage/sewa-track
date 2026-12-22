@@ -70,7 +70,8 @@ data class Settings(
     val lastSyncAt: Long = 0L,
     val syncCursor: Long = 0L,
     val updatedAt: Long = 0L,
-    val language: String = "id"
+    val language: String = "id",
+    val logoBase64: String = ""
 )
 
 data class Item(

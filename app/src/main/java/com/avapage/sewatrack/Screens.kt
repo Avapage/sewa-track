@@ -1,6 +1,12 @@
 package com.avapage.sewatrack
 
 import android.content.Intent
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.util.Base64
+import androidx.compose.foundation.Image
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -1442,6 +1448,32 @@ fun SettingsScreen(state: AppState, onBack: (() -> Unit)? = null) {
         }
     }
 
+    val logoLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.GetContent()
+    ) { uri ->
+        if (uri != null) {
+            try {
+                val bmp = context.contentResolver.openInputStream(uri)?.use {
+                    BitmapFactory.decodeStream(it)
+                } ?: throw IllegalStateException("bad image")
+                val scale = 256f / maxOf(bmp.width, bmp.height).toFloat()
+                val small = if (scale < 1f) Bitmap.createScaledBitmap(
+                    bmp, (bmp.width * scale).toInt().coerceAtLeast(1),
+                    (bmp.height * scale).toInt().coerceAtLeast(1), true
+                ) else bmp
+                val out = java.io.ByteArrayOutputStream()
+                small.compress(Bitmap.CompressFormat.JPEG, 82, out)
+                val encoded = Base64.encodeToString(out.toByteArray(), Base64.NO_WRAP)
+                state.update { d ->
+                    d.copy(settings = d.settings.copy(logoBase64 = encoded, updatedAt = nowMs()))
+                }
+                message = Lang.t("Logo toko disimpan.", "Shop logo saved.")
+            } catch (e: Exception) {
+                message = Lang.t("Gagal membaca gambar.", "Could not read that image.")
+            }
+        }
+    }
+
     fun saveSettings() {
         state.update { d ->
             d.copy(
@@ -1463,15 +1495,31 @@ fun SettingsScreen(state: AppState, onBack: (() -> Unit)? = null) {
                 LedgerCard {
                     Column {
                         Row(verticalAlignment = Alignment.CenterVertically) {
+                            val logoBmp = remember(data.settings.logoBase64) {
+                                runCatching {
+                                    val bytes = Base64.decode(data.settings.logoBase64, Base64.NO_WRAP)
+                                    BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
+                                }.getOrNull()
+                            }
                             Box(
-                                Modifier.size(40.dp).clip(CircleShape).background(Palette.Green),
+                                Modifier.size(48.dp).clip(CircleShape).background(Palette.Green)
+                                    .clickable { logoLauncher.launch("image/*") },
                                 contentAlignment = Alignment.Center
                             ) {
-                                Text(
-                                    (data.settings.memberName.ifBlank { data.settings.businessName })
-                                        .take(1).uppercase(),
-                                    style = MaterialTheme.typography.titleLarge, color = androidx.compose.ui.graphics.Color.White
-                                )
+                                if (logoBmp != null) {
+                                    Image(
+                                        logoBmp.asImageBitmap(),
+                                        contentDescription = Lang.t("Logo toko", "Shop logo"),
+                                        contentScale = ContentScale.Crop,
+                                        modifier = Modifier.fillMaxSize()
+                                    )
+                                } else {
+                                    Text(
+                                        (data.settings.memberName.ifBlank { data.settings.businessName })
+                                            .take(1).uppercase(),
+                                        style = MaterialTheme.typography.titleLarge, color = androidx.compose.ui.graphics.Color.White
+                                    )
+                                }
                             }
                             Spacer(Modifier.width(10.dp))
                             Column(Modifier.weight(1f)) {
@@ -1866,6 +1914,18 @@ fun SettingsScreen(state: AppState, onBack: (() -> Unit)? = null) {
                             d.copy(settings = d.settings.copy(businessName = it, updatedAt = nowMs()))
                         }
                     }, helper = Lang.t("Tersimpan otomatis, tampil di layar utama dan laporan", "Saved automatically, shown on the home screen and in reports"))
+                    GhostButton(
+                        if (data.settings.logoBase64.isBlank())
+                            Lang.t("Tambah logo toko", "Add shop logo")
+                        else Lang.t("Ganti logo toko", "Change shop logo")
+                    ) { logoLauncher.launch("image/*") }
+                    if (data.settings.logoBase64.isNotBlank()) {
+                        GhostButton(Lang.t("Hapus logo", "Remove logo")) {
+                            state.update { d ->
+                                d.copy(settings = d.settings.copy(logoBase64 = "", updatedAt = nowMs()))
+                            }
+                        }
+                    }
                     PrimaryButton(Lang.t("Simpan pengaturan", "Save settings")) { saveSettings() }
                 } else {
                     PrimaryButton(Lang.t("Simpan", "Save")) { saveSettings() }

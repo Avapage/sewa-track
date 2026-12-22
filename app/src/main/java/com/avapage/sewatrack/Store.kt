@@ -35,7 +35,7 @@ object Json {
         put("workspaceCode", s.workspaceCode)
         put("syncKey", s.syncKey)
         put("lastSyncAt", s.lastSyncAt); put("syncCursor", s.syncCursor)
-        put("updatedAt", s.updatedAt); put("language", s.language)
+        put("updatedAt", s.updatedAt); put("language", s.language); put("logoBase64", s.logoBase64)
     }
 
     fun settingsFromJson(o: JSONObject): Settings = Settings(
@@ -64,7 +64,8 @@ object Json {
         lastSyncAt = o.optLong("lastSyncAt"),
             syncCursor = o.optLong("syncCursor"),
         updatedAt = o.optLong("updatedAt"),
-        language = o.optString("language", "id")
+        language = o.optString("language", "id"),
+        logoBase64 = o.optString("logoBase64")
     )
 
 

@@ -60,6 +60,7 @@ object Sync {
                 .put("reminderHour", data.settings.reminderHour)
                 .put("ongkosCompanyPercent", data.settings.ongkosCompanyPercent)
                 .put("ownerPinHash", data.settings.ownerPinHash)
+                .put("logoBase64", data.settings.logoBase64)
         )
         data.items.forEach { add("item", it.id, it.updatedAt, it.deleted, Json.itemToJson(it)) }
         data.customers.forEach { add("customer", it.id, it.updatedAt, it.deleted, Json.customerToJson(it)) }
@@ -204,6 +205,7 @@ object Sync {
                             ),
                             ownerPinHash = payload.optString("ownerPinHash")
                                 .ifBlank { data.settings.ownerPinHash },
+                            logoBase64 = payload.optString("logoBase64", data.settings.logoBase64),
                             updatedAt = updatedAt
                         )
                     )

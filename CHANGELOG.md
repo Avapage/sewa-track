@@ -2,6 +2,10 @@
 
 Every SewaTrack release, newest first. Release notes on GitHub mirror this file.
 
+## v1.23.0
+
+Shop logo: pick an image in Settings under Business, or tap the profile avatar. Compressed on the phone, shown in the profile, synced to other phones.
+
 ## v1.22.1
 
 Expense dialog tidied: cream dialog surface instead of default lavender, category chips one line each, date field full width.
