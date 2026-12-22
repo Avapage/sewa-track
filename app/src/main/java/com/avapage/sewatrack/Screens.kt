@@ -992,7 +992,7 @@ fun ExpenseDialog(onDelete: (() -> Unit)? = null,initial: Expense?, onDismiss: (
                 TextFieldS(Lang.t("Untuk apa", "What for"), title, { title = it }, helper = Lang.t("Contoh: bensin antar, servis kompor, gaji", "Example: delivery fuel, stove service, wages"))
                 WrapChips(EXPENSE_CATEGORIES, categoryIndex) { categoryIndex = it }
                 MoneyField(Lang.t("Nominal", "Amount"), amount, { amount = it })
-                DateField(Lang.t("Tanggal", "Date"), day, { day = it })
+                DateField(Lang.t("Tanggal", "Date"), day, { day = it }, Modifier.fillMaxWidth())
                 TextFieldS(Lang.t("Catatan", "Note"), note, { note = it }, singleLine = false)
             }
         },

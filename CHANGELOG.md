@@ -2,6 +2,10 @@
 
 Every SewaTrack release, newest first. Release notes on GitHub mirror this file.
 
+## v1.22.1
+
+Expense dialog tidied: cream dialog surface instead of default lavender, category chips one line each, date field full width.
+
 ## v1.22.0
 
 New design skills applied (mobile-design craft floor, ux-designer): deleting an expense now offers Undo, destructive actions stay explicitly named, edge-to-edge from v1.21.1 included.

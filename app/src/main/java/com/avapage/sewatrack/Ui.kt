@@ -85,6 +85,10 @@ fun SewaTrackTheme(content: @Composable () -> Unit) {
         onSurface = Palette.Ink,
         surfaceVariant = Color(0xFFEEE5D2),
         onSurfaceVariant = Palette.Muted,
+        surfaceContainer = Palette.Paper,
+        surfaceContainerLow = Palette.Paper,
+        surfaceContainerHigh = Palette.Paper,
+        surfaceContainerHighest = Palette.Paper,
         outline = Palette.Line,
         error = Palette.Red
     )
@@ -304,7 +308,8 @@ fun WrapChips(
                         contentAlignment = Alignment.Center
                     ) {
                         Text(
-                            label, style = MaterialTheme.typography.labelLarge,
+                            label, style = MaterialTheme.typography.labelMedium,
+                            maxLines = 1, textAlign = TextAlign.Center,
                             color = chipFg
                         )
                     }
