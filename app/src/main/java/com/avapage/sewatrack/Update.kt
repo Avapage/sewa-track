@@ -57,7 +57,8 @@ object Updater {
     /** Downloads and verifies the APK, returns the file ready to install. */
     fun download(context: Context, update: AppUpdate, onProgress: (Int) -> Unit): File {
         val dir = File(context.cacheDir, "exports/updates").apply { mkdirs() }
-        val file = File(dir, "SewaTrack-${update.versionName}.apk")
+        val safeName = update.versionName.replace(Regex("[^A-Za-z0-9._-]"), "_")
+        val file = File(dir, "SewaTrack-$safeName.apk")
         val conn = URL(Sync.BASE + "/v1/app/apk").openConnection() as HttpURLConnection
         conn.connectTimeout = 15000
         conn.readTimeout = 60000
@@ -76,11 +77,19 @@ object Updater {
                     output.write(buffer, 0, read)
                     digest.update(buffer, 0, read)
                     done += read
+                    if (update.size > 0 && done > update.size) {
+                        file.delete()
+                        throw IllegalStateException("File update melebihi ukuran resmi, unduhan dibatalkan.")
+                    }
                     if (total > 0) onProgress(((done * 100) / total).toInt().coerceIn(0, 100))
                 }
             }
         }
-        if (update.sha256.isNotBlank()) {
+        if (update.sha256.isBlank() || update.size <= 0 || done != update.size) {
+            file.delete()
+            throw IllegalStateException("Metadata update tidak lengkap, unduhan dibatalkan.")
+        }
+        run {
             val actual = digest.digest().joinToString("") { "%02x".format(it) }
             if (!actual.equals(update.sha256, ignoreCase = true)) {
                 file.delete()

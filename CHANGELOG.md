@@ -2,6 +2,10 @@
 
 Every SewaTrack release, newest first. Release notes on GitHub mirror this file.
 
+## v1.26.2
+
+Security batch 1: password and PIN fields masked, Android backup disabled, FileProvider narrowed to cache exports, Excel formula injection guard, update download requires checksum and exact size with sanitized filename, dial number sanitized, notifications private on lock screen.
+
 ## v1.26.1
 
 Sticky page headers with a hairline divider on Rentals, Inventory, and Expenses while scrolling.

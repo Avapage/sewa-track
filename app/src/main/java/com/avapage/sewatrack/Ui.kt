@@ -249,6 +249,10 @@ fun TextFieldS(
             }
         } else null,
         keyboardOptions = KeyboardOptions(keyboardType = keyboard),
+        visualTransformation = if (keyboard == KeyboardType.Password ||
+            keyboard == KeyboardType.NumberPassword
+        ) androidx.compose.ui.text.input.PasswordVisualTransformation()
+        else androidx.compose.ui.text.input.VisualTransformation.None,
         supportingText = helper?.let { { Text(it) } },
         modifier = modifier.fillMaxWidth(),
         shape = RoundedCornerShape(12.dp),

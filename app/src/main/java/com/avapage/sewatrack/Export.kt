@@ -123,11 +123,11 @@ object Export {
                 val ref = colName(i) + rowIndex
                 val style = if (bold) """ s="1"""" else ""
                 when {
-                    cell is String && cell.startsWith("=SUM(") ->
+                    cell is String && cell.startsWith("\u0001SUM(") ->
                         sheet.append("""<c r="$ref"$style><f>${cell.drop(1)}</f></c>""")
                     cell is Number -> sheet.append("""<c r="$ref"$style><v>$cell</v></c>""")
                     else -> sheet.append(
-                        """<c r="$ref"$style t="inlineStr"><is><t xml:space="preserve">${xmlEscape(cell.toString())}</t></is></c>"""
+                        """<c r="$ref"$style t="inlineStr"><is><t xml:space="preserve">${xmlEscape(cell.toString().let { if (it.firstOrNull() in listOf('=', '+', '-', '@')) "'$it" else it })}</t></is></c>"""
                     )
                 }
             }
@@ -141,7 +141,7 @@ object Export {
         rowXml(
             totalRow,
             listOf("TOTAL", "", "", "", "", "", "", "",
-                if (rows.isEmpty()) 0L else "=SUM(I4:I${3 + rows.size})",
+                if (rows.isEmpty()) 0L else "\u0001SUM(I4:I${3 + rows.size})",
                 ongkosSplit(rentals.sumOf { it.ongkos }, ongkosCompanyPercent).first,
                 ongkosSplit(rentals.sumOf { it.ongkos }, ongkosCompanyPercent).second,
                 rentals.sumOf { it.subtotal }, rentals.sumOf { it.discount },
@@ -167,11 +167,11 @@ object Export {
                 val ref = colName(i) + sRow
                 val style = if (bold) """ s="1"""" else ""
                 when {
-                    cell is String && cell.startsWith("=SUM(") ->
+                    cell is String && cell.startsWith("\u0001SUM(") ->
                         summary.append("""<c r="$ref"$style><f>${cell.drop(1)}</f></c>""")
                     cell is Number -> summary.append("""<c r="$ref"$style><v>$cell</v></c>""")
                     else -> summary.append(
-                        """<c r="$ref"$style t="inlineStr"><is><t xml:space="preserve">${xmlEscape(cell.toString())}</t></is></c>"""
+                        """<c r="$ref"$style t="inlineStr"><is><t xml:space="preserve">${xmlEscape(cell.toString().let { if (it.firstOrNull() in listOf('=', '+', '-', '@')) "'$it" else it })}</t></is></c>"""
                     )
                 }
             }
@@ -311,11 +311,11 @@ object Export {
                 val ref = colName(i) + rowIndex
                 val style = if (bold) " s=\"1\"" else ""
                 when {
-                    cell is String && cell.startsWith("=SUM(") ->
+                    cell is String && cell.startsWith("\u0001SUM(") ->
                         expenseSheet.append("<c r=\"$ref\"$style><f>${cell.drop(1)}</f></c>")
                     cell is Number -> expenseSheet.append("<c r=\"$ref\"$style><v>$cell</v></c>")
                     else -> expenseSheet.append(
-                        "<c r=\"$ref\"$style t=\"inlineStr\"><is><t xml:space=\"preserve\">${xmlEscape(cell.toString())}</t></is></c>"
+                        "<c r=\"$ref\"$style t=\"inlineStr\"><is><t xml:space=\"preserve\">${xmlEscape(cell.toString().let { if (it.firstOrNull() in listOf('=', '+', '-', '@')) "'$it" else it })}</t></is></c>"
                     )
                 }
             }
@@ -326,7 +326,7 @@ object Export {
             eRowXml(2 + i, listOf(fmtDate(e.day), e.title, e.category, e.amount, e.createdBy, e.note))
         }
         eRowXml(2 + expenses.size, listOf("TOTAL", "", "",
-            if (expenses.isEmpty()) 0L else "=SUM(D2:D${1 + expenses.size})", "", ""), bold = true)
+            if (expenses.isEmpty()) 0L else "\u0001SUM(D2:D${1 + expenses.size})", "", ""), bold = true)
         expenseSheet.append("</sheetData><autoFilter ref=\"A1:F${1 + expenses.size}\"/></worksheet>")
 
         val file = File(exportDir(context), "laporan-sewa-${stamp()}.xlsx")

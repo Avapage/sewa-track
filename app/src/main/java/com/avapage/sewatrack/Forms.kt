@@ -921,7 +921,7 @@ fun RentalDetail(
                             context.startActivity(Reminders.waIntent(rental.phone, text))
                         }
                         ActionChip(Lang.t("Telepon", "Call"), Icons.Filled.Call, Modifier.weight(1f)) {
-                            context.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:${rental.phone}")))
+                            context.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:" + rental.phone.filter { it.isDigit() || it == '+' })))
                         }
                     }
                     if (rental.address.isNotBlank()) {
