@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -71,6 +72,7 @@ object Palette {
     val Blue = Color(0xFF1D4E89)
     val BlueSoft = Color(0xFFD8E4F2)
     val Gold = Color(0xFFE8A13A)
+    val SurfaceVariant = Color(0xFFEEE5D2)
 }
 
 @Composable
@@ -256,28 +258,37 @@ fun TextFieldS(
 fun ChoiceChips(
     options: List<String>, selected: Int, onSelect: (Int) -> Unit
 ) {
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-        options.forEachIndexed { i, label ->
-            val active = i == selected
-            val chipInteraction = remember { MutableInteractionSource() }
-            val chipBg by animateColorAsState(
-                if (active) Palette.Green else Palette.Card, label = "chipBg"
-            )
-            val chipFg by animateColorAsState(
-                if (active) Color.White else Palette.Ink, label = "chipFg"
-            )
-            Box(
-                Modifier.weight(1f).pressScale(chipInteraction).clip(RoundedCornerShape(12.dp))
-                    .background(chipBg)
-                    .border(1.dp, if (active) Palette.Green else Palette.Line, RoundedCornerShape(12.dp))
-                    .clickable(interactionSource = chipInteraction, indication = null) { onSelect(i) }
-                    .padding(vertical = 11.dp),
-                contentAlignment = Alignment.Center
-            ) {
-                Text(
-                    label, style = MaterialTheme.typography.labelLarge,
-                    color = chipFg
+    androidx.compose.foundation.layout.BoxWithConstraints(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp))
+            .background(Palette.SurfaceVariant).padding(4.dp)
+    ) {
+        val segW = maxWidth / options.size
+        val offsetX by androidx.compose.animation.core.animateDpAsState(
+            segW * selected,
+            androidx.compose.animation.core.spring(
+                dampingRatio = 0.85f,
+                stiffness = androidx.compose.animation.core.Spring.StiffnessMediumLow
+            ),
+            label = "segmentedPill"
+        )
+        Box(
+            Modifier.offset(x = offsetX).width(segW).height(42.dp)
+                .clip(RoundedCornerShape(11.dp)).background(Palette.Green)
+        )
+        Row(Modifier.fillMaxWidth()) {
+            options.forEachIndexed { i, label ->
+                val active = i == selected
+                val chipFg by animateColorAsState(
+                    if (active) Color.White else Palette.Ink, label = "chipFg"
                 )
+                Box(
+                    Modifier.weight(1f).height(42.dp)
+                        .clip(RoundedCornerShape(11.dp))
+                        .clickable { onSelect(i) },
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(label, style = MaterialTheme.typography.labelLarge, color = chipFg, maxLines = 1)
+                }
             }
         }
     }

@@ -2,6 +2,10 @@
 
 Every SewaTrack release, newest first. Release notes on GitHub mirror this file.
 
+## v1.24.3
+
+Real segmented control: one track with a green pill that springs between segments, replacing colour-only chips.
+
 ## v1.24.2
 
 Financial report screen: exact rupiah amounts instead of truncated thousands so figures add up at a glance, equal-height KPI cards, shorter delivery split title with company/driver preset caption and Custom badge, one-line helper, thinner KPI accent.
