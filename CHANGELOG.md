@@ -2,6 +2,10 @@
 
 Every SewaTrack release, newest first. Release notes on GitHub mirror this file.
 
+## v1.25.2
+
+Settings polish checklist: no truncated overdue row, member timestamp without seconds, reminder hour shown as 07:00, one-line copy and sync buttons with sync outlined, sign out, PIN and danger actions grouped in cards with dividers, amber sync warning callout, legal rows with divider and chevron, sans font for word values, update card spacing.
+
 ## v1.25.1
 
 Bottom bar tab pill no longer stacks with the click ripple.

@@ -1801,16 +1801,18 @@ fun SettingsScreen(state: AppState, onBack: (() -> Unit)? = null) {
                         }
                     }
                 }
-                GhostButton(Lang.t("Sign out dari HP ini", "Sign out of this phone"), Palette.Red) { showSignOutDialog = true }
-                if (isOwner) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Box(Modifier.weight(1f)) {
-                            GhostButton(if (data.settings.ownerPinHash.isBlank()) Lang.t("Buat PIN owner", "Create owner PIN") else Lang.t("Ganti PIN owner", "Change owner PIN")) {
+                LedgerCard {
+                    Column {
+                        GhostButton(Lang.t("Sign out dari HP ini  >", "Sign out of this phone  >"), Palette.Red) { showSignOutDialog = true }
+                        if (isOwner) {
+                            HorizontalDivider(color = Palette.Line)
+                            GhostButton(if (data.settings.ownerPinHash.isBlank()) Lang.t("Buat PIN owner  >", "Create owner PIN  >") else Lang.t("Ganti PIN owner  >", "Change owner PIN  >")) {
                                 pinInput = ""; showSetPinDialog = true
                             }
                         }
                     }
-                } else {
+                }
+                if (!isOwner) {
                     PrimaryButton(Lang.t("Masuk sebagai Owner", "Sign in as Owner")) { pinInput = ""; showPinDialog = true }
                     Text(
                         Lang.t("Butuh PIN owner. Karyawan tetap bisa catat sewa, pembayaran, tambah hari, dan pengembalian.", "Owner PIN required. Employees can still record rentals, payments, extensions, and returns."),
@@ -1856,7 +1858,7 @@ fun SettingsScreen(state: AppState, onBack: (() -> Unit)? = null) {
                                         member.phone,
                                         if (!member.active) Lang.t("Nonaktif", "Inactive")
                                         else if (member.lastSeenAt > 0)
-                                            Lang.t("terakhir aktif ${fmtTimestamp(member.lastSeenAt)}", "last active ${fmtTimestamp(member.lastSeenAt)}")
+                                            java.text.SimpleDateFormat("d MMM yyyy, HH.mm", java.util.Locale("in", "ID")).format(java.util.Date(member.lastSeenAt))
                                         else ""
                                     ).filter { it.isNotBlank() }.joinToString(" • "),
                                     style = MaterialTheme.typography.bodySmall, color = Palette.Muted
@@ -1890,7 +1892,7 @@ fun SettingsScreen(state: AppState, onBack: (() -> Unit)? = null) {
                             valueColor = if (notifGranted) Palette.Green else Palette.Red)
                         KvRow(Lang.t("H-1 booking", "Day before booking"), "19.00")
                         KvRow(Lang.t("Pagi hari H dan kembali", "Morning of start and return"), fmtMinute(reminderHour * 60))
-                        KvRow(Lang.t("Telat", "Overdue"), Lang.t("Pagi setelah batas kembali", "Morning after the return deadline"))
+                        KvRow(Lang.t("Telat", "Overdue"), Lang.t("${fmtMinute(reminderHour * 60)} (besoknya)", "${fmtMinute(reminderHour * 60)} (next day)"))
                     }
                 }
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -1904,6 +1906,7 @@ fun SettingsScreen(state: AppState, onBack: (() -> Unit)? = null) {
                             d.copy(settings = d.settings.copy(reminderHour = it, updatedAt = nowMs()))
                         }
                     }, min = 0, max = 23)
+                    Text(":00", style = MaterialTheme.typography.bodyMedium)
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     Box(Modifier.weight(1f)) {
@@ -2043,10 +2046,16 @@ fun SettingsScreen(state: AppState, onBack: (() -> Unit)? = null) {
                                 else java.text.SimpleDateFormat("d MMM HH.mm", java.util.Locale("in", "ID"))
                                     .format(java.util.Date(data.settings.lastSyncAt))
                             )
-                            Text(
-                                Lang.t("Untuk HP karyawan pakai kode undangan pendek di bawah. Kode panjang berisi kunci utama usaha, jangan disebar.", "For employee phones, use the short invite code below. The long code contains the master business key, do not share it."),
-                                style = MaterialTheme.typography.bodySmall, color = Palette.Amber
-                            )
+                            Spacer(Modifier.height(8.dp))
+                            Box(
+                                Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp))
+                                    .background(Palette.AmberSoft).padding(12.dp)
+                            ) {
+                                Text(
+                                    Lang.t("Untuk HP karyawan pakai kode undangan pendek di bawah. Kode panjang berisi kunci utama usaha, jangan disebar.", "For employee phones, use the short invite code below. The long code contains the master business key, do not share it."),
+                                    style = MaterialTheme.typography.bodySmall, color = Palette.Ink
+                                )
+                            }
                         }
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -2063,7 +2072,7 @@ fun SettingsScreen(state: AppState, onBack: (() -> Unit)? = null) {
                         ) {
                             Icon(Icons.Filled.ContentCopy, contentDescription = null)
                             Spacer(Modifier.width(8.dp))
-                            Text(Lang.t("Salin kode panjang", "Copy long code"), style = MaterialTheme.typography.labelLarge)
+                            Text(Lang.t("Salin kode", "Copy key"), style = MaterialTheme.typography.labelLarge)
                         }
                         Button(
                             onClick = {
@@ -2079,11 +2088,11 @@ fun SettingsScreen(state: AppState, onBack: (() -> Unit)? = null) {
                             enabled = !busy,
                             modifier = Modifier.weight(1f).height(50.dp),
                             shape = RoundedCornerShape(14.dp),
-                            colors = ButtonDefaults.buttonColors(containerColor = Palette.Green)
+                            colors = ButtonDefaults.buttonColors(containerColor = Palette.Card, contentColor = Palette.Green)
                         ) {
                             Icon(Icons.Filled.Sync, contentDescription = null)
                             Spacer(Modifier.width(8.dp))
-                            Text(if (busy) Lang.t("Menyinkron...", "Syncing...") else Lang.t("Sinkron sekarang", "Sync now"), style = MaterialTheme.typography.labelLarge)
+                            Text(if (busy) Lang.t("Menyinkron...", "Syncing...") else Lang.t("Sinkron", "Sync now"), style = MaterialTheme.typography.labelLarge)
                         }
                     }
                 }
@@ -2116,11 +2125,16 @@ fun SettingsScreen(state: AppState, onBack: (() -> Unit)? = null) {
                             }
                         }
                     }
-                    GhostButton(Lang.t("Ganti kunci sinkron (putuskan HP lama)", "Change sync key (disconnect old phones)"), Palette.Red) {
-                        showRotateDialog = true
-                    }
-                    GhostButton(Lang.t("Hapus data usaha dari server", "Delete business data from server"), Palette.Red) {
-                        showDeleteDialog = true
+                    LedgerCard {
+                        Column {
+                            GhostButton(Lang.t("Ganti kunci sinkron (putuskan HP lama)  >", "Change sync key (disconnect old phones)  >"), Palette.Red) {
+                                showRotateDialog = true
+                            }
+                            HorizontalDivider(color = Palette.Line)
+                            GhostButton(Lang.t("Hapus data usaha dari server  >", "Delete business data from server  >"), Palette.Red) {
+                                showDeleteDialog = true
+                            }
+                        }
                     }
                 }
                 if (message.isNotBlank()) {
@@ -2157,7 +2171,7 @@ fun SettingsScreen(state: AppState, onBack: (() -> Unit)? = null) {
                 SectionTitle("Legal")
                 LedgerCard {
                     Column {
-                        GhostButton(Lang.t("Kebijakan privasi", "Privacy policy")) {
+                        GhostButton(Lang.t("Kebijakan privasi  >", "Privacy policy  >")) {
                             context.startActivity(
                                 android.content.Intent(
                                     android.content.Intent.ACTION_VIEW,
@@ -2167,7 +2181,8 @@ fun SettingsScreen(state: AppState, onBack: (() -> Unit)? = null) {
                                 )
                             )
                         }
-                        GhostButton(Lang.t("Syarat penggunaan", "Terms of use")) {
+                        HorizontalDivider(color = Palette.Line)
+                        GhostButton(Lang.t("Syarat penggunaan  >", "Terms of use  >")) {
                             context.startActivity(
                                 android.content.Intent(
                                     android.content.Intent.ACTION_VIEW,
@@ -2183,6 +2198,7 @@ fun SettingsScreen(state: AppState, onBack: (() -> Unit)? = null) {
                 LedgerCard {
                     Column {
                         KvRow(Lang.t("Versi terpasang", "Installed version"), Updater.currentVersionName(context))
+                        Spacer(Modifier.height(6.dp))
                         Text(
                             Lang.t("Update terinstall langsung di atas versi ini. Data, pengaturan, dan kode usaha tetap aman, tidak perlu uninstall.", "Updates install directly over this version. Data, settings, and business code stay safe, no uninstall needed."),
                             style = MaterialTheme.typography.bodySmall, color = Palette.Muted
