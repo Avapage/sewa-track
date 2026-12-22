@@ -387,7 +387,9 @@ async function sync(env, body) {
       data,
     };
   });
-  return json({ records, serverTime: Date.now(), cursor: Date.now() });
+  const hasMore = results.length >= 5000;
+  const cursor = hasMore ? results[results.length - 1].server_at : Date.now();
+  return json({ records, serverTime: Date.now(), cursor, hasMore });
 }
 
 // ---- In-app update distribution ----
@@ -597,10 +599,17 @@ async function signin(env, body) {
   if (!email || !password) return fail(400, "email dan password wajib diisi");
   await ensureUsers(env);
   const user = await env.DB.prepare("SELECT * FROM users WHERE email = ?").bind(email).first();
-  if (!user || !timingSafeEqual("", user.pass_hash)) {
+  if (!user) return fail(401, "email atau password salah");
+  let syncKey;
+  try {
+    syncKey = await decryptWith(password, user.key_enc);
+  } catch {
     return fail(401, "email atau password salah");
   }
-  const syncKey = await decryptWith(password, user.key_enc);
+  if (user.pass_hash) {
+    await env.DB.prepare("UPDATE users SET pass_hash = ? WHERE email = ?")
+      .bind("", email).run().catch(() => {});
+  }
   const workspace = await env.DB.prepare(
     "SELECT business_name FROM workspaces WHERE code = ?"
   ).bind(user.code).first();
@@ -697,6 +706,8 @@ async function rotate(env, body) {
   await env.DB.prepare("UPDATE member_tokens SET revoked = 1 WHERE code = ?")
     .bind(workspace.code).run().catch(() => {});
   await env.DB.prepare("UPDATE invites SET used = 1 WHERE code = ?")
+    .bind(workspace.code).run().catch(() => {});
+  await env.DB.prepare("DELETE FROM users WHERE code = ?")
     .bind(workspace.code).run().catch(() => {});
   return json({ ok: true, syncKey });
 }

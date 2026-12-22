@@ -275,6 +275,10 @@ object Sync {
             lastSyncAt = nowMs(),
             syncCursor = maxOf(data.settings.syncCursor, res.optLong("cursor"))
         ))
+        if (res.optBoolean("hasMore")) {
+            val (more, _) = syncData(data) { data }
+            return more to "Sinkron selesai. ${remote.length()} data diperiksa."
+        }
         return data to "Sinkron selesai. ${remote.length()} data diperiksa."
     }
 }

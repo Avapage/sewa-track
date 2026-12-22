@@ -11,8 +11,8 @@ android {
         applicationId 'com.avapage.sewatrack'
         minSdk 29
         targetSdk 36
-        versionCode 78
-        versionName '1.27.2'
+        versionCode 79
+        versionName '1.27.3'
     }
     signingConfigs {
         release {

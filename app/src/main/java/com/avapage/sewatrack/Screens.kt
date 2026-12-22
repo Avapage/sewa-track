@@ -2653,7 +2653,7 @@ fun SettingsScreen(state: AppState, onBack: (() -> Unit)? = null) {
                         title = { Text(Lang.t("PIN owner", "Owner PIN")) },
                         text = {
                             Column {
-                                Text(Lang.t("PIN ini dipakai karyawan untuk masuk sebagai Owner. Minimal 4 angka, ikut tersinkron sebagai hash, PIN aslinya tidak disimpan.", "Employees use this PIN to sign in as Owner. At least 4 digits, synced as a hash, the PIN itself is never stored."))
+                                Text(Lang.t("PIN ini dipakai karyawan untuk masuk sebagai Owner. Minimal 6 angka, ikut tersinkron sebagai hash, PIN aslinya tidak disimpan.", "Employees use this PIN to sign in as Owner. At least 6 digits, synced as a hash, the PIN itself is never stored."))
                                 Spacer(Modifier.height(6.dp))
                                 TextFieldS(Lang.t("PIN baru", "New PIN"), pinInput, { pinInput = it.filter { c -> c.isDigit() }.take(8) },
                                     keyboard = androidx.compose.ui.text.input.KeyboardType.NumberPassword)
@@ -2661,7 +2661,7 @@ fun SettingsScreen(state: AppState, onBack: (() -> Unit)? = null) {
                         },
                         confirmButton = {
                             TextButton(onClick = {
-                                if (pinInput.length >= 4) {
+                                if (pinInput.length >= 6) {
                                     state.update { d ->
                                         d.copy(settings = d.settings.copy(
                                             ownerPinHash = hashPin(pinInput), updatedAt = nowMs()
@@ -2670,7 +2670,7 @@ fun SettingsScreen(state: AppState, onBack: (() -> Unit)? = null) {
                                     showSetPinDialog = false
                                     message = Lang.t("PIN owner disimpan.", "Owner PIN saved.")
                                 } else {
-                                    message = Lang.t("PIN minimal 4 angka.", "PIN must be at least 4 digits.")
+                                    message = Lang.t("PIN minimal 6 angka.", "PIN must be at least 6 digits.")
                                 }
                             }) { Text(Lang.t("Simpan PIN", "Save PIN")) }
                         },

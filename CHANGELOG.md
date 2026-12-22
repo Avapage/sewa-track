@@ -2,13 +2,17 @@
 
 Every SewaTrack release, newest first. Release notes on GitHub mirror this file.
 
+## v1.27.3
+
+Pull pagination cursor returns last server timestamp with hasMore and client loops, no silent record loss over 5000 changes. New owner PIN minimum 6 digits. Server sign-in legacy accounts fixed, rotation invalidates stale worker recovery copies.
+
 ## v1.27.2
 
 Security batch 7: copied master key and invite codes are marked sensitive on Android 13+ and clear from the clipboard after one minute if still present. Server reads request bodies with a streaming 8 MB cap instead of buffering the whole body first.
 
 ## v1.27.1
 
-Security batch 4 and 5: server password authentication by decryption with PBKDF2 600k versioned ciphertext and legacy re-encryption, wider rate limits. Client refuses implicit-flow deep link tokens, logo decode bounds checked, owner PIN hash upgraded to 210k iterations on unlock.
+Security batch 4 and 5: server password authentication by decryption with PBKDF2 100k (Workers cap) versioned ciphertext and legacy re-encryption, wider rate limits. Client refuses implicit-flow deep link tokens, logo decode bounds checked, owner PIN hash upgraded to 210k iterations on unlock.
 
 ## v1.27.0
 
