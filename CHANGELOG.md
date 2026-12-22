@@ -2,6 +2,10 @@
 
 Every SewaTrack release, newest first. Release notes on GitHub mirror this file.
 
+## v1.24.1
+
+Account card revision: Sign in with shows the current method only, email one line with ellipsis, last sync without seconds, dividers between profile, metadata, and linked accounts, Email and password row without repeating the address, verification warning as a soft callout, resend as secondary button. Palette and six tabs unchanged.
+
 ## v1.24.0
 
 Motion picks from DesignBookmark, user selected: tab pill and segmented control already sliding, number stepper digits roll, stock bar springs as an animated availability meter, pull to refresh sync on Today. Odometer, copy button, expand card skipped by user order.

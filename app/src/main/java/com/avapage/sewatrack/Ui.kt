@@ -378,7 +378,8 @@ fun KvRow(label: String, value: String, bold: Boolean = false, valueColor: Color
             modifier = Modifier.weight(1f).padding(end = 16.dp)
         )
         Text(
-            value,
+            value, maxLines = 1,
+            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
             style = if (bold) MaterialTheme.typography.titleMedium else MaterialTheme.typography.bodyMedium,
             color = valueColor, fontFamily = Tabular,
             textAlign = androidx.compose.ui.text.style.TextAlign.End,

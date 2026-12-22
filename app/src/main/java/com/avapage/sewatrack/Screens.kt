@@ -1545,30 +1545,36 @@ fun SettingsScreen(state: AppState, onBack: (() -> Unit)? = null) {
                                 if (isOwner) Palette.GreenSoft else Palette.BlueSoft
                             )
                         }
+                        Spacer(Modifier.height(10.dp))
+                        androidx.compose.material3.HorizontalDivider(color = Palette.Line)
                         Spacer(Modifier.height(6.dp))
                         KvRow(
                             "Sign in with",
                             when {
+                                data.settings.googleConnected -> "Google"
                                 data.settings.accountEmail.isNotBlank() ->
-                                    "Email ${data.settings.accountEmail}"
+                                    data.settings.accountEmail
                                 data.settings.workspaceCode.isBlank() -> Lang.t("Guest, tanpa akun", "Guest, no account")
                                 else -> Lang.t("Kode usaha ${data.settings.workspaceCode}", "Business code ${data.settings.workspaceCode}")
                             }
                         )
                         KvRow(
                             Lang.t("Sinkron terakhir", "Last sync"),
-                            if (data.settings.lastSyncAt > 0) fmtTimestamp(data.settings.lastSyncAt) else Lang.t("Belum pernah", "Never")
+                            if (data.settings.lastSyncAt > 0) fmtTimestamp(data.settings.lastSyncAt).dropLast(3) else Lang.t("Belum pernah", "Never")
                         )
                         KvRow(
                             Lang.t("Akses", "Access"),
                             if (isOwner) Lang.t("Semua fitur", "All features") else Lang.t("Operasional, tanpa laporan", "Operations, no reports")
                         )
-                        Spacer(Modifier.height(6.dp))
-                        Text(Lang.t("Terhubung ke", "Connected to"), style = MaterialTheme.typography.titleMedium)
+                        Spacer(Modifier.height(10.dp))
+                        androidx.compose.material3.HorizontalDivider(color = Palette.Line)
+                        Spacer(Modifier.height(10.dp))
+                        Text(Lang.t("Akun terhubung", "Linked accounts"), style = MaterialTheme.typography.titleMedium)
                         Spacer(Modifier.height(4.dp))
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text("Google", Modifier.weight(1f),
                                 style = MaterialTheme.typography.bodyLarge)
+                            Spacer(Modifier.width(8.dp))
                             StatusPill(
                                 if (data.settings.googleConnected) "Connected" else "Not connected",
                                 if (data.settings.googleConnected) Palette.Green else Palette.Muted,
@@ -1578,10 +1584,10 @@ fun SettingsScreen(state: AppState, onBack: (() -> Unit)? = null) {
                         Spacer(Modifier.height(4.dp))
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text(
-                                "Email" + if (data.settings.accountEmail.isNotBlank())
-                                    " ${data.settings.accountEmail}" else "",
+                                "Email & password",
                                 Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge
                             )
+                            Spacer(Modifier.width(8.dp))
                             StatusPill(
                                 if (data.settings.emailConnected) "Connected" else "Not connected",
                                 if (data.settings.emailConnected) Palette.Green else Palette.Muted,
@@ -1592,6 +1598,7 @@ fun SettingsScreen(state: AppState, onBack: (() -> Unit)? = null) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text(Lang.t("Verifikasi email", "Email verification"), Modifier.weight(1f),
                                 style = MaterialTheme.typography.bodyLarge)
+                            Spacer(Modifier.width(8.dp))
                             StatusPill(
                                 if (data.settings.emailVerified) "Verified" else "Not verified",
                                 if (data.settings.emailVerified) Palette.Green else Palette.Red,
@@ -1601,13 +1608,19 @@ fun SettingsScreen(state: AppState, onBack: (() -> Unit)? = null) {
                         if (data.settings.googleConnected && !data.settings.emailVerified &&
                             data.settings.accountEmail.isNotBlank()
                         ) {
-                            Spacer(Modifier.height(4.dp))
-                            Text(
-                                Lang.t("Wajib verifikasi email sesudah sign in Google. ", "Email verification is required after signing in with Google. ") +
-                                    Lang.t("Cek inbox ${data.settings.accountEmail}, lalu sign in ulang.", "Check the inbox for ${data.settings.accountEmail}, then sign in again."),
-                                style = MaterialTheme.typography.bodyMedium, color = Palette.Red
-                            )
-                            Spacer(Modifier.height(4.dp))
+                            Spacer(Modifier.height(8.dp))
+                            Row(
+                                Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp))
+                                    .background(Palette.AmberSoft).padding(12.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    Lang.t("Verifikasi email untuk menyelesaikan sign in Google. Cek inbox, lalu sign in lagi.",
+                                        "Verify your email to finish Google sign-in. Check your inbox, then sign in again."),
+                                    style = MaterialTheme.typography.bodyMedium, color = Palette.Ink
+                                )
+                            }
+                            Spacer(Modifier.height(8.dp))
                             PrimaryButton(Lang.t("Sudah verifikasi, cek ulang", "I have verified, check again")) {
                                 state.scope.launch {
                                     try {
@@ -1630,8 +1643,8 @@ fun SettingsScreen(state: AppState, onBack: (() -> Unit)? = null) {
                                     }
                                 }
                             }
-                            Spacer(Modifier.height(4.dp))
-                            PrimaryButton(Lang.t("Kirim ulang email verifikasi", "Resend verification email")) {
+                            Spacer(Modifier.height(8.dp))
+                            GhostButton(Lang.t("Kirim ulang email verifikasi", "Resend verification email")) {
                                 state.scope.launch {
                                     try {
                                         withContext(Dispatchers.IO) {
