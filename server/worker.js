@@ -32,7 +32,10 @@ function ensureSchema(env) {
       ),
     ]).then(() => env.DB.prepare(
       "ALTER TABLE records ADD COLUMN server_at INTEGER NOT NULL DEFAULT 0"
-    ).run().catch(() => {})).catch((err) => {
+    ).run().catch(() => {})).then(() => env.DB.batch([
+      env.DB.prepare("CREATE INDEX IF NOT EXISTS idx_records_delta ON records (code, server_at)"),
+      env.DB.prepare("CREATE INDEX IF NOT EXISTS idx_records_kind ON records (code, kind)"),
+    ]).catch(() => {})).catch((err) => {
       schemaReady = null; // allow retry on a later request
       throw err;
     });
@@ -349,7 +352,7 @@ async function sync(env, body) {
   ).bind(workspace.code, Date.now() - 90 * 24 * 3600 * 1000).run();
   const { results } = await env.DB.prepare(
     "SELECT kind, id, updated_at, deleted, data, server_at FROM records " +
-    "WHERE code = ? AND server_at > ?"
+    "WHERE code = ? AND server_at > ? ORDER BY server_at LIMIT 5000"
   ).bind(workspace.code, since).all();
   const visible = workspace.authKind === "member" && !workspace.promotedOwner
     ? results.filter((row) => row.kind !== "activity")
