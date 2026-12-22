@@ -570,6 +570,11 @@ fun SewaListScreen(state: AppState, onOpenRental: (String) -> Unit, onNewRental:
     LazyColumn(
             Modifier.fillMaxSize().padding(horizontal = 16.dp),
             contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = 88.dp)) {
+        stickyHeader {
+            Column(Modifier.background(Palette.Paper)) {
+            HorizontalDivider(color = Palette.Line)
+            }
+        }
         item {
             TopBar(Lang.t("Transaksi sewa", "Rental transactions"), Lang.t("${data.liveRentals.size} transaksi", "${data.liveRentals.size} rentals"))
             TextFieldS(Lang.t("Cari customer, barang, kode, nomor WA", "Search customer, item, code, WhatsApp number"), query, { query = it })
@@ -697,6 +702,11 @@ fun BarangScreen(state: AppState, onAddItem: () -> Unit, onEditItem: (String) ->
     LazyColumn(
             Modifier.fillMaxSize().padding(horizontal = 16.dp),
             contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = 88.dp)) {
+        stickyHeader {
+            Column(Modifier.background(Palette.Paper)) {
+            HorizontalDivider(color = Palette.Line)
+            }
+        }
         item {
             TopBar(Lang.t("Inventory barang", "Item inventory"), Lang.t("${data.liveItems.size} jenis barang", "${data.liveItems.size} item types"))
             TextFieldS(Lang.t("Cari barang atau kategori", "Search items or categories"), query, { query = it })
@@ -913,6 +923,11 @@ fun PengeluaranScreen(state: AppState) {
     LazyColumn(
             Modifier.fillMaxSize().padding(horizontal = 16.dp),
             contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = 88.dp)) {
+        stickyHeader {
+            Column(Modifier.background(Palette.Paper)) {
+            HorizontalDivider(color = Palette.Line)
+            }
+        }
         item {
             TopBar(Lang.t("Pengeluaran", "Expenses"), Lang.t("Tercatat terpisah, tersinkron ke laporan keuangan", "Recorded separately, synced into financial reports"))
             ChoiceChips(listOf(Lang.t("7 hari", "7 days"), Lang.t("Bulan ini", "This month"), Lang.t("Semua", "All")), period) { period = it }

@@ -2,6 +2,10 @@
 
 Every SewaTrack release, newest first. Release notes on GitHub mirror this file.
 
+## v1.26.1
+
+Sticky page headers with a hairline divider on Rentals, Inventory, and Expenses while scrolling.
+
 ## v1.26.0
 
 Motion per screen: smart extended FAB shrinks to a round icon on scroll down, calendar month slides by direction, active date springs, swipe a rental card to open details with haptic, filter edge fade, stock warning as a soft pill. Stock bar, animateItem lists, and tab transitions already animated.
