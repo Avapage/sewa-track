@@ -278,21 +278,21 @@ fun HariIniScreen(
 
         if (overdue.isNotEmpty()) {
             item { SectionTitle(Lang.t("Telat kembali", "Overdue returns"), Lang.t("${overdue.size} transaksi", "${overdue.size} rentals")) }
-            items(overdue, key = { it.id }) { r ->
+            items(overdue, key = { it.id }, contentType = { "row" }) { r ->
                 RentalRow(r, stockWarning = data.hasStockConflict(r), modifier = Modifier.animateItem()) { onOpenRental(r.id) }
                 Spacer(Modifier.height(10.dp))
             }
         }
         if (outToday.isNotEmpty()) {
             item { SectionTitle(Lang.t("Keluar hari ini", "Going out today"), Lang.t("urut jam", "by time")) }
-            items(outToday, key = { it.id }) { r ->
+            items(outToday, key = { it.id }, contentType = { "row" }) { r ->
                 RentalRow(r, stockWarning = data.hasStockConflict(r), modifier = Modifier.animateItem()) { onOpenRental(r.id) }
                 Spacer(Modifier.height(10.dp))
             }
         }
         if (dueToday.isNotEmpty()) {
             item { SectionTitle(Lang.t("Kembali hari ini", "Due back today"), Lang.t("urut jam", "by time")) }
-            items(dueToday, key = { it.id }) { r ->
+            items(dueToday, key = { it.id }, contentType = { "row" }) { r ->
                 RentalRow(r, stockWarning = data.hasStockConflict(r), modifier = Modifier.animateItem()) { onOpenRental(r.id) }
                 Spacer(Modifier.height(10.dp))
             }
@@ -319,7 +319,7 @@ fun HariIniScreen(
         }
         if (tomorrow.isNotEmpty()) {
             item { SectionTitle(Lang.t("Besok", "Tomorrow"), Lang.t("${tomorrow.size} agenda", "${tomorrow.size} scheduled")) }
-            items(tomorrow, key = { it.id }) { r ->
+            items(tomorrow, key = { it.id }, contentType = { "row" }) { r ->
                 RentalRow(r, stockWarning = data.hasStockConflict(r), modifier = Modifier.animateItem()) { onOpenRental(r.id) }
                 Spacer(Modifier.height(10.dp))
             }
@@ -481,7 +481,7 @@ fun JadwalScreen(state: AppState, onOpenRental: (String) -> Unit) {
         if (dayRentals.isEmpty()) {
             item { Text(Lang.t("Tidak ada transaksi yang menyentuh tanggal ini.", "No rentals touch this date."), color = Palette.Muted, style = MaterialTheme.typography.bodyMedium) }
         }
-        items(dayRentals, key = { it.id }) { r ->
+        items(dayRentals, key = { it.id }, contentType = { "row" }) { r ->
             RentalRow(r, stockWarning = data.hasStockConflict(r), modifier = Modifier.animateItem()) { onOpenRental(r.id) }
             Spacer(Modifier.height(10.dp))
         }
@@ -568,7 +568,7 @@ fun SewaListScreen(state: AppState, onOpenRental: (String) -> Unit, onNewRental:
                 )
             }
         }
-        items(rentals, key = { it.id }) { r ->
+        items(rentals, key = { it.id }, contentType = { "row" }) { r ->
             RentalRow(r, stockWarning = data.hasStockConflict(r), onDelete = if (data.settings.role == Role.OWNER) ({ deleteTarget = r }) else null, modifier = Modifier.animateItem()) { onOpenRental(r.id) }
             Spacer(Modifier.height(10.dp))
         }
@@ -635,7 +635,7 @@ fun BarangScreen(state: AppState, onAddItem: () -> Unit, onEditItem: (String) ->
                 )
             }
         }
-        items(itemsList, key = { it.id }) { item ->
+        items(itemsList, key = { it.id }, contentType = { "row" }) { item ->
             val availToday = data.availableOn(item, today())
             val out = data.outToday(item)
             LedgerCard(modifier = Modifier.animateItem(), onClick = if (data.settings.role == Role.OWNER) ({ onEditItem(item.id) }) else null) {
@@ -745,7 +745,7 @@ fun CustomerScreen(
                 )
             }
         }
-        items(customers, key = { it.id }) { c ->
+        items(customers, key = { it.id }, contentType = { "row" }) { c ->
             val history = data.liveRentals.filter { it.customerId == c.id || it.customerName.equals(c.name, true) }
                 .sortedByDescending { it.startDay }
             val unpaid = history.filter { it.sisa > 0 && it.status != RentalStatus.BATAL }.sumOf { it.sisa }
@@ -864,7 +864,7 @@ fun PengeluaranScreen(state: AppState) {
                 )
             }
         }
-        items(expenses, key = { it.id }) { expense ->
+        items(expenses, key = { it.id }, contentType = { "row" }) { expense ->
             LedgerCard(
                 modifier = Modifier.animateItem(),
                 onClick = if (isOwner) ({ editing = expense }) else null
@@ -1180,7 +1180,7 @@ fun LaporanScreen(state: AppState, onOpenRental: (String) -> Unit) {
                 SectionTitle(Lang.t("Belum lunas", "Unpaid"), fmtRp(sisa))
             }
         }
-        items(unpaidList, key = { it.id }) { r ->
+        items(unpaidList, key = { it.id }, contentType = { "row" }) { r ->
             RentalRow(r, stockWarning = data.hasStockConflict(r), modifier = Modifier.animateItem()) { onOpenRental(r.id) }
             Spacer(Modifier.height(10.dp))
         }
