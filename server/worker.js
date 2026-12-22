@@ -522,7 +522,7 @@ async function deriveKey(secret, salt, iterations = 100000) {
 async function encryptWith(secret, plaintext) {
   const salt = crypto.getRandomValues(new Uint8Array(16));
   const iv = crypto.getRandomValues(new Uint8Array(12));
-  const key = await deriveKey(secret, salt, 600000);
+  const key = await deriveKey(secret, salt, 100000);
   const cipher = await crypto.subtle.encrypt(
     { name: "AES-GCM", iv }, key, new TextEncoder().encode(plaintext)
   );
@@ -533,7 +533,7 @@ async function decryptWith(secret, packed) {
   const parts = packed.split(".");
   const v2 = parts[0] === "v2";
   const [salt, iv, cipher] = (v2 ? parts.slice(1) : parts).map(unb64);
-  const key = await deriveKey(secret, salt, v2 ? 600000 : 100000);
+  const key = await deriveKey(secret, salt, v2 ? 100000 : 100000);
   const plain = await crypto.subtle.decrypt({ name: "AES-GCM", iv }, key, cipher);
   return new TextDecoder().decode(plain);
 }
@@ -797,7 +797,7 @@ if (handoff && token) {
       if (!handler) return fail(404, "not found");
       if (request.method !== "POST") return fail(405, "method not allowed");
       await ensureSchema(env);
-      if (["/v1/workspaces", "/v1/join", "/v1/invite-join", "/v1/signin", "/v1/recover", "/v1/signup", "/v1/link-email", "/v1/rotate", "/v1/delete-workspace", "/v1/invite", "/v1/sync"]
+      if (["/v1/workspaces", "/v1/join", "/v1/invite-join", "/v1/signin", "/v1/recover", "/v1/signup", "/v1/link-email", "/v1/rotate", "/v1/delete-workspace"]
           .includes(url.pathname) &&
           await rateLimited(env, request, url.pathname)) {
         return fail(429, "too many attempts, try again later");
