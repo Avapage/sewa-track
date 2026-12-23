@@ -315,7 +315,15 @@ function validateRecord(rec) {
 
 async function sync(env, body) {
   const workspace = await authenticate(env, body.code, body.syncKey);
-  if (!workspace) return fail(401, "invalid code or syncKey");
+  if (!workspace) {
+    try {
+      const revoked = await env.DB.prepare(
+        "SELECT 1 AS x FROM device_tokens WHERE code = ? AND token_hash = ? AND revoked = 1"
+      ).bind(String(body.code || "").trim().toUpperCase(), await sha256Hex(String(body.syncKey || ""))).first();
+      if (revoked) return fail(403, "device_revoked");
+    } catch (err) { /* table may not exist yet */ }
+    return fail(401, "invalid code or syncKey");
+  }
   if (!Array.isArray(body.records)) return fail(400, "records must be an array");
   if (body.records.length > MAX_RECORDS_PER_CALL) {
     return fail(400, "at most 2000 records per call");

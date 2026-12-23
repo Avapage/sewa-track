@@ -2,6 +2,10 @@
 
 Every SewaTrack release, newest first. Release notes on GitHub mirror this file.
 
+## v1.28.3
+
+Revoked device tokens return device_revoked and the phone clears both token and master key without re-exchange, showing a rejoin message. Stale tokens after rotation clear for re-exchange through a typed auth error. Recovery redeem no longer stores the recovery code as the legacy key.
+
 ## v1.28.2
 
 Settings now shows the owner device list next to the recovery code control, with label, device ID, created date, and a revoke action per active device behind a confirmation dialog. The current phone is marked when its stored device token matches a listed device, and revoking it clears the local token so the next sync reissues one. Security tests now cover owner device listing, employee denial, revoke by ID, revoked token auth failure, unknown ID 404, and malformed ID rejection.
@@ -12,7 +16,7 @@ Hotfix: rotation and 401 clear stale device tokens, backup strips device token, 
 
 ## v1.28.0
 
-Auth migration stage 2: owner phones exchange the master key for a revocable device token on sync, Settings copies a one-time 10 minute recovery code instead of the master key, device list and revoke by device ID on the server, owner endpoints accept owner device tokens. Master key is used only until a device token exists; 401 clears a stale token for re-exchange.
+Auth migration stage 2: owner phones exchange the master key for a revocable device token on sync, Settings copies a one-time 10 minute recovery code instead of the master key, device list and revoke by device ID on the server, owner endpoints accept owner device tokens. Master key is used only until a device token exists; 401 clears a stale token for re-exchange (fixed properly in v1.28.3, the v1.28.0 check never matched).
 
 ## v1.27.5
 

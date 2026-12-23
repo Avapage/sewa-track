@@ -22,8 +22,9 @@ object Sync {
         if (code !in 200..299) {
             val msg = runCatching { JSONObject(text).optString("error") }.getOrDefault("")
             throw IllegalStateException(
-                when (code) {
-                    401 -> "Kode usaha atau kunci sinkron salah."
+                when {
+                    msg == "device_revoked" -> "device_revoked"
+                    code == 401 -> "auth_401"
                     else -> msg.ifBlank { "Server menjawab $code." }
                 }
             )

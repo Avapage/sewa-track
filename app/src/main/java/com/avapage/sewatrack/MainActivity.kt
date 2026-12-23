@@ -1226,10 +1226,12 @@ fun Onboarding(state: AppState) {
                             scope.launch {
                                 try {
                                     val parts = inviteText.trim().split(":", limit = 2)
+                                    var effectiveKey = parts[1].trim()
                                     val name = withContext(Dispatchers.IO) {
                                         if (parts[1].trim().length == 16) {
                                             val token = Sync.redeemRecovery(parts[0], parts[1])
                                             if (token.isBlank()) throw IllegalStateException("Kode pemulihan tidak berlaku.")
+                                            effectiveKey = token
                                             state.update { d ->
                                                 d.copy(settings = d.settings.copy(deviceToken = token))
                                             }
@@ -1237,14 +1239,14 @@ fun Onboarding(state: AppState) {
                                         } else Sync.join(parts[0], parts[1])
                                     }
                                     legacyAccount = Sync.Account(
-                                        parts[0].trim().uppercase(), parts[1].trim(), name
+                                        parts[0].trim().uppercase(), effectiveKey, name
                                     )
                                     // Persist before leaving for Google sign-in:
                                     // Android may recreate the activity on return.
                                     state.update { d ->
                                         d.copy(settings = d.settings.copy(
                                             pendingLegacyCode = parts[0].trim().uppercase(),
-                                            pendingLegacyKey = parts[1].trim(),
+                                            pendingLegacyKey = effectiveKey,
                                             pendingLegacyBusiness = name,
                                             pendingMemberName = memberName.trim()
                                         ))

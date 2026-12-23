@@ -402,12 +402,18 @@ class AppState(private val context: Context) {
                 val message = Sync.syncNow(this)
                 mainHandler.post { syncMessage = message }
             } catch (e: Exception) {
-                if ((e.message ?: "").contains("401") && data.settings.deviceToken.isNotBlank()) {
+                if (e.message == "device_revoked") {
+                    // Revoked phone must not re-exchange with the master key.
+                    data = data.copy(settings = data.settings.copy(deviceToken = "", syncKey = ""))
+                    persist()
+                } else if (e.message == "auth_401" && data.settings.deviceToken.isNotBlank()) {
                     data = data.copy(settings = data.settings.copy(deviceToken = ""))
                     persist()
                 }
                 mainHandler.post {
-                    syncMessage = "Sinkron tertunda, akan dicoba lagi otomatis."
+                    syncMessage = if (e.message == "device_revoked")
+                        "Akses HP ini dicabut owner. Gabung ulang dengan kode pemulihan."
+                    else "Sinkron tertunda, akan dicoba lagi otomatis."
                 }
             } finally {
                 mainHandler.post {
