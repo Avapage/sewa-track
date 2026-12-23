@@ -2,6 +2,10 @@
 
 Every SewaTrack release, newest first. Release notes on GitHub mirror this file.
 
+## v1.28.0
+
+Auth migration stage 2: owner phones exchange the master key for a revocable device token on sync, Settings copies a one-time 10 minute recovery code instead of the master key, device list and revoke by device ID on the server, owner endpoints accept owner device tokens. Master key remains a fallback this stage.
+
 ## v1.27.5
 
 Push is chunked at 1000 records so sync keeps working past 2000 local records. Onboarding PIN minimum is 6 digits everywhere. Pull cursor carries a 5 second safety margin. Rotation dialog warns the old email recovery code stops working.

@@ -33,7 +33,7 @@ object Json {
         put("reminderHour", s.reminderHour)
                 put("ongkosCompanyPercent", s.ongkosCompanyPercent)
         put("workspaceCode", s.workspaceCode)
-        put("syncKey", s.syncKey)
+        put("syncKey", s.syncKey); put("deviceToken", s.deviceToken)
         put("lastSyncAt", s.lastSyncAt); put("syncCursor", s.syncCursor)
         put("updatedAt", s.updatedAt); put("language", s.language); put("logoBase64", s.logoBase64)
     }
@@ -61,6 +61,7 @@ object Json {
         ongkosCompanyPercent = o.optInt("ongkosCompanyPercent", 50),
         workspaceCode = o.optString("workspaceCode"),
         syncKey = o.optString("syncKey"),
+        deviceToken = o.optString("deviceToken"),
         lastSyncAt = o.optLong("lastSyncAt"),
             syncCursor = o.optLong("syncCursor"),
         updatedAt = o.optLong("updatedAt"),
@@ -387,6 +388,17 @@ class AppState(private val context: Context) {
         syncing = true
         Thread {
             try {
+                if (data.settings.role == Role.OWNER && data.settings.deviceToken.isBlank() &&
+                    data.settings.syncKey.isNotBlank()
+                ) {
+                    runCatching {
+                        val token = Sync.exchangeDeviceToken(data)
+                        if (token.isNotBlank()) {
+                            data = data.copy(settings = data.settings.copy(deviceToken = token))
+                            persist()
+                        }
+                    }
+                }
                 val message = Sync.syncNow(this)
                 mainHandler.post { syncMessage = message }
             } catch (e: Exception) {

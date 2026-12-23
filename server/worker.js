@@ -167,15 +167,22 @@ async function issueDeviceToken(env, code, role, label) {
   return token;
 }
 
+async function authenticateOwner(env, code, syncKey) {
+  const master = await authenticateMaster(env, code, syncKey);
+  if (master) return master;
+  const auth = await authenticate(env, code, syncKey);
+  return auth && auth.authKind === "master" ? auth : null;
+}
+
 async function deviceToken(env, body) {
-  const workspace = await authenticateMaster(env, body.code, body.syncKey);
+  const workspace = await authenticateOwner(env, body.code, body.syncKey);
   if (!workspace) return fail(401, "invalid code or syncKey");
   const token = await issueDeviceToken(env, workspace.code, "OWNER", body.label);
   return json({ ok: true, deviceToken: token });
 }
 
 async function recoveryCode(env, body) {
-  const workspace = await authenticateMaster(env, body.code, body.syncKey);
+  const workspace = await authenticateOwner(env, body.code, body.syncKey);
   if (!workspace) return fail(401, "invalid code or syncKey");
   await ensureDeviceTables(env);
   const code = randomCode() + randomCode();
@@ -201,13 +208,29 @@ async function redeemRecovery(env, body) {
 }
 
 async function revokeDevice(env, body) {
-  const workspace = await authenticateMaster(env, body.code, body.syncKey);
+  const workspace = await authenticateOwner(env, body.code, body.syncKey);
   if (!workspace) return fail(401, "invalid code or syncKey");
   await ensureDeviceTables(env);
-  await env.DB.prepare(
-    "UPDATE device_tokens SET revoked = 1 WHERE code = ? AND label = ?"
-  ).bind(workspace.code, typeof body.label === "string" ? body.label.slice(0, 64) : "").run();
+  if (typeof body.deviceId === "string" && body.deviceId.length >= 8) {
+    await env.DB.prepare(
+      "UPDATE device_tokens SET revoked = 1 WHERE code = ? AND substr(token_hash, 1, 16) = ?"
+    ).bind(workspace.code, body.deviceId.slice(0, 16)).run();
+  } else {
+    await env.DB.prepare(
+      "UPDATE device_tokens SET revoked = 1 WHERE code = ? AND label = ?"
+    ).bind(workspace.code, typeof body.label === "string" ? body.label.slice(0, 64) : "").run();
+  }
   return json({ ok: true });
+}
+
+async function listDevices(env, body) {
+  const workspace = await authenticateOwner(env, body.code, body.syncKey);
+  if (!workspace) return fail(401, "invalid code or syncKey");
+  await ensureDeviceTables(env);
+  const { results } = await env.DB.prepare(
+    "SELECT substr(token_hash, 1, 16) AS id, role, label, created_at, revoked FROM device_tokens WHERE code = ? ORDER BY created_at DESC"
+  ).bind(workspace.code).all();
+  return json({ ok: true, devices: results });
 }
 
 // Master key only: invite creation and key rotation are owner actions.
@@ -864,6 +887,7 @@ if (handoff && token) {
         "/v1/recovery-code": recoveryCode,
         "/v1/redeem-recovery": redeemRecovery,
         "/v1/revoke-device": revokeDevice,
+        "/v1/devices": listDevices,
       };
       const handler = routes[url.pathname];
       if (!handler) return fail(404, "not found");

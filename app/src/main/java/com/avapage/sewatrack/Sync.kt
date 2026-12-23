@@ -164,6 +164,25 @@ object Sync {
         )
     }
 
+    fun exchangeDeviceToken(data: AppData): String {
+        val res = post(
+            "/v1/device-token",
+            JSONObject().put("code", data.settings.workspaceCode)
+                .put("syncKey", data.settings.syncKey)
+                .put("label", android.os.Build.MODEL ?: "phone")
+        )
+        return res.optString("deviceToken")
+    }
+
+    fun recoveryCode(data: AppData): String {
+        val res = post(
+            "/v1/recovery-code",
+            JSONObject().put("code", data.settings.workspaceCode)
+                .put("syncKey", data.settings.deviceToken.ifBlank { data.settings.syncKey })
+        )
+        return res.optString("recoveryCode")
+    }
+
     fun syncNow(state: AppState): String {
         // Merge into the latest local state, not the snapshot from before
         // the network round, so edits made while syncing are never lost.
@@ -192,7 +211,7 @@ object Sync {
                 "/v1/sync",
                 JSONObject()
                     .put("code", settings.workspaceCode)
-                    .put("syncKey", settings.syncKey)
+                    .put("syncKey", settings.deviceToken.ifBlank { settings.syncKey })
                     .put("memberId", settings.memberId)
                     .put("records", chunk)
                     .put("since", if (last) settings.syncCursor else Long.MAX_VALUE / 2)

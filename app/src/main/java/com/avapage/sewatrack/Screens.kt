@@ -2194,8 +2194,16 @@ fun SettingsScreen(state: AppState, onBack: (() -> Unit)? = null) {
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         Button(
                             onClick = {
-                                copySensitive(context, "${data.settings.workspaceCode}:${data.settings.syncKey}")
-                                message = Lang.t("Kode gabung disalin, jangan disebar, hapus dari clipboard sesudah ditempel. Tempel di HP lain di menu Pengaturan.", "Join code copied, do not share it, clear your clipboard after pasting. Paste it on the other phone in Settings.")
+                                busy = true
+                                scope.launch {
+                                    try {
+                                        val code = withContext(Dispatchers.IO) { Sync.recoveryCode(data) }
+                                        copySensitive(context, "${data.settings.workspaceCode}:$code")
+                                        message = Lang.t("Kode pemulihan sekali pakai disalin, berlaku 10 menit. Tempel di HP owner baru.", "One-time recovery code copied, valid 10 minutes. Paste it on the new owner phone.")
+                                    } catch (e: Exception) {
+                                        message = Lang.t("Gagal membuat kode pemulihan.", "Could not create a recovery code.")
+                                    } finally { busy = false }
+                                }
                             },
                             modifier = Modifier.weight(1f).height(50.dp),
                             shape = RoundedCornerShape(14.dp),

@@ -67,6 +67,7 @@ data class Settings(
     val ongkosCompanyPercent: Int = 50,
     val workspaceCode: String = "",
     val syncKey: String = "",
+    val deviceToken: String = "",
     val lastSyncAt: Long = 0L,
     val syncCursor: Long = 0L,
     val updatedAt: Long = 0L,
