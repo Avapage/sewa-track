@@ -716,7 +716,7 @@ object Export {
     fun writeBackup(context: Context, data: AppData): File {
         // Backups never carry secrets: no sync key, PIN hash, or pending auth.
         val safe = data.copy(settings = data.settings.copy(
-            syncKey = "", ownerPinHash = "", pendingLegacyCode = "",
+            syncKey = "", deviceToken = "", ownerPinHash = "", pendingLegacyCode = "",
             pendingLegacyKey = "", pendingPkceVerifier = "",
             pendingGoogleHandoff = ""
         ))

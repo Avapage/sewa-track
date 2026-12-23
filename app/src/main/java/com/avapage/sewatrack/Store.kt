@@ -402,6 +402,10 @@ class AppState(private val context: Context) {
                 val message = Sync.syncNow(this)
                 mainHandler.post { syncMessage = message }
             } catch (e: Exception) {
+                if ((e.message ?: "").contains("401") && data.settings.deviceToken.isNotBlank()) {
+                    data = data.copy(settings = data.settings.copy(deviceToken = ""))
+                    persist()
+                }
                 mainHandler.post {
                     syncMessage = "Sinkron tertunda, akan dicoba lagi otomatis."
                 }

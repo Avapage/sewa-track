@@ -183,6 +183,16 @@ object Sync {
         return res.optString("recoveryCode")
     }
 
+    fun redeemRecovery(code: String, recoveryCode: String): String {
+        val res = post(
+            "/v1/redeem-recovery",
+            JSONObject().put("code", code.trim().uppercase())
+                .put("recoveryCode", recoveryCode.trim().uppercase())
+                .put("label", android.os.Build.MODEL ?: "phone")
+        )
+        return res.optString("deviceToken")
+    }
+
     fun syncNow(state: AppState): String {
         // Merge into the latest local state, not the snapshot from before
         // the network round, so edits made while syncing are never lost.

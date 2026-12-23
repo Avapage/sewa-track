@@ -2,9 +2,13 @@
 
 Every SewaTrack release, newest first. Release notes on GitHub mirror this file.
 
+## v1.28.1
+
+Hotfix: rotation and 401 clear stale device tokens, backup strips device token, restore keeps local token, recovery code redeem wired into owner join, revoke requires a 16 hex device ID.
+
 ## v1.28.0
 
-Auth migration stage 2: owner phones exchange the master key for a revocable device token on sync, Settings copies a one-time 10 minute recovery code instead of the master key, device list and revoke by device ID on the server, owner endpoints accept owner device tokens. Master key remains a fallback this stage.
+Auth migration stage 2: owner phones exchange the master key for a revocable device token on sync, Settings copies a one-time 10 minute recovery code instead of the master key, device list and revoke by device ID on the server, owner endpoints accept owner device tokens. Master key is used only until a device token exists; 401 clears a stale token for re-exchange.
 
 ## v1.27.5
 

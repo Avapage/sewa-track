@@ -211,15 +211,13 @@ async function revokeDevice(env, body) {
   const workspace = await authenticateOwner(env, body.code, body.syncKey);
   if (!workspace) return fail(401, "invalid code or syncKey");
   await ensureDeviceTables(env);
-  if (typeof body.deviceId === "string" && body.deviceId.length >= 8) {
-    await env.DB.prepare(
-      "UPDATE device_tokens SET revoked = 1 WHERE code = ? AND substr(token_hash, 1, 16) = ?"
-    ).bind(workspace.code, body.deviceId.slice(0, 16)).run();
-  } else {
-    await env.DB.prepare(
-      "UPDATE device_tokens SET revoked = 1 WHERE code = ? AND label = ?"
-    ).bind(workspace.code, typeof body.label === "string" ? body.label.slice(0, 64) : "").run();
+  if (typeof body.deviceId !== "string" || !/^[0-9a-f]{16}$/.test(body.deviceId)) {
+    return fail(400, "deviceId must be 16 hex characters");
   }
+  const res = await env.DB.prepare(
+    "UPDATE device_tokens SET revoked = 1 WHERE code = ? AND substr(token_hash, 1, 16) = ? AND revoked = 0"
+  ).bind(workspace.code, body.deviceId).run();
+  if (!res.meta || res.meta.changes !== 1) return fail(404, "device not found");
   return json({ ok: true });
 }
 

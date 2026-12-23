@@ -1227,7 +1227,14 @@ fun Onboarding(state: AppState) {
                                 try {
                                     val parts = inviteText.trim().split(":", limit = 2)
                                     val name = withContext(Dispatchers.IO) {
-                                        Sync.join(parts[0], parts[1])
+                                        if (parts[1].trim().length == 16) {
+                                            val token = Sync.redeemRecovery(parts[0], parts[1])
+                                            if (token.isBlank()) throw IllegalStateException("Kode pemulihan tidak berlaku.")
+                                            state.update { d ->
+                                                d.copy(settings = d.settings.copy(deviceToken = token))
+                                            }
+                                            Sync.join(parts[0], token)
+                                        } else Sync.join(parts[0], parts[1])
                                     }
                                     legacyAccount = Sync.Account(
                                         parts[0].trim().uppercase(), parts[1].trim(), name

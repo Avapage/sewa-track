@@ -1564,6 +1564,7 @@ fun SettingsScreen(state: AppState, onBack: (() -> Unit)? = null) {
                     settings = restored.settings.copy(
                         workspaceCode = data.settings.workspaceCode,
                         syncKey = data.settings.syncKey,
+                        deviceToken = data.settings.deviceToken,
                         ownerPinHash = data.settings.ownerPinHash,
                         googleConnected = data.settings.googleConnected,
                         emailConnected = data.settings.emailConnected,
@@ -2498,7 +2499,7 @@ fun SettingsScreen(state: AppState, onBack: (() -> Unit)? = null) {
                                     try {
                                         val newKey = withContext(Dispatchers.IO) { Sync.rotateKey(data) }
                                         state.update { d ->
-                                            d.copy(settings = d.settings.copy(syncKey = newKey))
+                                            d.copy(settings = d.settings.copy(syncKey = newKey, deviceToken = ""))
                                         }
                                         // Keep the Google recovery copy in step, or a
                                         // future Google sign-in would restore the dead key.
