@@ -74,9 +74,9 @@ check("member cannot issue device token", s != 200, str(s))
 s, rot2 = post("/v1/rotate", {"code": code, "syncKey": new_key})
 check("second rotate works", s == 200 and rot2.get("syncKey"), str(s))
 s, _ = post("/v1/sync", {"code": code, "syncKey": device, "records": []})
-check("rotation kills device tokens", s == 401, str(s))
+check("rotation kills device tokens", s == 403, str(s))
 s, _ = post("/v1/sync", {"code": code, "syncKey": rd.get("deviceToken", ""), "records": []})
-check("rotation kills redeemed tokens", s == 401, str(s))
+check("rotation kills redeemed tokens", s == 403, str(s))
 
 # Owner device list and revoke by ID, on fresh tokens after rotation.
 final_key = rot2.get("syncKey", "")
@@ -109,7 +109,7 @@ s, _ = post("/v1/revoke-device", {"code": code, "syncKey": owner_device,
                                   "deviceId": expected_id})
 check("revoke by valid device ID works", s == 200, str(s))
 s, _ = post("/v1/sync", {"code": code, "syncKey": other_device, "records": []})
-check("revoked device token fails auth", s == 401, str(s))
+check("revoked device token fails auth", s == 403, str(s))
 known_ids = {d.get("id") for d in devices if isinstance(d, dict)}
 unknown_id = next(c * 16 for c in "0123456789abcdef" if c * 16 not in known_ids)
 s, _ = post("/v1/revoke-device", {"code": code, "syncKey": owner_device,
