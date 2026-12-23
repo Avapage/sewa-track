@@ -140,7 +140,74 @@ async function authenticate(env, code, syncKey) {
     ).bind(cleanCode, hash).first();
     if (token) return { ...row, authKind: "member", tokenHash: hash };
   } catch (err) { /* table may not exist yet */ }
+  try {
+    const device = await env.DB.prepare(
+      "SELECT role FROM device_tokens WHERE code = ? AND token_hash = ? AND revoked = 0"
+    ).bind(cleanCode, hash).first();
+    if (device) return { ...row, authKind: device.role === "OWNER" ? "master" : "member", tokenHash: hash, device: true };
+  } catch (err) { /* table may not exist yet */ }
   return null;
+}
+
+async function ensureDeviceTables(env) {
+  await env.DB.prepare(
+    "CREATE TABLE IF NOT EXISTS device_tokens (code TEXT, token_hash TEXT, role TEXT, label TEXT, created_at INTEGER, revoked INTEGER DEFAULT 0, PRIMARY KEY (code, token_hash))"
+  ).run();
+  await env.DB.prepare(
+    "CREATE TABLE IF NOT EXISTS recovery_codes (code TEXT, code_hash TEXT, expires_at INTEGER, used INTEGER DEFAULT 0, PRIMARY KEY (code, code_hash))"
+  ).run();
+}
+
+async function issueDeviceToken(env, code, role, label) {
+  await ensureDeviceTables(env);
+  const token = randomSyncKey();
+  await env.DB.prepare(
+    "INSERT INTO device_tokens (code, token_hash, role, label, created_at, revoked) VALUES (?, ?, ?, ?, ?, 0)"
+  ).bind(code, await sha256Hex(token), role, label || "", Date.now()).run();
+  return token;
+}
+
+async function deviceToken(env, body) {
+  const workspace = await authenticateMaster(env, body.code, body.syncKey);
+  if (!workspace) return fail(401, "invalid code or syncKey");
+  const token = await issueDeviceToken(env, workspace.code, "OWNER", body.label);
+  return json({ ok: true, deviceToken: token });
+}
+
+async function recoveryCode(env, body) {
+  const workspace = await authenticateMaster(env, body.code, body.syncKey);
+  if (!workspace) return fail(401, "invalid code or syncKey");
+  await ensureDeviceTables(env);
+  const code = randomCode() + randomCode();
+  await env.DB.prepare(
+    "INSERT INTO recovery_codes (code, code_hash, expires_at, used) VALUES (?, ?, ?, 0)"
+  ).bind(workspace.code, await sha256Hex(code), Date.now() + 10 * 60 * 1000).run();
+  return json({ ok: true, recoveryCode: code, expiresInMinutes: 10 });
+}
+
+async function redeemRecovery(env, body) {
+  if (typeof body.code !== "string" || typeof body.recoveryCode !== "string") {
+    return fail(400, "code and recoveryCode required");
+  }
+  await ensureDeviceTables(env);
+  const clean = body.code.trim().toUpperCase();
+  const hash = await sha256Hex(body.recoveryCode.trim().toUpperCase());
+  const claim = await env.DB.prepare(
+    "UPDATE recovery_codes SET used = 1 WHERE code = ? AND code_hash = ? AND used = 0 AND expires_at > ?"
+  ).bind(clean, hash, Date.now()).run();
+  if (!claim.meta || claim.meta.changes !== 1) return fail(401, "invalid or expired recovery code");
+  const token = await issueDeviceToken(env, clean, "OWNER", body.label);
+  return json({ ok: true, deviceToken: token });
+}
+
+async function revokeDevice(env, body) {
+  const workspace = await authenticateMaster(env, body.code, body.syncKey);
+  if (!workspace) return fail(401, "invalid code or syncKey");
+  await ensureDeviceTables(env);
+  await env.DB.prepare(
+    "UPDATE device_tokens SET revoked = 1 WHERE code = ? AND label = ?"
+  ).bind(workspace.code, body.label || "").run();
+  return json({ ok: true });
 }
 
 // Master key only: invite creation and key rotation are owner actions.
@@ -789,12 +856,16 @@ if (handoff && token) {
         "/v1/invite-join": joinInvite,
         "/v1/recover": recover,
         "/v1/delete-workspace": deleteWorkspace,
+        "/v1/device-token": deviceToken,
+        "/v1/recovery-code": recoveryCode,
+        "/v1/redeem-recovery": redeemRecovery,
+        "/v1/revoke-device": revokeDevice,
       };
       const handler = routes[url.pathname];
       if (!handler) return fail(404, "not found");
       if (request.method !== "POST") return fail(405, "method not allowed");
       await ensureSchema(env);
-      if (["/v1/workspaces", "/v1/join", "/v1/invite-join", "/v1/recover", "/v1/rotate", "/v1/delete-workspace"]
+      if (["/v1/workspaces", "/v1/join", "/v1/invite-join", "/v1/recover", "/v1/rotate", "/v1/delete-workspace", "/v1/redeem-recovery"]
           .includes(url.pathname) &&
           await rateLimited(env, request, url.pathname)) {
         return fail(429, "too many attempts, try again later");
