@@ -36,6 +36,7 @@ object Json {
         put("syncKey", s.syncKey); put("deviceToken", s.deviceToken)
         put("lastSyncAt", s.lastSyncAt); put("syncCursor", s.syncCursor)
         put("updatedAt", s.updatedAt); put("language", s.language); put("logoBase64", s.logoBase64)
+        put("timeZoneId", s.timeZoneId)
     }
 
     fun settingsFromJson(o: JSONObject): Settings = Settings(
@@ -66,7 +67,8 @@ object Json {
             syncCursor = o.optLong("syncCursor"),
         updatedAt = o.optLong("updatedAt"),
         language = o.optString("language", "id"),
-        logoBase64 = o.optString("logoBase64")
+        logoBase64 = o.optString("logoBase64"),
+        timeZoneId = o.optString("timeZoneId")
     )
 
 

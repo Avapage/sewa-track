@@ -219,4 +219,17 @@ class LogicTest {
         )
         assertTrue(conflicts.any { it.contains("Kursi") })
     }
+
+    @Test
+    fun businessTimeZoneConvertsClockAndDate() {
+        // 2026-12-23 17:14:24 UTC is already 24 Dec 00:14:24 in Jakarta.
+        val ms = java.time.Instant.parse("2026-12-23T17:14:24Z").toEpochMilli()
+        assertEquals("00.14.24 WIB", fmtClock(ms, "Asia/Jakarta"))
+        assertEquals("01.14.24 WITA", fmtClock(ms, "Asia/Makassar"))
+        assertEquals("02.14.24 WIT", fmtClock(ms, "Asia/Jayapura"))
+        assertEquals(LocalDate.of(2026, 12, 24), AppTime.at(ms, "Asia/Jakarta").toLocalDate())
+        assertEquals(LocalDate.of(2026, 12, 23), AppTime.at(ms, "UTC").toLocalDate())
+        // A bad stored zone must never crash the clock, it falls back to the phone.
+        assertEquals(java.time.ZoneId.systemDefault(), AppTime.zone("Bukan/Zona"))
+    }
 }

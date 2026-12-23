@@ -185,6 +185,7 @@ fun AppRoot(state: AppState) {
         }
     }
     Lang.current = state.data.settings.language
+    AppTime.zoneId = state.data.settings.timeZoneId
     val needsSetup = state.data.settings.businessName.isBlank()
 
     var availableUpdate by remember { mutableStateOf<AppUpdate?>(null) }
@@ -368,6 +369,7 @@ fun AppRoot(state: AppState) {
     }
 
     Lang.current = state.data.settings.language
+    AppTime.zoneId = state.data.settings.timeZoneId
     val mainRoutes = listOf(Route.HariIni, Route.Jadwal, Route.Sewa, Route.Pengeluaran, Route.Barang, Route.Lainnya)
     val showChrome = route in mainRoutes || route == Route.Customer ||
         route == Route.Laporan || route == Route.Pengaturan

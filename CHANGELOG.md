@@ -2,6 +2,10 @@
 
 Every SewaTrack release, newest first. Release notes on GitHub mirror this file.
 
+## v1.29.0
+
+Home header now shows a live ticking clock next to the date. Settings gains a time zone picker (automatic following the phone, WIB, WITA, WIT, and common regional zones). A fixed zone is a shared business setting that syncs to every phone and drives the home clock, today's date, overdue checks, timestamps, calendar, and reminder scheduling.
+
 ## v1.28.4
 
 Auth errors are typed exceptions with Indonesian user messages, internal codes no longer leak into the UI.

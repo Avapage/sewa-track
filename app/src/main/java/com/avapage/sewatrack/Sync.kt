@@ -67,6 +67,7 @@ object Sync {
                 .put("ongkosCompanyPercent", data.settings.ongkosCompanyPercent)
                 .put("ownerPinHash", data.settings.ownerPinHash)
                 .put("logoBase64", data.settings.logoBase64)
+                .put("timeZoneId", data.settings.timeZoneId)
         )
         data.items.forEach { add("item", it.id, it.updatedAt, it.deleted, Json.itemToJson(it)) }
         data.customers.forEach { add("customer", it.id, it.updatedAt, it.deleted, Json.customerToJson(it)) }
@@ -289,6 +290,8 @@ object Sync {
                             ownerPinHash = payload.optString("ownerPinHash")
                                 .ifBlank { data.settings.ownerPinHash },
                             logoBase64 = payload.optString("logoBase64", data.settings.logoBase64),
+                            timeZoneId = if (payload.has("timeZoneId"))
+                                payload.optString("timeZoneId") else data.settings.timeZoneId,
                             updatedAt = updatedAt
                         )
                     )

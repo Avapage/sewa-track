@@ -64,7 +64,7 @@ object Export {
     private fun exportDir(context: Context): File =
         File(context.cacheDir, "exports").apply { mkdirs() }
 
-    private fun stamp(): String = LocalDate.now().toString()
+    private fun stamp(): String = today().toString()
 
     // ---------- Excel (.xlsx, written as OpenXML directly) ----------
 

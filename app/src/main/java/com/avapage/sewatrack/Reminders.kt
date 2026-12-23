@@ -69,7 +69,8 @@ object Reminders {
                 )
             }
             for ((at, title, body) in events) {
-                val ms = at.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
+                val ms = at.atZone(AppTime.zone(data.settings.timeZoneId))
+                    .toInstant().toEpochMilli()
                 if (ms in (now + 60_000)..horizon) {
                     out.add(Planned(ms, title, body, waReminderText(data.settings.businessName, title, body, r)))
                 }

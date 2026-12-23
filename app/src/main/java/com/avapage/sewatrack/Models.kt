@@ -1,13 +1,48 @@
 package com.avapage.sewatrack
 
+import java.time.Instant
 import java.time.LocalDate
+import java.time.ZoneId
+import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 import java.util.UUID
 
 fun newId(): String = UUID.randomUUID().toString()
 fun nowMs(): Long = System.currentTimeMillis()
-fun today(): LocalDate = LocalDate.now()
+
+/**
+ * Business timezone. Blank means follow this phone. A fixed zone keeps the
+ * home clock, today, overdue checks, timestamps, and reminders aligned on
+ * every synced phone, even when a phone travels to another timezone.
+ */
+object AppTime {
+    var zoneId: String = ""
+
+    fun zone(id: String = zoneId): ZoneId =
+        if (id.isBlank()) ZoneId.systemDefault()
+        else runCatching { ZoneId.of(id) }.getOrDefault(ZoneId.systemDefault())
+
+    fun now(id: String = zoneId): ZonedDateTime = ZonedDateTime.now(zone(id))
+    fun at(ms: Long, id: String = zoneId): ZonedDateTime =
+        Instant.ofEpochMilli(ms).atZone(zone(id))
+
+    fun today(id: String = zoneId): LocalDate = now(id).toLocalDate()
+    fun minuteNow(id: String = zoneId): Int = now(id).let { it.hour * 60 + it.minute }
+
+    fun label(id: String = zoneId): String = when (zone(id).id) {
+        "Asia/Jakarta" -> "WIB"
+        "Asia/Makassar" -> "WITA"
+        "Asia/Jayapura" -> "WIT"
+        "UTC", "Etc/UTC", "GMT", "Etc/GMT" -> "UTC"
+        else -> {
+            val offset = now(id).offset.toString().replace("Z", "+00:00")
+            "UTC$offset"
+        }
+    }
+}
+
+fun today(): LocalDate = AppTime.today()
 
 enum class Method(private val idLabel: String, private val enLabel: String) {
     ANTAR("Diantar", "Delivered"), COD("COD", "Cash on delivery"),
@@ -72,7 +107,9 @@ data class Settings(
     val syncCursor: Long = 0L,
     val updatedAt: Long = 0L,
     val language: String = "id",
-    val logoBase64: String = ""
+    val logoBase64: String = "",
+    // Blank follows the phone timezone. Shared business setting when synced.
+    val timeZoneId: String = ""
 )
 
 data class Item(
@@ -203,10 +240,7 @@ data class Rental(
     }
 }
 
-fun minuteNow(): Int {
-    val t = java.time.LocalTime.now()
-    return t.hour * 60 + t.minute
-}
+fun minuteNow(): Int = AppTime.minuteNow()
 
 data class Expense(
     val id: String = newId(),
@@ -437,11 +471,13 @@ private val timestampFmt = java.time.format.DateTimeFormatter.ofPattern(
     "d MMM yyyy HH.mm.ss", Locale("id", "ID")
 )
 
-/** Full timestamp with seconds, in the phone timezone, e.g. 17 Des 2026 00.19.45. */
-fun fmtTimestamp(ms: Long): String =
-    java.time.Instant.ofEpochMilli(ms)
-        .atZone(java.time.ZoneId.systemDefault())
-        .format(timestampFmt)
+/** Full timestamp with seconds, in the business timezone. */
+fun fmtTimestamp(ms: Long): String = AppTime.at(ms).format(timestampFmt)
+
+/** Live home clock, e.g. 05.14.24 WIB. */
+fun fmtClock(ms: Long = nowMs(), zoneId: String = AppTime.zoneId): String =
+    AppTime.at(ms, zoneId).format(DateTimeFormatter.ofPattern("HH.mm.ss")) +
+        " " + AppTime.label(zoneId)
 
 fun fmtRp(value: Long): String {
     val neg = value < 0

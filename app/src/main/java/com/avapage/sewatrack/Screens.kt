@@ -73,6 +73,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -236,6 +237,14 @@ fun HariIniScreen(
     }
     val critical = data.liveItems.map { it to data.availableOn(it, today()) }
         .filter { it.second <= 1 }.sortedBy { it.second }
+    var nowTick by remember { mutableStateOf(nowMs()) }
+    LaunchedEffect(data.settings.timeZoneId) {
+        while (true) {
+            nowTick = nowMs()
+            // Align to the next whole second so the tick does not drift.
+            kotlinx.coroutines.delay(1000L - (nowTick % 1000L))
+        }
+    }
 
     @OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
     androidx.compose.material3.pulltorefresh.PullToRefreshBox(
@@ -254,7 +263,12 @@ fun HariIniScreen(
                         data.settings.businessName.ifBlank { "SewaTrack" },
                         style = MaterialTheme.typography.headlineMedium
                     )
-                    Text(fmtDate(t), style = MaterialTheme.typography.bodyMedium, color = Palette.Muted)
+                    Text(
+                        fmtDate(AppTime.at(nowTick, data.settings.timeZoneId).toLocalDate().toEpochDay()) +
+                            "  •  " + fmtClock(nowTick, data.settings.timeZoneId),
+                        style = MaterialTheme.typography.bodyMedium, color = Palette.Muted,
+                        fontFamily = Tabular
+                    )
                 }
                 Box(
                     Modifier.size(46.dp).clip(CircleShape).background(Palette.Green),
@@ -359,7 +373,7 @@ fun HariIniScreen(
 @Composable
 fun JadwalScreen(state: AppState, onOpenRental: (String) -> Unit) {
     val data = state.data
-    var month by remember { mutableStateOf(YearMonth.now()) }
+    var month by remember { mutableStateOf(YearMonth.from(today())) }
     var selected by remember { mutableStateOf(today()) }
     val first = month.atDay(1)
     val startOffset = (first.dayOfWeek.value - 1) // Monday first
@@ -409,7 +423,7 @@ fun JadwalScreen(state: AppState, onOpenRental: (String) -> Unit) {
                 ) { shown ->
                     Text(fmtMonth(shown.atDay(1)), style = MaterialTheme.typography.titleMedium)
                 }
-                GhostButton(Lang.t("Hari ini", "Today")) { month = YearMonth.now(); selected = today() }
+                GhostButton(Lang.t("Hari ini", "Today")) { month = YearMonth.from(today()); selected = today() }
                 IconButton(onClick = { month = month.plusMonths(1) }) {
                     Icon(Icons.Filled.ChevronRight, contentDescription = Lang.t("Bulan berikutnya", "Next month"))
                 }
@@ -1543,6 +1557,7 @@ fun SettingsScreen(state: AppState, onBack: (() -> Unit)? = null) {
     var updateInfo by remember { mutableStateOf<AppUpdate?>(null) }
     var updateChecked by remember { mutableStateOf(false) }
     var downloadProgress by remember { mutableStateOf<Int?>(null) }
+    var showTimeZoneDialog by remember { mutableStateOf(false) }
 
     val restoreLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.OpenDocument()
@@ -2447,6 +2462,112 @@ fun SettingsScreen(state: AppState, onBack: (() -> Unit)? = null) {
                                     color = if (active) Color.White else Palette.Ink
                                 )
                             }
+                        }
+                    }
+                }
+                SectionTitle(Lang.t("Zona waktu", "Time zone"))
+                LedgerCard {
+                    Column {
+                        val zoneOptions = listOf(
+                            "" to Lang.t("Otomatis, ikuti HP", "Automatic, follow phone"),
+                            "Asia/Jakarta" to "Jakarta (WIB)",
+                            "Asia/Makassar" to "Makassar (WITA)",
+                            "Asia/Jayapura" to "Jayapura (WIT)",
+                            "Asia/Singapore" to Lang.t("Singapura", "Singapore"),
+                            "Asia/Kuala_Lumpur" to "Kuala Lumpur",
+                            "Asia/Tokyo" to "Tokyo",
+                            "Australia/Sydney" to "Sydney",
+                            "Europe/London" to "London",
+                            "UTC" to "UTC"
+                        )
+                        val currentZoneLabel = zoneOptions
+                            .firstOrNull { it.first == data.settings.timeZoneId }?.second
+                            ?: data.settings.timeZoneId
+                        Row(
+                            Modifier.fillMaxWidth()
+                                .clip(RoundedCornerShape(10.dp))
+                                .clickable(enabled = isOwner) { showTimeZoneDialog = true }
+                                .padding(vertical = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(Modifier.weight(1f)) {
+                                Text(currentZoneLabel, style = MaterialTheme.typography.bodyLarge)
+                                Text(
+                                    Lang.t(
+                                        "Jam sekarang ${fmtClock(zoneId = data.settings.timeZoneId)}. Dipakai untuk jam layar utama, tanggal hari ini, status telat, dan reminder. Tersinkron ke semua HP usaha.",
+                                        "Current time ${fmtClock(zoneId = data.settings.timeZoneId)}. Used for the home clock, today's date, overdue status, and reminders. Synced to every business phone."
+                                    ),
+                                    style = MaterialTheme.typography.bodySmall, color = Palette.Muted
+                                )
+                                if (!isOwner) {
+                                    Text(
+                                        Lang.t("Zona waktu diatur owner.", "The time zone is set by the owner."),
+                                        style = MaterialTheme.typography.bodySmall, color = Palette.Muted
+                                    )
+                                }
+                            }
+                            if (isOwner) {
+                                Text(
+                                    Lang.t("Ubah  >", "Change  >"),
+                                    style = MaterialTheme.typography.labelLarge, color = Palette.Green
+                                )
+                            }
+                        }
+                        if (showTimeZoneDialog) {
+                            AlertDialog(
+                                onDismissRequest = { showTimeZoneDialog = false },
+                                title = { Text(Lang.t("Pilih zona waktu", "Choose time zone")) },
+                                text = {
+                                    LazyColumn(Modifier.heightIn(max = 440.dp)) {
+                                        items(zoneOptions, key = { it.first }) { (zoneId, label) ->
+                                            val active = data.settings.timeZoneId == zoneId
+                                            Row(
+                                                Modifier.fillMaxWidth()
+                                                    .clip(RoundedCornerShape(10.dp))
+                                                    .background(if (active) Palette.GreenSoft else Palette.Card)
+                                                    .clickable {
+                                                        AppTime.zoneId = zoneId
+                                                        state.update { d ->
+                                                            d.copy(settings = d.settings.copy(
+                                                                timeZoneId = zoneId,
+                                                                updatedAt = nowMs()
+                                                            ))
+                                                        }
+                                                        showTimeZoneDialog = false
+                                                        message = Lang.t(
+                                                            "Zona waktu disimpan: $label.",
+                                                            "Time zone saved: $label."
+                                                        )
+                                                    }
+                                                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                                                verticalAlignment = Alignment.CenterVertically
+                                            ) {
+                                                Column(Modifier.weight(1f)) {
+                                                    Text(label, style = MaterialTheme.typography.bodyLarge)
+                                                    Text(
+                                                        (zoneId.ifBlank { AppTime.zone("").id }) +
+                                                            "  •  " + fmtClock(zoneId = zoneId),
+                                                        style = MaterialTheme.typography.bodySmall,
+                                                        color = Palette.Muted, fontFamily = Tabular
+                                                    )
+                                                }
+                                                if (active) {
+                                                    Text(
+                                                        Lang.t("Aktif", "Active"),
+                                                        style = MaterialTheme.typography.labelLarge,
+                                                        color = Palette.Green
+                                                    )
+                                                }
+                                            }
+                                        }
+                                    }
+                                },
+                                confirmButton = {
+                                    TextButton(onClick = { showTimeZoneDialog = false }) {
+                                        Text(Lang.t("Tutup", "Close"))
+                                    }
+                                }
+                            )
                         }
                     }
                 }
