@@ -163,7 +163,7 @@ async function issueDeviceToken(env, code, role, label) {
   const token = randomSyncKey();
   await env.DB.prepare(
     "INSERT INTO device_tokens (code, token_hash, role, label, created_at, revoked) VALUES (?, ?, ?, ?, ?, 0)"
-  ).bind(code, await sha256Hex(token), role, label || "", Date.now()).run();
+  ).bind(code, await sha256Hex(token), role, typeof label === "string" ? label.slice(0, 64) : "", Date.now()).run();
   return token;
 }
 
@@ -206,7 +206,7 @@ async function revokeDevice(env, body) {
   await ensureDeviceTables(env);
   await env.DB.prepare(
     "UPDATE device_tokens SET revoked = 1 WHERE code = ? AND label = ?"
-  ).bind(workspace.code, body.label || "").run();
+  ).bind(workspace.code, typeof body.label === "string" ? body.label.slice(0, 64) : "").run();
   return json({ ok: true });
 }
 
@@ -776,6 +776,10 @@ async function rotate(env, body) {
   await env.DB.prepare("UPDATE invites SET used = 1 WHERE code = ?")
     .bind(workspace.code).run().catch(() => {});
   await env.DB.prepare("DELETE FROM users WHERE code = ?")
+    .bind(workspace.code).run().catch(() => {});
+  await env.DB.prepare("UPDATE device_tokens SET revoked = 1 WHERE code = ?")
+    .bind(workspace.code).run().catch(() => {});
+  await env.DB.prepare("UPDATE recovery_codes SET used = 1 WHERE code = ?")
     .bind(workspace.code).run().catch(() => {});
   return json({ ok: true, syncKey });
 }
