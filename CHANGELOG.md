@@ -2,6 +2,10 @@
 
 Every SewaTrack release, newest first. Release notes on GitHub mirror this file.
 
+## v1.28.4
+
+Auth errors are typed exceptions with Indonesian user messages, internal codes no longer leak into the UI.
+
 ## v1.28.3
 
 Revoked device tokens return device_revoked and the phone clears both token and master key without re-exchange, showing a rejoin message. Stale tokens after rotation clear for re-exchange through a typed auth error. Recovery redeem no longer stores the recovery code as the legacy key.

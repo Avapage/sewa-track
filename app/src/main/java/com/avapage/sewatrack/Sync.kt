@@ -5,6 +5,8 @@ import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
 
+class SyncException(val code: String, message: String) : Exception(message)
+
 object Sync {
     const val BASE = "https://sewa-track-sync.taatpribadi600.workers.dev"
 
@@ -21,13 +23,16 @@ object Sync {
             ?.bufferedReader()?.readText() ?: ""
         if (code !in 200..299) {
             val msg = runCatching { JSONObject(text).optString("error") }.getOrDefault("")
-            throw IllegalStateException(
-                when {
-                    msg == "device_revoked" -> "device_revoked"
-                    code == 401 -> "auth_401"
-                    else -> msg.ifBlank { "Server menjawab $code." }
-                }
-            )
+            throw when {
+                msg == "device_revoked" -> SyncException(
+                    "device_revoked",
+                    "Akses HP ini dicabut owner. Gabung ulang dengan kode pemulihan."
+                )
+                code == 401 -> SyncException(
+                    "auth_401", "Kode usaha atau kunci sinkron salah."
+                )
+                else -> IllegalStateException(msg.ifBlank { "Server menjawab $code." })
+            }
         }
         return JSONObject(text)
     }
