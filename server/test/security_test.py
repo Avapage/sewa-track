@@ -3,10 +3,12 @@
 
 Creates a throwaway workspace and proves the authorization invariants:
 wrong keys rejected, invites one-time, member tokens cannot mint invites
-or rotate the master key, old key dies after rotation.
+or rotate the master key, old key dies after rotation, owner tokens list
+devices and revoke by ID while employee tokens cannot.
 
 Usage: python3 server/test/security_test.py [base_url]
 """
+import hashlib
 import json
 import subprocess
 import sys
@@ -75,6 +77,47 @@ s, _ = post("/v1/sync", {"code": code, "syncKey": device, "records": []})
 check("rotation kills device tokens", s == 401, str(s))
 s, _ = post("/v1/sync", {"code": code, "syncKey": rd.get("deviceToken", ""), "records": []})
 check("rotation kills redeemed tokens", s == 401, str(s))
+
+# Owner device list and revoke by ID, on fresh tokens after rotation.
+final_key = rot2.get("syncKey", "")
+s, dt2 = post("/v1/device-token", {"code": code, "syncKey": final_key,
+                                   "label": "owner-phone-a"})
+check("owner device token A issued", s == 200 and dt2.get("deviceToken"), str(s))
+owner_device = dt2.get("deviceToken", "")
+s, dt3 = post("/v1/device-token", {"code": code, "syncKey": final_key,
+                                   "label": "owner-phone-b"})
+check("owner device token B issued", s == 200 and dt3.get("deviceToken"), str(s))
+other_device = dt3.get("deviceToken", "")
+s, inv2 = post("/v1/invite", {"code": code, "syncKey": final_key})
+s, joined2 = post("/v1/invite-join", {"invite": inv2.get("invite", "")})
+check("employee token issued after rotation",
+      s == 200 and joined2.get("syncKey"), str(s))
+employee = joined2.get("syncKey", "")
+s, listing = post("/v1/devices", {"code": code, "syncKey": owner_device})
+devices = listing.get("devices", []) if isinstance(listing, dict) else []
+by_label = {d.get("label"): d for d in devices if isinstance(d, dict)}
+expected_id = hashlib.sha256(other_device.encode()).hexdigest()[:16]
+check("owner token can list devices",
+      s == 200 and by_label.get("owner-phone-a", {}).get("id")
+      and by_label.get("owner-phone-b", {}).get("id") == expected_id, str(s))
+s, _ = post("/v1/devices", {"code": code, "syncKey": employee})
+check("employee token cannot list devices", s == 401, str(s))
+s, _ = post("/v1/revoke-device", {"code": code, "syncKey": employee,
+                                  "deviceId": expected_id})
+check("employee token cannot revoke device", s == 401, str(s))
+s, _ = post("/v1/revoke-device", {"code": code, "syncKey": owner_device,
+                                  "deviceId": expected_id})
+check("revoke by valid device ID works", s == 200, str(s))
+s, _ = post("/v1/sync", {"code": code, "syncKey": other_device, "records": []})
+check("revoked device token fails auth", s == 401, str(s))
+known_ids = {d.get("id") for d in devices if isinstance(d, dict)}
+unknown_id = next(c * 16 for c in "0123456789abcdef" if c * 16 not in known_ids)
+s, _ = post("/v1/revoke-device", {"code": code, "syncKey": owner_device,
+                                  "deviceId": unknown_id})
+check("revoke unknown device ID returns 404", s == 404, str(s))
+s, _ = post("/v1/revoke-device", {"code": code, "syncKey": owner_device,
+                                  "deviceId": "not-a-device-id"})
+check("revoke malformed device ID rejected", s == 400, str(s))
 
 print(f"SUMMARY {sum(results)}/{len(results)} workspace {code}")
 sys.exit(0 if all(results) else 1)

@@ -2,6 +2,10 @@
 
 Every SewaTrack release, newest first. Release notes on GitHub mirror this file.
 
+## v1.28.2
+
+Settings now shows the owner device list next to the recovery code control, with label, device ID, created date, and a revoke action per active device behind a confirmation dialog. The current phone is marked when its stored device token matches a listed device, and revoking it clears the local token so the next sync reissues one. Security tests now cover owner device listing, employee denial, revoke by ID, revoked token auth failure, unknown ID 404, and malformed ID rejection.
+
 ## v1.28.1
 
 Hotfix: rotation and 401 clear stale device tokens, backup strips device token, restore keeps local token, recovery code redeem wired into owner join, revoke requires a 16 hex device ID.

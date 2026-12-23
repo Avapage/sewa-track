@@ -183,6 +183,41 @@ object Sync {
         return res.optString("recoveryCode")
     }
 
+    data class DeviceInfo(
+        val id: String, val label: String, val role: String,
+        val createdAt: Long, val revoked: Boolean
+    )
+
+    /** Owner device tokens on the server, newest first. Owner auth only. */
+    fun listDevices(data: AppData): List<DeviceInfo> {
+        val res = post(
+            "/v1/devices",
+            JSONObject().put("code", data.settings.workspaceCode)
+                .put("syncKey", data.settings.deviceToken.ifBlank { data.settings.syncKey })
+        )
+        val arr = res.optJSONArray("devices") ?: JSONArray()
+        return (0 until arr.length()).mapNotNull { i ->
+            val d = arr.optJSONObject(i) ?: return@mapNotNull null
+            DeviceInfo(
+                id = d.optString("id"),
+                label = d.optString("label"),
+                role = d.optString("role"),
+                createdAt = d.optLong("created_at"),
+                revoked = d.optInt("revoked") != 0
+            )
+        }
+    }
+
+    /** Revoke one device token by its 16 hex ID from listDevices. */
+    fun revokeDevice(data: AppData, deviceId: String) {
+        post(
+            "/v1/revoke-device",
+            JSONObject().put("code", data.settings.workspaceCode)
+                .put("syncKey", data.settings.deviceToken.ifBlank { data.settings.syncKey })
+                .put("deviceId", deviceId)
+        )
+    }
+
     fun redeemRecovery(code: String, recoveryCode: String): String {
         val res = post(
             "/v1/redeem-recovery",

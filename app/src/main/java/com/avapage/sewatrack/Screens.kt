@@ -1528,6 +1528,10 @@ fun SettingsScreen(state: AppState, onBack: (() -> Unit)? = null) {
     var showRotateDialog by remember { mutableStateOf(false) }
     var showDeleteDialog by remember { mutableStateOf(false) }
     var inviteCode by remember { mutableStateOf("") }
+    var devices by remember { mutableStateOf<List<Sync.DeviceInfo>?>(null) }
+    var devicesBusy by remember { mutableStateOf(false) }
+    var devicesError by remember { mutableStateOf("") }
+    var revokeTarget by remember { mutableStateOf<Sync.DeviceInfo?>(null) }
     var linkEmail by remember { mutableStateOf("") }
     var linkPassword by remember { mutableStateOf("") }
     var linkRecovery by remember { mutableStateOf("") }
@@ -1634,6 +1638,21 @@ fun SettingsScreen(state: AppState, onBack: (() -> Unit)? = null) {
             )
         }
         message = Lang.t("Pengaturan disimpan.", "Settings saved.")
+    }
+
+    fun loadDevices() {
+        devicesBusy = true
+        devicesError = ""
+        scope.launch {
+            try {
+                devices = withContext(Dispatchers.IO) { Sync.listDevices(data) }
+            } catch (e: Exception) {
+                devicesError = Lang.t(
+                    "Gagal memuat perangkat: ${e.message}",
+                    "Could not load devices: ${e.message}"
+                )
+            } finally { devicesBusy = false }
+        }
     }
 
     LazyColumn(Modifier.fillMaxSize().padding(horizontal = 12.dp)) {
@@ -2234,6 +2253,129 @@ fun SettingsScreen(state: AppState, onBack: (() -> Unit)? = null) {
                             Spacer(Modifier.width(8.dp))
                             Text(if (busy) Lang.t("Menyinkron...", "Syncing...") else Lang.t("Sinkron", "Sync now"), style = MaterialTheme.typography.labelLarge)
                         }
+                    }
+                    LedgerCard {
+                        Column {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Column(Modifier.weight(1f)) {
+                                    Text(Lang.t("Perangkat owner", "Owner devices"), style = MaterialTheme.typography.titleMedium)
+                                    Text(
+                                        Lang.t("HP yang punya akses owner ke usaha ini. Cabut akses HP yang hilang atau tidak dipakai.", "Phones with owner access to this business. Revoke access for a lost or unused phone."),
+                                        style = MaterialTheme.typography.bodySmall, color = Palette.Muted
+                                    )
+                                }
+                                GhostButton(
+                                    if (devicesBusy) Lang.t("Memuat...", "Loading...")
+                                    else if (devices == null) Lang.t("Lihat", "View")
+                                    else Lang.t("Muat ulang", "Refresh")
+                                ) { if (!devicesBusy) loadDevices() }
+                            }
+                            if (devicesError.isNotBlank()) {
+                                Spacer(Modifier.height(6.dp))
+                                Text(devicesError, style = MaterialTheme.typography.bodyMedium, color = Palette.Red)
+                            }
+                            val deviceList = devices
+                            if (deviceList != null) {
+                                Spacer(Modifier.height(6.dp))
+                                if (deviceList.isEmpty()) {
+                                    Text(
+                                        Lang.t("Belum ada perangkat owner tercatat.", "No owner devices recorded yet."),
+                                        style = MaterialTheme.typography.bodyMedium, color = Palette.Muted
+                                    )
+                                }
+                                val currentDeviceId = data.settings.deviceToken
+                                    .takeIf { it.isNotBlank() }?.let { sha256Hex(it).take(16) }
+                                deviceList.forEachIndexed { index, device ->
+                                    if (index > 0) HorizontalDivider(color = Palette.Line)
+                                    Row(
+                                        Modifier.fillMaxWidth().padding(vertical = 6.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Column(Modifier.weight(1f)) {
+                                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                                Text(
+                                                    device.label.ifBlank { Lang.t("HP owner", "Owner phone") },
+                                                    style = MaterialTheme.typography.bodyLarge
+                                                )
+                                                if (device.id == currentDeviceId) {
+                                                    Spacer(Modifier.width(8.dp))
+                                                    StatusPill(Lang.t("HP ini", "This phone"), Palette.Green, Palette.GreenSoft)
+                                                } else if (device.revoked) {
+                                                    Spacer(Modifier.width(8.dp))
+                                                    StatusPill(Lang.t("Dicabut", "Revoked"), Palette.Muted, Palette.Line)
+                                                }
+                                            }
+                                            Text(
+                                                Lang.t(
+                                                    "ID ${device.id} • dibuat ${fmtTimestamp(device.createdAt).dropLast(3)}",
+                                                    "ID ${device.id} • created ${fmtTimestamp(device.createdAt).dropLast(3)}"
+                                                ),
+                                                style = MaterialTheme.typography.bodySmall, color = Palette.Muted
+                                            )
+                                        }
+                                        if (!device.revoked) {
+                                            GhostButton(Lang.t("Cabut", "Revoke"), Palette.Red) {
+                                                if (!devicesBusy) revokeTarget = device
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    revokeTarget?.let { target ->
+                        val isCurrent = data.settings.deviceToken.isNotBlank() &&
+                            sha256Hex(data.settings.deviceToken).take(16) == target.id
+                        AlertDialog(
+                            onDismissRequest = { revokeTarget = null },
+                            title = { Text(Lang.t("Cabut akses perangkat ini?", "Revoke this device?")) },
+                            text = {
+                                Text(
+                                    Lang.t(
+                                        "${target.label.ifBlank { "HP owner" }} (ID ${target.id}) langsung kehilangan akses owner dan tidak bisa sinkron lagi. ",
+                                        "${target.label.ifBlank { "Owner phone" }} (ID ${target.id}) will immediately lose owner access and can no longer sync. "
+                                    ) + if (isCurrent) Lang.t(
+                                        "Ini HP yang sedang kamu pakai, token HP ini akan dibuat ulang saat sinkron berikutnya.",
+                                        "This is the phone you are using, its token will be reissued on the next sync."
+                                    ) else Lang.t(
+                                        "HP itu harus gabung ulang pakai kode pemulihan baru kalau mau masuk lagi.",
+                                        "That phone must rejoin with a new recovery code to get back in."
+                                    )
+                                )
+                            },
+                            confirmButton = {
+                                TextButton(onClick = {
+                                    revokeTarget = null
+                                    devicesBusy = true
+                                    devicesError = ""
+                                    scope.launch {
+                                        try {
+                                            withContext(Dispatchers.IO) { Sync.revokeDevice(data, target.id) }
+                                            if (isCurrent) {
+                                                state.update { d ->
+                                                    d.copy(settings = d.settings.copy(deviceToken = ""))
+                                                }
+                                            }
+                                            val refreshed = data.copy(
+                                                settings = data.settings.copy(
+                                                    deviceToken = if (isCurrent) "" else data.settings.deviceToken
+                                                )
+                                            )
+                                            devices = withContext(Dispatchers.IO) { Sync.listDevices(refreshed) }
+                                            message = Lang.t("Akses perangkat dicabut.", "Device access revoked.")
+                                        } catch (e: Exception) {
+                                            devicesError = Lang.t(
+                                                "Gagal mencabut akses: ${e.message}",
+                                                "Could not revoke access: ${e.message}"
+                                            )
+                                        } finally { devicesBusy = false }
+                                    }
+                                }) { Text(Lang.t("Ya, cabut", "Yes, revoke"), color = Palette.Red) }
+                            },
+                            dismissButton = {
+                                TextButton(onClick = { revokeTarget = null }) { Text(Lang.t("Batal", "Cancel")) }
+                            }
+                        )
                     }
                 }
                 if (isOwner && data.settings.workspaceCode.isNotBlank()) {
