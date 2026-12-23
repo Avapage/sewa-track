@@ -795,7 +795,7 @@ fun Onboarding(state: AppState) {
                     googleConnected = google || d.settings.googleConnected,
                     emailConnected = emailAccount || d.settings.emailConnected,
                     role = role,
-                    ownerPinHash = if (role == Role.OWNER && pin.length >= 4) hashPin(pin)
+                    ownerPinHash = if (role == Role.OWNER && pin.length >= 6) hashPin(pin)
                     else d.settings.ownerPinHash,
                     workspaceCode = account?.code ?: "",
                     syncKey = account?.syncKey ?: "",
@@ -803,7 +803,7 @@ fun Onboarding(state: AppState) {
                     pendingLegacyBusiness = "", pendingMemberName = "",
                     // Only a freshly set owner PIN is a shared-settings
                     // change; joining must never overwrite other phones.
-                    updatedAt = if (role == Role.OWNER && pin.length >= 4) nowMs()
+                    updatedAt = if (role == Role.OWNER && pin.length >= 6) nowMs()
                     else d.settings.updatedAt
                 )
             )
@@ -1096,13 +1096,13 @@ fun Onboarding(state: AppState) {
                         TextFieldS(
                             Lang.t("PIN owner", "Owner PIN"), pin, { pin = it.filter { c -> c.isDigit() }.take(8) },
                             keyboard = KeyboardType.NumberPassword,
-                            helper = Lang.t("Minimal 4 angka, untuk masuk Owner dari HP karyawan", "At least 4 digits, to sign in as Owner from an employee phone")
+                            helper = Lang.t("Minimal 6 angka, untuk masuk Owner dari HP karyawan", "At least 6 digits, to sign in as Owner from an employee phone")
                         )
                         Spacer(Modifier.height(20.dp))
                         PrimaryButton(
                             if (busy) Lang.t("Membuat akun...", "Creating account...") else Lang.t("Sign up dan buat usaha", "Sign up and create business"),
                             enabled = !busy && businessName.isNotBlank() && memberName.isNotBlank() &&
-                                email.isNotBlank() && password.length >= 8 && pin.length >= 4
+                                email.isNotBlank() && password.length >= 8 && pin.length >= 6
                         ) {
                             busy = true; error = ""
                             scope.launch {
@@ -1148,13 +1148,13 @@ fun Onboarding(state: AppState) {
                         TextFieldS(
                             Lang.t("PIN owner", "Owner PIN"), pin, { pin = it.filter { c -> c.isDigit() }.take(8) },
                             keyboard = KeyboardType.NumberPassword,
-                            helper = Lang.t("Minimal 4 angka", "At least 4 digits")
+                            helper = Lang.t("Minimal 6 angka", "At least 6 digits")
                         )
                         Spacer(Modifier.height(20.dp))
                         PrimaryButton(
                             Lang.t("Mulai sebagai guest", "Start as guest"),
                             enabled = !busy && businessName.isNotBlank() &&
-                                memberName.isNotBlank() && pin.length >= 4
+                                memberName.isNotBlank() && pin.length >= 6
                         ) {
                             finish(null, Role.OWNER)
                         }

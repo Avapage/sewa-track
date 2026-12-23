@@ -389,7 +389,7 @@ async function sync(env, body) {
     };
   });
   const hasMore = results.length >= 5000;
-  const cursor = hasMore ? results[results.length - 1].server_at : Date.now();
+  const cursor = hasMore ? results[results.length - 1].server_at : Date.now() - 5000;
   return json({ records, serverTime: Date.now(), cursor, hasMore });
 }
 

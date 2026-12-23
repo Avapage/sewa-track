@@ -2479,7 +2479,7 @@ fun SettingsScreen(state: AppState, onBack: (() -> Unit)? = null) {
                         text = {
                             Text(
                                 Lang.t("Kunci lama langsung tidak berlaku. Semua HP lain harus gabung ulang memakai kode gabung baru. ", "The old key stops working immediately. All other phones must rejoin with the new join code. ") +
-                                    Lang.t("Pakai ini kalau kode gabung pernah bocor atau HP karyawan hilang.", "Use this if the join code ever leaked or an employee phone was lost.")
+                                    Lang.t("Pakai ini kalau kode gabung pernah bocor atau HP karyawan hilang. Kode pemulihan email lama juga berhenti berlaku.", "Use this if the join code ever leaked or an employee phone was lost. The old email recovery code also stops working.")
                             )
                         },
                         confirmButton = {

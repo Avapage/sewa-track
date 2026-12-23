@@ -178,15 +178,28 @@ object Sync {
         if (settings.workspaceCode.isBlank() || settings.syncKey.isBlank()) {
             return initial to "Belum terhubung ke kode usaha."
         }
-        val res = post(
-            "/v1/sync",
-            JSONObject()
-                .put("code", settings.workspaceCode)
-                .put("syncKey", settings.syncKey)
-                .put("memberId", settings.memberId)
-                .put("records", recordsOf(initial))
-                .put("since", settings.syncCursor)
-        )
+        val all = recordsOf(initial)
+        var res = JSONObject()
+        var offset = 0
+        while (true) {
+            val chunk = JSONArray()
+            var i = offset
+            while (i < all.length() && chunk.length() < 1000) {
+                chunk.put(all.opt(i)); i++
+            }
+            val last = i >= all.length()
+            res = post(
+                "/v1/sync",
+                JSONObject()
+                    .put("code", settings.workspaceCode)
+                    .put("syncKey", settings.syncKey)
+                    .put("memberId", settings.memberId)
+                    .put("records", chunk)
+                    .put("since", if (last) settings.syncCursor else Long.MAX_VALUE / 2)
+            )
+            offset = i
+            if (last) break
+        }
         val remote = res.optJSONArray("records") ?: JSONArray()
         var data = current()
         for (i in 0 until remote.length()) {

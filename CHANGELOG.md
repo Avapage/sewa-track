@@ -2,6 +2,10 @@
 
 Every SewaTrack release, newest first. Release notes on GitHub mirror this file.
 
+## v1.27.5
+
+Push is chunked at 1000 records so sync keeps working past 2000 local records. Onboarding PIN minimum is 6 digits everywhere. Pull cursor carries a 5 second safety margin. Rotation dialog warns the old email recovery code stops working.
+
 ## v1.27.4
 
 Employee tokens can only claim a brand-new identity, never an existing member. Rate limiter fails closed. Dead signup, signin, link-email, and auth-handoff routes removed. Security docs corrected, clipboard copy no longer promises background clearing.
