@@ -3,7 +3,11 @@
 ## Model
 
 - Workspace sync key and employee tokens are stored server side only as
-  SHA-256 hashes. The server never holds a usable key.
+  SHA-256 hashes. Email recovery copies of the key are stored encrypted
+  with a password-derived key (PBKDF2, 100k iterations, the Workers cap)
+  and are only decryptable with that password or the recovery code.
+- Local app data is encrypted at rest with an Android Keystore AES-GCM key.
+  Android backup is disabled.
 - Invite creation, key rotation, email linking, and workspace deletion are
   master key only. Employee tokens can sync operational records only: they
   cannot change settings, inventory, roles, or other members, and cannot

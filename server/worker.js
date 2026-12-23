@@ -179,7 +179,7 @@ async function rateLimited(env, request, bucket) {
     ).bind(bucket, ipHash, windowStart).first();
     return row && row.count > 20;
   } catch (err) {
-    return false; // never break the app because the limiter hiccuped
+    return true; // fail closed on auth endpoints
   }
 }
 
@@ -264,12 +264,13 @@ async function sync(env, body) {
       if (existing) {
         try { existingRole = JSON.parse(existing.data).role; } catch { existingRole = null; }
       }
-      // Never let a fresh employee token claim the owner member record.
-      if (!existing || existingRole !== "OWNER") {
-        await env.DB.prepare(
-          "UPDATE member_tokens SET member_id = ? WHERE code = ? AND token_hash = ?"
+      // A fresh employee token may only claim a brand-new identity,
+      // never an existing member record, owner or employee.
+      if (!existing) {
+        const claim = await env.DB.prepare(
+          "UPDATE member_tokens SET member_id = ? WHERE code = ? AND token_hash = ? AND member_id IS NULL"
         ).bind(claimed, workspace.code, workspace.tokenHash).run();
-        boundId = claimed;
+        if (claim.meta && claim.meta.changes === 1) boundId = claimed;
       }
     }
     let boundExisting = null;
@@ -766,35 +767,6 @@ if (handoff && token) {
           }
         });
       }
-      if (url.pathname === "/auth-handoff") {
-        await env.DB.prepare(
-          "CREATE TABLE IF NOT EXISTS auth_handoffs (id TEXT PRIMARY KEY, token TEXT, created_at INTEGER)"
-        ).run();
-        if (request.method === "POST") {
-          const body = await request.json().catch(() => ({}));
-          if (typeof body.handoff !== "string" || typeof body.token !== "string" ||
-              body.handoff.length < 32 || body.handoff.length > 128 || body.token.length > 8192) {
-            return fail(400, "invalid handoff");
-          }
-          await env.DB.prepare(
-            "INSERT INTO auth_handoffs (id, token, created_at) VALUES (?, ?, ?) " +
-            "ON CONFLICT(id) DO NOTHING"
-          ).bind(await sha256Hex(body.handoff), body.token, Date.now()).run();
-          return json({ ok: true });
-        }
-        if (request.method === "GET") {
-          const id = url.searchParams.get("id") || "";
-          const row = await env.DB.prepare(
-            "SELECT token, created_at FROM auth_handoffs WHERE id = ?"
-          ).bind(await sha256Hex(id)).first();
-          if (!row || Date.now() - row.created_at > 10 * 60 * 1000) {
-            return json({ ok: true, token: "" });
-          }
-          await env.DB.prepare("DELETE FROM auth_handoffs WHERE id = ?")
-            .bind(await sha256Hex(id)).run();
-          return json({ ok: true, token: row.token });
-        }
-      }
       if (url.pathname === "/health") {
         if (request.method !== "GET") return fail(405, "method not allowed");
         return json({ ok: true, service: "sewa-track-sync" });
@@ -815,9 +787,6 @@ if (handoff && token) {
         "/v1/rotate": rotate,
         "/v1/invite": createInvite,
         "/v1/invite-join": joinInvite,
-        "/v1/signup": signup,
-        "/v1/signin": signin,
-        "/v1/link-email": linkEmail,
         "/v1/recover": recover,
         "/v1/delete-workspace": deleteWorkspace,
       };
@@ -825,7 +794,7 @@ if (handoff && token) {
       if (!handler) return fail(404, "not found");
       if (request.method !== "POST") return fail(405, "method not allowed");
       await ensureSchema(env);
-      if (["/v1/workspaces", "/v1/join", "/v1/invite-join", "/v1/signin", "/v1/recover", "/v1/signup", "/v1/link-email", "/v1/rotate", "/v1/delete-workspace"]
+      if (["/v1/workspaces", "/v1/join", "/v1/invite-join", "/v1/recover", "/v1/rotate", "/v1/delete-workspace"]
           .includes(url.pathname) &&
           await rateLimited(env, request, url.pathname)) {
         return fail(429, "too many attempts, try again later");

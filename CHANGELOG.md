@@ -2,6 +2,10 @@
 
 Every SewaTrack release, newest first. Release notes on GitHub mirror this file.
 
+## v1.27.4
+
+Employee tokens can only claim a brand-new identity, never an existing member. Rate limiter fails closed. Dead signup, signin, link-email, and auth-handoff routes removed. Security docs corrected, clipboard copy no longer promises background clearing.
+
 ## v1.27.3
 
 Pull pagination cursor returns last server timestamp with hasMore and client loops, no silent record loss over 5000 changes. New owner PIN minimum 6 digits. Server sign-in legacy accounts fixed, rotation invalidates stale worker recovery copies.

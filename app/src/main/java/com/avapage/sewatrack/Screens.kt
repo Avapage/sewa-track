@@ -2195,7 +2195,7 @@ fun SettingsScreen(state: AppState, onBack: (() -> Unit)? = null) {
                         Button(
                             onClick = {
                                 copySensitive(context, "${data.settings.workspaceCode}:${data.settings.syncKey}")
-                                message = Lang.t("Kode gabung disalin, otomatis terhapus dari clipboard dalam 1 menit. Tempel di HP lain di menu Pengaturan.", "Join code copied, it clears from the clipboard in 1 minute. Paste it on the other phone in Settings.")
+                                message = Lang.t("Kode gabung disalin, jangan disebar, hapus dari clipboard sesudah ditempel. Tempel di HP lain di menu Pengaturan.", "Join code copied, do not share it, clear your clipboard after pasting. Paste it on the other phone in Settings.")
                             },
                             modifier = Modifier.weight(1f).height(50.dp),
                             shape = RoundedCornerShape(14.dp),
@@ -2251,7 +2251,7 @@ fun SettingsScreen(state: AppState, onBack: (() -> Unit)? = null) {
                                 Spacer(Modifier.height(6.dp))
                                 GhostButton(Lang.t("Salin kode undangan", "Copy invite code")) {
                                     copySensitive(context, inviteCode)
-                                    message = Lang.t("Kode undangan disalin, otomatis terhapus dari clipboard dalam 1 menit.", "Invite code copied, it clears from the clipboard in 1 minute.")
+                                    message = Lang.t("Kode undangan disalin, jangan disebar, hapus dari clipboard sesudah ditempel.", "Invite code copied, do not share it, clear your clipboard after pasting.")
                                 }
                             }
                         }
