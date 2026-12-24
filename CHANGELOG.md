@@ -2,6 +2,10 @@
 
 Every SewaTrack release, newest first. Release notes on GitHub mirror this file.
 
+## v1.30.6-beta
+
+Invoice fits one A4 page: tighter print margins and spacing, fixed table column widths, payment status and guarantee side by side, issued date under the invoice number, a separator above payment metadata, no duplicated contact block, and word breaking limited to the invoice URL. Shop logo from Settings appears on the invoice when set. Items can be marked consumable or sold: one-time price per piece, never multiplied by rental days or extension fees, and the invoice shows a dash in the days column.
+
 ## v1.30.5-beta
 
 Settings field renamed to payment account details so it is not confused with the payment method, which is chosen in the rental form when adding a rental.

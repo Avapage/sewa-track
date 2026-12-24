@@ -144,6 +144,16 @@ class LogicTest {
     }
 
     @Test
+    fun consumableLineIsNotMultipliedByDays() {
+        val gas = RentalLine("gas", "Gas", 3, 8_000, consumable = true)
+        val pan = RentalLine("pan", "Grill Pan", 2, 10_000)
+        assertEquals(24_000L, gas.amount(2))
+        assertEquals(40_000L, pan.amount(2))
+        val r = rental(listOf(gas, pan))
+        assertEquals(24_000L + 20_000L * r.days, r.subtotal)
+    }
+
+    @Test
     fun financeReportCorporateFigures() {
         val r = rental(listOf(RentalLine("tenda", "Tenda", 1, 200_000)))
             .copy(ongkos = 50_000, discount = 10_000, paidAmount = 240_000,

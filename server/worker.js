@@ -255,7 +255,7 @@ async function invoicePage(env, id) {
   const en = inv.lang === "en";
   const t = en ? {
     invoice: "INVOICE", billedTo: "Billed to", period: "Rental period", item: "Description",
-    unit: "Unit price / day", qty: "Qty", days: "Days", amount: "Amount",
+    unit: "Unit price", qty: "Qty", days: "Days", amount: "Amount",
     subtotal: "Subtotal", delivery: "Delivery fee", discount: "Discount",
     late: "Late fee", damage: "Damage fee", total: "Total due", paid: "Amount paid",
     balance: "Balance due", over: "Overpayment / change due",
@@ -272,7 +272,7 @@ async function invoicePage(env, id) {
     print: "Print / save as PDF", thanks: "Thank you for your business."
   } : {
     invoice: "INVOICE", billedTo: "Ditagihkan kepada", period: "Periode sewa", item: "Uraian",
-    unit: "Harga satuan / hari", qty: "Jml", days: "Lama", amount: "Jumlah",
+    unit: "Harga satuan", qty: "Jml", days: "Lama", amount: "Jumlah",
     subtotal: "Subtotal", delivery: "Ongkos kirim", discount: "Diskon",
     late: "Denda keterlambatan", damage: "Biaya kerusakan", total: "Total tagihan",
     paid: "Sudah dibayar", balance: "Sisa tagihan", over: "Kelebihan bayar / kembalian",
@@ -294,8 +294,8 @@ async function invoicePage(env, id) {
   const issued = fmtDay(row.created_at);
   const lines = (inv.lines || []).map((l) => {
     const comp = l.composition ? `<div class="sub">${escHtml(l.composition)}</div>` : "";
-    const unit = l.unitPrice ? rp(l.unitPrice) : "-";
-    const days = l.days ? escHtml(l.days) + (en ? " d" : " hari") : "-";
+    const unit = l.unitPrice ? rp(l.unitPrice) + (l.consumable ? (en ? "/pc" : "/pcs") : (en ? "/day" : "/hari")) : "-";
+    const days = l.consumable || !l.days ? "-" : escHtml(l.days) + (en ? " d" : " hari");
     return `<tr><td>${escHtml(l.name)}${comp}</td><td class="r">${unit}</td>` +
       `<td class="c">${escHtml(l.qty)}</td><td class="c">${days}</td><td class="r">${rp(l.amount)}</td></tr>`;
   }).join("");
@@ -303,11 +303,14 @@ async function invoicePage(env, id) {
   const exts = (inv.extensions || []).map((e) =>
     `<div class="sub">${t.ext}: ${escHtml(e.addedDays)} ${t.extDays} (${rp(e.addedCost)})</div>`).join("");
   const payNames = { CASH: en ? "Cash" : "Tunai", TRANSFER: "Transfer", QRIS: "QRIS", OTHER: en ? "Other" : "Lainnya" };
-  const payRows = [
+  const payMeta = [
     inv.dpPaid && inv.dpAmount ? `<tr><td>${t.dp}</td><td class="r">${rp(inv.dpAmount)}</td></tr>` : "",
     inv.paidAt ? `<tr><td>${t.paidAt}</td><td class="r">${escHtml(fmtDay(inv.paidAt))}</td></tr>` : "",
     inv.paymentMethod ? `<tr><td>${t.payMethod}</td><td class="r">${escHtml(payNames[inv.paymentMethod] || inv.paymentMethod)}</td></tr>` : ""
-  ].join("");
+  ].filter(Boolean).join("");
+  const payRows = payMeta
+    ? `<tr><td colspan="2" style="border-bottom:0;padding:2px 4px"><div style="border-top:1px solid #999;margin-top:4px"></div></td></tr>` + payMeta
+    : "";
   const guaranteeText = inv.guarantee
     ? escHtml(inv.guarantee) + (inv.guaranteeNote ? " - " + escHtml(inv.guaranteeNote) : "") +
       (inv.deposit ? `<br>${t.deposit}: ${rp(inv.deposit)}` : "") + `<div class="sub">${t.guaranteeReturn}</div>`
@@ -317,39 +320,41 @@ async function invoicePage(env, id) {
     inv.businessAddress ? escHtml(inv.businessAddress) : ""
   ].filter(Boolean).join("<br>");
   const url = "https://sewatrack.pages.dev/invoice/?id=" + id;
+  const logo = typeof inv.logo === "string" && /^[A-Za-z0-9+/=]+$/.test(inv.logo) && inv.logo.length <= 30000
+    ? `<img src="data:image/jpeg;base64,${inv.logo}" alt="" style="width:52px;height:52px;object-fit:cover;border-radius:50%;float:left;margin-right:14px">` : "";
   const html = `<!doctype html><html lang="${en ? "en" : "id"}"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>${t.invoice} ${escHtml(inv.code || "")} ${escHtml(inv.business || "")}</title>
 <style>body{font-family:Georgia,'Times New Roman',serif;background:#ece7db;color:#111;margin:0;padding:28px 16px}
-.sheet{max-width:760px;margin:auto;background:#fff;padding:56px 60px;box-shadow:0 2px 18px rgba(0,0,0,.12)}
+.sheet{max-width:760px;margin:auto;background:#fff;padding:40px 48px;box-shadow:0 2px 18px rgba(0,0,0,.12)}
 .head{display:flex;justify-content:space-between;align-items:flex-start;border-bottom:3px double #111;padding-bottom:18px}
 .biz{font-size:24px;font-weight:700;letter-spacing:.02em}.inv{font-size:30px;letter-spacing:.18em;font-weight:700}
-.meta{margin-top:22px;display:flex;justify-content:space-between;gap:24px;font-size:14px;line-height:1.6}
+.meta{margin-top:16px;display:flex;justify-content:space-between;gap:24px;font-size:14px;line-height:1.6}
 .label{font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:#555}
 .sub{font-size:12px;color:#555;margin-top:2px}
-table{width:100%;border-collapse:collapse;margin:28px 0 8px;font-size:14px}
+table{width:100%;border-collapse:collapse;margin:18px 0 6px;font-size:14px;table-layout:fixed}
 th{text-align:left;border-top:1px solid #111;border-bottom:1px solid #111;padding:8px 4px;font-size:11px;letter-spacing:.12em;text-transform:uppercase}
-td{padding:9px 4px;border-bottom:1px solid #ddd}.r{text-align:right}.c{text-align:center}
+td{padding:8px 10px;border-bottom:1px solid #ddd}th{padding:8px 10px}.r{text-align:right}.c{text-align:center}
 .totals{margin-left:auto;width:340px;font-size:14px}.totals td{border-bottom:1px solid #eee}
 .grand td{border-top:2px solid #111;border-bottom:3px double #111;font-weight:700;font-size:16px}
-.section{margin-top:26px;font-size:14px;line-height:1.6}
+.section{margin-top:18px;font-size:14px;line-height:1.55}.cols{display:flex;gap:36px}.cols>div{flex:1}
 .stamp{display:inline-block;border:2px solid ${sisa > 0 ? "#9a6a1c" : "#245c43"};color:${sisa > 0 ? "#9a6a1c" : "#245c43"};padding:4px 16px;letter-spacing:.16em;font-weight:700;transform:rotate(-2deg)}
-.note{margin-top:34px;font-size:12px;color:#555;line-height:1.6;border-top:1px solid #ddd;padding-top:14px;word-break:break-all}
+.note{margin-top:22px;font-size:12px;color:#555;line-height:1.55;border-top:1px solid #ddd;padding-top:12px}.note .url{word-break:break-all}
 button{margin-top:22px;background:#111;color:#fff;border:0;padding:12px 22px;font-size:14px;cursor:pointer;font-family:inherit}
 @media(max-width:640px){.sheet{padding:32px 22px}.meta{flex-direction:column}.totals{width:100%}table{font-size:12px}}
-@media print{button{display:none}body{background:#fff;padding:0}.sheet{box-shadow:none;max-width:none}}</style></head>
+@page{size:A4;margin:11mm}@media print{button{display:none}body{background:#fff;padding:0}.sheet{box-shadow:none;max-width:none;padding:0}}</style></head>
 <body><div class="sheet">
-<div class="head"><div><div class="biz">${escHtml(inv.business || "")}</div>
-${contact ? `<div class="sub">${contact}</div>` : ""}
-<div class="label">${t.issued}: ${escHtml(issued)}</div></div>
+<div class="head"><div>${logo}<div class="biz">${escHtml(inv.business || "")}</div>
+${contact ? `<div class="sub">${contact}</div>` : ""}</div>
 <div style="text-align:right"><div class="inv">${t.invoice}</div>
-<div>${escHtml(inv.code || "")}</div></div></div>
+<div>${escHtml(inv.code || "")}</div>
+<div class="label">${t.issued}: ${escHtml(issued)}</div></div></div>
 <div class="meta"><div><div class="label">${t.billedTo}</div><strong>${escHtml(inv.customer || "")}</strong>
 ${inv.customerPhone ? `<div class="sub">${t.customerPhone}: ${escHtml(inv.customerPhone)}</div>` : ""}
 ${inv.address ? `<div class="sub">${t.address}: ${escHtml(inv.address)}</div>` : ""}</div>
 <div style="text-align:right"><div class="label">${t.period}</div>${escHtml(inv.period || "")}
 ${inv.method ? `<div class="label" style="margin-top:10px">${t.method}</div>${escHtml(inv.method)}` : ""}</div></div>
-<table><tr><th>${t.item}</th><th class="r">${t.unit}</th><th class="c">${t.qty}</th><th class="c">${t.days}</th><th class="r">${t.amount}</th></tr>${lines}</table>
+<table><colgroup><col style="width:33%"><col style="width:23%"><col style="width:10%"><col style="width:12%"><col style="width:22%"></colgroup><tr><th>${t.item}</th><th class="r">${t.unit}</th><th class="c">${t.qty}</th><th class="c">${t.days}</th><th class="r">${t.amount}</th></tr>${lines}</table>
 ${exts}
 <table class="totals">
 <tr><td>${t.subtotal}</td><td class="r">${rp(inv.subtotal)}</td></tr>
@@ -363,12 +368,11 @@ ${sisa < 0
   ? `<tr><td><strong>${t.over}</strong></td><td class="r"><strong>${rp(-sisa)}</strong></td></tr>`
   : `<tr><td>${t.balance}</td><td class="r">${rp(Math.max(0, sisa))}</td></tr>`}
 ${payRows}</table>
-<div class="section"><span class="label">${t.status}</span><br><br>
+<div class="section cols"><div><span class="label">${t.status}</span><br><br>
 <span class="stamp">${sisa > 0 ? t.unpaid.toUpperCase() : t.settled.toUpperCase()}</span>
-${inv.paymentInfo ? `<div style="margin-top:16px"><span class="label">${t.payInfo}</span><br>${escHtml(inv.paymentInfo)}</div>` : ""}</div>
-<div class="section"><span class="label">${t.guarantee}</span><br>${guaranteeText}</div>
-${contact ? `<div class="section"><span class="label">${t.contact}</span><br>${contact}</div>` : ""}
-<div class="note">${t.note}<br>${t.link}: ${escHtml(url)}<br>${t.thanks}</div>
+${inv.paymentInfo ? `<div style="margin-top:14px"><span class="label">${t.payInfo}</span><br>${escHtml(inv.paymentInfo)}</div>` : ""}</div>
+<div><span class="label">${t.guarantee}</span><br>${guaranteeText}</div></div>
+<div class="note">${t.note}<br>${t.link}: <span class="url">${escHtml(url)}</span><br>${t.thanks}</div>
 <button onclick="window.print()">${t.print}</button>
 </div></body></html>`;
   return new Response(html, { headers: {
@@ -376,7 +380,7 @@ ${contact ? `<div class="section"><span class="label">${t.contact}</span><br>${c
     "X-Content-Type-Options": "nosniff",
     "Referrer-Policy": "no-referrer",
     "Cache-Control": "no-store",
-    "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'"
+    "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:"
   }});
 }
 

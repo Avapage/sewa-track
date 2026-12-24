@@ -162,6 +162,7 @@ fun ItemForm(state: AppState, existing: Item?, onBack: () -> Unit) {
     var maintenance by remember { mutableStateOf(existing?.maintenanceQty ?: 0) }
     var note by remember { mutableStateOf(existing?.note ?: "") }
     var kind by remember { mutableStateOf(existing?.kind ?: ItemKind.SATUAN) }
+    var consumable by remember { mutableStateOf(existing?.consumable ?: false) }
     var compQty by remember {
         mutableStateOf<Map<String, Int>>(
             existing?.components?.associate { it.itemId to it.qtyPerUnit } ?: emptyMap()
@@ -195,8 +196,21 @@ fun ItemForm(state: AppState, existing: Item?, onBack: () -> Unit) {
                     helper = if (kind == ItemKind.PAKET) Lang.t("Contoh: Paket Tenda Lengkap, Paket Sound Hajatan", "Example: Complete Tent Package, Event Sound Package") else null
                 )
                 TextFieldS(Lang.t("Kategori (opsional)", "Category (optional)"), category, { category = it }, helper = Lang.t("Contoh: Tenda, Sound, Kursi, Kamera", "Example: Tents, Sound, Chairs, Cameras"))
+                if (kind == ItemKind.SATUAN) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text(Lang.t("Barang habis pakai / jual", "Consumable / sold item"), style = MaterialTheme.typography.bodyMedium)
+                            Text(Lang.t("Harga sekali per pcs, tidak dikali lama sewa. Contoh: gas, arang.", "One-time price per piece, not multiplied by rental days. Example: gas, charcoal."), style = MaterialTheme.typography.bodySmall, color = Palette.Muted)
+                        }
+                        Switch(checked = consumable, onCheckedChange = { consumable = it })
+                    }
+                }
                 MoneyField(
-                    if (kind == ItemKind.PAKET) Lang.t("Harga paket per hari", "Package price per day") else Lang.t("Harga sewa per hari", "Rental price per day"),
+                    when {
+                        kind == ItemKind.PAKET -> Lang.t("Harga paket per hari", "Package price per day")
+                        consumable -> Lang.t("Harga per pcs (sekali)", "Price per piece (one-time)")
+                        else -> Lang.t("Harga sewa per hari", "Rental price per day")
+                    },
                     price, { price = it }
                 )
                 if (kind == ItemKind.SATUAN) {
@@ -293,6 +307,7 @@ fun ItemForm(state: AppState, existing: Item?, onBack: () -> Unit) {
                             totalQty = if (kind == ItemKind.PAKET) 0 else qty,
                             maintenanceQty = if (kind == ItemKind.PAKET) 0 else maintenance.coerceAtMost(qty),
                             note = note.trim(), kind = kind,
+                            consumable = kind == ItemKind.SATUAN && consumable,
                             components = if (kind == ItemKind.PAKET) chosenComponents else emptyList()
                         )
                     )
@@ -403,11 +418,11 @@ fun RentalForm(state: AppState, existing: Rental?, onBack: () -> Unit, onSaved: 
             itemId = item.id, itemName = item.name, qty = qtyByItem[item.id] ?: 0,
             pricePerDay = oldPrice ?: item.pricePerDay,
             returnedQty = existing?.lines?.firstOrNull { it.itemId == item.id }?.returnedQty ?: 0,
-            isPaket = item.isPaket,
+            isPaket = item.isPaket, consumable = item.consumable && !item.isPaket,
             components = if (item.isPaket) item.components else emptyList()
         )
     }
-    val subtotal = selectedLines.sumOf { it.qty * it.pricePerDay * days }
+    val subtotal = selectedLines.sumOf { it.amount(days) }
     val extensionFee = existing?.extensionFee ?: 0L
     val total = subtotal + ongkos - discount +
         (existing?.lateFee ?: 0L) + (existing?.damageFee ?: 0L)
@@ -546,10 +561,11 @@ fun RentalForm(state: AppState, existing: Rental?, onBack: () -> Unit, onSaved: 
                                     )
                                 }
                                 Text(
-                                    if (item.isPaket)
-                                        Lang.t("${fmtRp(item.pricePerDay)}/paket/hari • sisa paket di tanggal ini: $avail", "${fmtRp(item.pricePerDay)}/package/day • packages left on these dates: $avail")
-                                    else
-                                        Lang.t("${fmtRp(item.pricePerDay)}/hari • sisa di tanggal ini: $avail dari ${item.totalQty}", "${fmtRp(item.pricePerDay)}/day • left on these dates: $avail of ${item.totalQty}"),
+                                    when {
+                                        item.isPaket -> Lang.t("${fmtRp(item.pricePerDay)}/paket/hari • sisa paket di tanggal ini: $avail", "${fmtRp(item.pricePerDay)}/package/day • packages left on these dates: $avail")
+                                        item.consumable -> Lang.t("${fmtRp(item.pricePerDay)}/pcs sekali • sisa: $avail dari ${item.totalQty}", "${fmtRp(item.pricePerDay)}/piece one-time • left: $avail of ${item.totalQty}")
+                                        else -> Lang.t("${fmtRp(item.pricePerDay)}/hari • sisa di tanggal ini: $avail dari ${item.totalQty}", "${fmtRp(item.pricePerDay)}/day • left on these dates: $avail of ${item.totalQty}")
+                                    },
                                     style = MaterialTheme.typography.bodySmall,
                                     color = when { avail <= 0 -> Palette.Red; avail <= 2 -> Palette.Amber; else -> Palette.Muted }
                                 )
@@ -819,7 +835,11 @@ fun RentalDetail(
                                 Column(Modifier.weight(1f)) {
                                     Text("${line.itemName} x${line.qty}", style = MaterialTheme.typography.bodyMedium)
                                     Text(
-                                        (if (line.isPaket) Lang.t("${fmtRp(line.pricePerDay)}/paket/hari", "${fmtRp(line.pricePerDay)}/package/day") else Lang.t("${fmtRp(line.pricePerDay)}/hari", "${fmtRp(line.pricePerDay)}/day")) +
+                                        (when {
+                                            line.isPaket -> Lang.t("${fmtRp(line.pricePerDay)}/paket/hari", "${fmtRp(line.pricePerDay)}/package/day")
+                                            line.consumable -> Lang.t("${fmtRp(line.pricePerDay)}/pcs", "${fmtRp(line.pricePerDay)}/piece")
+                                            else -> Lang.t("${fmtRp(line.pricePerDay)}/hari", "${fmtRp(line.pricePerDay)}/day")
+                                        }) +
                                             if (line.returnedQty > 0) Lang.t(" • sudah kembali ${line.returnedQty}", " • ${line.returnedQty} returned") else "",
                                         style = MaterialTheme.typography.bodySmall, color = Palette.Muted
                                     )
@@ -832,7 +852,7 @@ fun RentalDetail(
                                 }
                                 Spacer(Modifier.width(12.dp))
                                 Text(
-                                    fmtRp(line.qty * line.pricePerDay * rental.days),
+                                    fmtRp(line.amount(rental.days)),
                                     fontFamily = Tabular, style = MaterialTheme.typography.bodyMedium,
                                     textAlign = androidx.compose.ui.text.style.TextAlign.End
                                 )
@@ -934,7 +954,7 @@ fun RentalDetail(
                         ActionChip(Lang.t("Rekap WA", "WhatsApp summary"), Icons.Filled.Chat, Modifier.weight(1f)) {
                             val lines = rental.lines.joinToString("\n") { line ->
                                 Lang.t("- ${line.itemName} x${line.qty} (${rental.days} hari): ", "- ${line.itemName} x${line.qty} (${rental.days} days): ") +
-                                    fmtRp(line.qty * line.pricePerDay * rental.days)
+                                    fmtRp(line.amount(rental.days))
                             }
                             val text = buildString {
                                 append(Lang.t("Halo ${rental.customerName}, ini ", "Hello ${rental.customerName}, this is "))
@@ -979,9 +999,10 @@ fun RentalDetail(
                             rental.lines.forEach { line ->
                                 lines.put(org.json.JSONObject()
                                     .put("name", line.itemName).put("qty", line.qty)
-                                    .put("unitPrice", line.pricePerDay).put("days", rental.days)
+                                    .put("unitPrice", line.pricePerDay).put("days", if (line.consumable) 0 else rental.days)
+                                    .put("consumable", line.consumable)
                                     .put("composition", line.compositionSummary())
-                                    .put("amount", line.qty * line.pricePerDay * rental.days))
+                                    .put("amount", line.amount(rental.days)))
                             }
                             val exts = org.json.JSONArray()
                             rental.extensions.forEach { e ->
@@ -1010,6 +1031,7 @@ fun RentalDetail(
                                 .put("dpPaid", rental.dpPaid).put("dpAmount", rental.dpAmount)
                                 .put("paidAt", if (rental.paidAt > 0) rental.paidAt else if (rental.paidAmount > 0) rental.createdAt else 0L)
                                 .put("paymentMethod", rental.paymentMethod)
+                                .put("logo", if (data.settings.logoBase64.length in 1..30000) data.settings.logoBase64 else "")
                                 .put("businessPhone", data.settings.businessPhone)
                                 .put("businessAddress", data.settings.businessAddress)
                                 .put("paymentInfo", data.settings.paymentInfo)
@@ -1107,7 +1129,7 @@ fun ActionChip(
 @Composable
 fun ExtendDialog(state: AppState, rental: Rental, onDismiss: () -> Unit) {
     var addedDays by remember { mutableStateOf(1) }
-    val perDay = rental.lines.sumOf { it.qty * it.pricePerDay }
+    val perDay = rental.lines.filter { !it.consumable }.sumOf { it.qty * it.pricePerDay }
     val addedCost = perDay * addedDays
     val newEnd = rental.endDay + addedDays
     val conflicts = rental.lines.mapNotNull { line ->
