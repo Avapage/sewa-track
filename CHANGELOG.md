@@ -2,6 +2,10 @@
 
 Every SewaTrack release, newest first. Release notes on GitHub mirror this file.
 
+## v1.30.5-beta
+
+Settings field renamed to payment account details so it is not confused with the payment method, which is chosen in the rental form when adding a rental.
+
 ## v1.30.4-beta
 
 Payment date on invoices is the day the rental was added when payment was recorded at creation. Older rentals without a stored payment date fall back to their creation date instead of showing nothing.

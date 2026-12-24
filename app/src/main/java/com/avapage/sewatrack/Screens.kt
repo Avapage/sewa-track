@@ -2128,10 +2128,10 @@ fun SettingsScreen(state: AppState, onBack: (() -> Unit)? = null) {
                         state.update { d -> d.copy(settings = d.settings.copy(businessAddress = it.trim(), updatedAt = nowMs())) }
                     }, singleLine = false, helper = Lang.t("Tampil di invoice", "Shown on invoices"))
                     Spacer(Modifier.height(10.dp))
-                    TextFieldS(Lang.t("Info pembayaran", "Payment details"), paymentInfo, {
+                    TextFieldS(Lang.t("Rekening / tujuan pembayaran", "Payment account details"), paymentInfo, {
                         paymentInfo = it
                         state.update { d -> d.copy(settings = d.settings.copy(paymentInfo = it.trim(), updatedAt = nowMs())) }
-                    }, singleLine = false, helper = Lang.t("Contoh: Transfer BCA 1234567890 a.n. Nama, atau QRIS tersedia. Tampil di invoice.", "Example: Bank transfer account details, or QRIS available. Shown on invoices."))
+                    }, singleLine = false, helper = Lang.t("Dicetak di invoice supaya pelanggan tahu bayar ke mana. Metode bayar dipilih pas tambah sewa. Contoh: BCA 1234567890 a.n. Nama.", "Printed on invoices so customers know where to pay. The payment method is chosen when adding a rental. Example: bank account number and name."))
                     GhostButton(
                         if (data.settings.logoBase64.isBlank())
                             Lang.t("Tambah logo toko", "Add shop logo")
