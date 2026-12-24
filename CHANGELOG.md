@@ -2,6 +2,10 @@
 
 Every SewaTrack release, newest first. Release notes on GitHub mirror this file.
 
+## v1.30.1
+
+Invoice page is a formal document and follows the app language setting, Indonesian or English.
+
 ## v1.30.0
 
 Invoice engine: rental detail can create a shareable invoice link. The public page shows items, totals, paid and balance, paid status, and print to PDF. Links are unguessable snapshots.

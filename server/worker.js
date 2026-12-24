@@ -250,36 +250,69 @@ async function invoicePage(env, id) {
   ).run();
   const row = await env.DB.prepare("SELECT data, created_at FROM invoices WHERE id = ?")
     .bind(id).first();
-  if (!row) return new Response("Invoice tidak ditemukan", { status: 404 });
+  if (!row) return new Response("Invoice not found", { status: 404 });
   const inv = JSON.parse(row.data);
-  const rp = (n) => "Rp" + Number(n || 0).toLocaleString("id-ID");
+  const en = inv.lang === "en";
+  const t = en ? {
+    invoice: "INVOICE", billedTo: "Billed to", period: "Rental period", item: "Description",
+    qty: "Qty", amount: "Amount", subtotal: "Subtotal", delivery: "Delivery fee",
+    discount: "Discount", total: "Total due", paid: "Amount paid", balance: "Balance due",
+    status: "Payment status", unpaid: "Outstanding", settled: "Paid in full",
+    issued: "Issued", note: "This invoice was issued electronically and is valid without a signature. Please retain this link for your records.",
+    print: "Print / save as PDF", thanks: "Thank you for your business."
+  } : {
+    invoice: "INVOICE", billedTo: "Ditagihkan kepada", period: "Periode sewa", item: "Uraian",
+    qty: "Jml", amount: "Jumlah", subtotal: "Subtotal", delivery: "Ongkos kirim",
+    discount: "Diskon", total: "Total tagihan", paid: "Sudah dibayar", balance: "Sisa tagihan",
+    status: "Status pembayaran", unpaid: "Belum lunas", settled: "Lunas",
+    issued: "Diterbitkan", note: "Invoice ini diterbitkan secara elektronik dan sah tanpa tanda tangan. Mohon simpan tautan ini sebagai bukti transaksi.",
+    print: "Cetak / simpan PDF", thanks: "Terima kasih atas kepercayaan Anda."
+  };
+  const rp = (n) => "Rp" + Number(n || 0).toLocaleString(en ? "en-US" : "id-ID");
+  const issued = new Date(row.created_at).toLocaleDateString(en ? "en-GB" : "id-ID",
+    { day: "numeric", month: "long", year: "numeric" });
   const lines = (inv.lines || []).map((l) =>
-    `<tr><td>${escHtml(l.name)} x${escHtml(l.qty)}</td><td style="text-align:right">${rp(l.amount)}</td></tr>`
+    `<tr><td>${escHtml(l.name)}</td><td class="c">${escHtml(l.qty)}</td><td class="r">${rp(l.amount)}</td></tr>`
   ).join("");
   const sisa = Number(inv.total || 0) - Number(inv.paid || 0);
-  const html = `<!doctype html><html lang="id"><head><meta charset="utf-8">
+  const html = `<!doctype html><html lang="${en ? "en" : "id"}"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Invoice ${escHtml(inv.code || "")} ${escHtml(inv.business || "")}</title>
-<style>body{font-family:system-ui,sans-serif;background:#f6f1e7;color:#1d2a24;margin:0;padding:24px}
-.card{max-width:560px;margin:auto;background:#fffdf7;border:1px solid #e3d9c6;border-radius:18px;padding:28px}
-h1{font-size:22px;margin:0 0 4px}.muted{color:#6b7a70}table{width:100%;border-collapse:collapse;margin:18px 0}
-td{padding:8px 0;border-bottom:1px solid #eee3cf}.total{font-size:20px;font-weight:700}
-.badge{display:inline-block;padding:4px 12px;border-radius:999px;background:${sisa > 0 ? "#f7e3c3" : "#dcefe2"};font-weight:600}
-button{background:#245c43;color:#fff;border:0;border-radius:12px;padding:12px 20px;font-size:16px;cursor:pointer}
-@media print{button{display:none}body{background:#fff}}</style></head><body><div class="card">
-<h1>${escHtml(inv.business || "Invoice")}</h1>
-<div class="muted">Invoice ${escHtml(inv.code || "")} untuk ${escHtml(inv.customer || "")}</div>
-<div class="muted">${escHtml(inv.period || "")}</div>
-<table>${lines}
-<tr><td>Subtotal</td><td style="text-align:right">${rp(inv.subtotal)}</td></tr>
-${inv.ongkos ? `<tr><td>Ongkos</td><td style="text-align:right">${rp(inv.ongkos)}</td></tr>` : ""}
-${inv.discount ? `<tr><td>Diskon</td><td style="text-align:right">-${rp(inv.discount)}</td></tr>` : ""}
-<tr><td class="total">Total</td><td class="total" style="text-align:right">${rp(inv.total)}</td></tr>
-<tr><td>Sudah dibayar</td><td style="text-align:right">${rp(inv.paid)}</td></tr>
-<tr><td>Sisa</td><td style="text-align:right">${rp(Math.max(0, sisa))}</td></tr></table>
-<span class="badge">${sisa > 0 ? "Belum lunas" : "Lunas"}</span>
-<p class="muted">Dibuat dengan SewaTrack. Simpan tautan ini sebagai bukti sewa.</p>
-<button onclick="window.print()">Cetak / simpan PDF</button>
+<title>${t.invoice} ${escHtml(inv.code || "")} ${escHtml(inv.business || "")}</title>
+<style>body{font-family:Georgia,'Times New Roman',serif;background:#ece7db;color:#111;margin:0;padding:28px 16px}
+.sheet{max-width:760px;margin:auto;background:#fff;padding:56px 60px;box-shadow:0 2px 18px rgba(0,0,0,.12)}
+.head{display:flex;justify-content:space-between;align-items:flex-start;border-bottom:3px double #111;padding-bottom:18px}
+.biz{font-size:24px;font-weight:700;letter-spacing:.02em}.inv{font-size:30px;letter-spacing:.18em;font-weight:700}
+.meta{margin-top:22px;display:flex;justify-content:space-between;gap:24px;font-size:14px;line-height:1.6}
+.label{font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:#555}
+table{width:100%;border-collapse:collapse;margin:28px 0 8px;font-size:14px}
+th{text-align:left;border-top:1px solid #111;border-bottom:1px solid #111;padding:8px 4px;font-size:11px;letter-spacing:.12em;text-transform:uppercase}
+td{padding:9px 4px;border-bottom:1px solid #ddd}.r{text-align:right}.c{text-align:center}
+.totals{margin-left:auto;width:300px;font-size:14px}.totals td{border-bottom:1px solid #eee}
+.grand td{border-top:2px solid #111;border-bottom:3px double #111;font-weight:700;font-size:16px}
+.status{margin-top:26px;font-size:14px}.stamp{display:inline-block;border:2px solid ${sisa > 0 ? "#9a6a1c" : "#245c43"};color:${sisa > 0 ? "#9a6a1c" : "#245c43"};padding:4px 16px;letter-spacing:.16em;font-weight:700;transform:rotate(-2deg)}
+.note{margin-top:34px;font-size:12px;color:#555;line-height:1.6;border-top:1px solid #ddd;padding-top:14px}
+button{margin-top:22px;background:#111;color:#fff;border:0;padding:12px 22px;font-size:14px;cursor:pointer;font-family:inherit}
+@media(max-width:640px){.sheet{padding:32px 22px}.meta{flex-direction:column}.totals{width:100%}}
+@media print{button{display:none}body{background:#fff;padding:0}.sheet{box-shadow:none;max-width:none}}</style></head>
+<body><div class="sheet">
+<div class="head"><div><div class="biz">${escHtml(inv.business || "")}</div>
+<div class="label">${t.issued}: ${escHtml(issued)}</div></div>
+<div style="text-align:right"><div class="inv">${t.invoice}</div>
+<div>${escHtml(inv.code || "")}</div></div></div>
+<div class="meta"><div><div class="label">${t.billedTo}</div><strong>${escHtml(inv.customer || "")}</strong></div>
+<div style="text-align:right"><div class="label">${t.period}</div>${escHtml(inv.period || "")}</div></div>
+<table><tr><th>${t.item}</th><th class="c">${t.qty}</th><th class="r">${t.amount}</th></tr>${lines}</table>
+<table class="totals">
+<tr><td>${t.subtotal}</td><td class="r">${rp(inv.subtotal)}</td></tr>
+${inv.ongkos ? `<tr><td>${t.delivery}</td><td class="r">${rp(inv.ongkos)}</td></tr>` : ""}
+${inv.discount ? `<tr><td>${t.discount}</td><td class="r">-${rp(inv.discount)}</td></tr>` : ""}
+<tr class="grand"><td>${t.total}</td><td class="r">${rp(inv.total)}</td></tr>
+<tr><td>${t.paid}</td><td class="r">${rp(inv.paid)}</td></tr>
+<tr><td>${t.balance}</td><td class="r">${rp(Math.max(0, sisa))}</td></tr></table>
+<div class="status"><span class="label">${t.status}</span><br><br>
+<span class="stamp">${sisa > 0 ? t.unpaid.toUpperCase() : t.settled.toUpperCase()}</span></div>
+<div class="note">${t.note}<br>${t.thanks}</div>
+<button onclick="window.print()">${t.print}</button>
 </div></body></html>`;
   return new Response(html, { headers: {
     "Content-Type": "text/html; charset=utf-8",

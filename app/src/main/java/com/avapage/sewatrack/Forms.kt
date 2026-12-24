@@ -975,6 +975,7 @@ fun RentalDetail(
                                 .put("discount", rental.discount)
                                 .put("total", rental.total)
                                 .put("paid", rental.paidAmount)
+                                .put("lang", Lang.current)
                             val url = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
                                 Sync.createInvoice(data, inv)
                             }
