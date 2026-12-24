@@ -519,8 +519,7 @@ fun JadwalScreen(state: AppState, onOpenRental: (String) -> Unit) {
                                         if (item.isPaket)
                                             Lang.t("Paket ${fmtRp(item.pricePerDay)}/hari • isi ${item.compositionSummary()}", "Package ${fmtRp(item.pricePerDay)}/day • contains ${item.compositionSummary()}")
                                         else
-                                            (if (item.consumable) Lang.t("${fmtRp(item.pricePerDay)}/pcs • total ${item.totalQty}", "${fmtRp(item.pricePerDay)}/piece • total ${item.totalQty}")
-                                            else Lang.t("${fmtRp(item.pricePerDay)}/hari • total ${item.totalQty}", "${fmtRp(item.pricePerDay)}/day • total ${item.totalQty}")) +
+                                            Lang.t("${fmtRp(item.pricePerDay)}/hari • total ${item.totalQty}", "${fmtRp(item.pricePerDay)}/day • total ${item.totalQty}") +
                                                 if (item.maintenanceQty > 0) Lang.t(" • perawatan ${item.maintenanceQty}", " • maintenance ${item.maintenanceQty}") else "",
                                         style = MaterialTheme.typography.bodySmall, color = Palette.Muted
                                     )
@@ -777,11 +776,7 @@ fun BarangScreen(state: AppState, onAddItem: () -> Unit, onEditItem: (String) ->
                         }
                         Text(
                             (if (item.category.isNotBlank()) item.category + " • " else "") +
-                                when {
-                                    item.isPaket -> Lang.t("${fmtRp(item.pricePerDay)}/paket/hari", "${fmtRp(item.pricePerDay)}/package/day")
-                                    item.consumable -> Lang.t("${fmtRp(item.pricePerDay)}/pcs", "${fmtRp(item.pricePerDay)}/piece")
-                                    else -> Lang.t("${fmtRp(item.pricePerDay)}/hari", "${fmtRp(item.pricePerDay)}/day")
-                                },
+                                if (item.isPaket) Lang.t("${fmtRp(item.pricePerDay)}/paket/hari", "${fmtRp(item.pricePerDay)}/package/day") else Lang.t("${fmtRp(item.pricePerDay)}/hari", "${fmtRp(item.pricePerDay)}/day"),
                             style = MaterialTheme.typography.bodySmall, color = Palette.Muted
                         )
                         Text(

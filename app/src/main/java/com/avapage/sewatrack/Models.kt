@@ -124,7 +124,6 @@ data class Item(
     val maintenanceQty: Int = 0,
     val note: String = "",
     val kind: ItemKind = ItemKind.SATUAN,
-    val consumable: Boolean = false,
     val components: List<ItemComponent> = emptyList(),
     val updatedAt: Long = nowMs(),
     val deleted: Boolean = false
@@ -151,7 +150,6 @@ data class RentalLine(
     val pricePerDay: Long = 0L,
     val returnedQty: Int = 0,
     val isPaket: Boolean = false,
-    val consumable: Boolean = false,
     val components: List<ItemComponent> = emptyList()
 ) {
     /** Physical units this line takes from [itemId], package components included. */
@@ -171,8 +169,6 @@ data class RentalLine(
 
     fun compositionSummary(): String =
         components.joinToString(", ") { "${it.itemName} x${it.qtyPerUnit * qty}" }
-
-    fun amount(days: Long): Long = qty * pricePerDay * if (consumable) 1L else days
 }
 
 data class Extension(
@@ -218,7 +214,7 @@ data class Rental(
     val stockOverride: Boolean = false
 ) {
     val days: Long get() = maxOf(1L, endDay - startDay)
-    val subtotal: Long get() = lines.sumOf { it.amount(days) }
+    val subtotal: Long get() = lines.sumOf { it.qty * it.pricePerDay * days }
     val total: Long get() = subtotal + ongkos - discount + lateFee + damageFee
     val sisa: Long get() = maxOf(0L, total - paidAmount)
     val lunas: Boolean get() = sisa == 0L && total > 0L

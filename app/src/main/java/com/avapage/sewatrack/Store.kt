@@ -96,7 +96,7 @@ object Json {
         put("id", i.id); put("name", i.name); put("category", i.category)
         put("pricePerDay", i.pricePerDay); put("totalQty", i.totalQty)
         put("maintenanceQty", i.maintenanceQty); put("note", i.note)
-        put("kind", i.kind.name); put("consumable", i.consumable); put("components", componentsToJson(i.components))
+        put("kind", i.kind.name); put("components", componentsToJson(i.components))
         put("updatedAt", i.updatedAt); put("deleted", i.deleted)
     }
 
@@ -106,7 +106,6 @@ object Json {
         totalQty = o.optInt("totalQty"), maintenanceQty = o.optInt("maintenanceQty"),
         note = o.optString("note"),
         kind = runCatching { ItemKind.valueOf(o.optString("kind")) }.getOrDefault(ItemKind.SATUAN),
-        consumable = o.optBoolean("consumable"),
         components = componentsFromJson(o),
         updatedAt = o.optLong("updatedAt"),
         deleted = o.optBoolean("deleted")
@@ -134,7 +133,7 @@ object Json {
             for (l in r.lines) put(JSONObject().apply {
                 put("itemId", l.itemId); put("itemName", l.itemName); put("qty", l.qty)
                 put("pricePerDay", l.pricePerDay); put("returnedQty", l.returnedQty)
-                put("isPaket", l.isPaket); put("consumable", l.consumable); put("components", componentsToJson(l.components))
+                put("isPaket", l.isPaket); put("components", componentsToJson(l.components))
             })
         })
         put("method", r.method.name); put("ongkos", r.ongkos); put("discount", r.discount)
@@ -163,7 +162,7 @@ object Json {
                     itemId = l.optString("itemId"), itemName = l.optString("itemName"),
                     qty = l.optInt("qty", 1), pricePerDay = l.optLong("pricePerDay"),
                     returnedQty = l.optInt("returnedQty"),
-                    isPaket = l.optBoolean("isPaket"), consumable = l.optBoolean("consumable"),
+                    isPaket = l.optBoolean("isPaket"),
                     components = componentsFromJson(l)
                 )
             )

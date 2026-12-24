@@ -294,8 +294,8 @@ async function invoicePage(env, id) {
   const issued = fmtDay(row.created_at);
   const lines = (inv.lines || []).map((l) => {
     const comp = l.composition ? `<div class="sub">${escHtml(l.composition)}</div>` : "";
-    const unit = l.unitPrice ? rp(l.unitPrice) + (l.consumable ? (en ? "/pc" : "/pcs") : (en ? "/day" : "/hari")) : "-";
-    const days = l.consumable || !l.days ? "-" : escHtml(l.days) + (en ? " d" : " hari");
+    const unit = l.unitPrice ? rp(l.unitPrice) + (en ? "/day" : "/hari") : "-";
+    const days = l.days ? escHtml(l.days) + (en ? " d" : " hari") : "-";
     return `<tr><td>${escHtml(l.name)}${comp}</td><td class="r">${unit}</td>` +
       `<td class="c">${escHtml(l.qty)}</td><td class="c">${days}</td><td class="r">${rp(l.amount)}</td></tr>`;
   }).join("");
