@@ -2,6 +2,10 @@
 
 Every SewaTrack release, newest first. Release notes on GitHub mirror this file.
 
+## v1.30.2-beta
+
+SewaTrack is marked Beta in Settings and on invoices while the trial runs. Full release follows once everything runs smoothly.
+
 ## v1.30.1
 
 Invoice page is a formal document and follows the app language setting, Indonesian or English.

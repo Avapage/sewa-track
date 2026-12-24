@@ -2600,10 +2600,10 @@ fun SettingsScreen(state: AppState, onBack: (() -> Unit)? = null) {
                 SectionTitle(Lang.t("Update aplikasi", "App update"))
                 LedgerCard {
                     Column {
-                        KvRow(Lang.t("Versi terpasang", "Installed version"), Updater.currentVersionName(context))
+                        KvRow(Lang.t("Versi terpasang (Beta)", "Installed version (Beta)"), Updater.currentVersionName(context) + " Beta")
                         Spacer(Modifier.height(6.dp))
                         Text(
-                            Lang.t("Update terinstall langsung di atas versi ini. Data, pengaturan, dan kode usaha tetap aman, tidak perlu uninstall.", "Updates install directly over this version. Data, settings, and business code stay safe, no uninstall needed."),
+                            Lang.t("SewaTrack masih Beta, tahap percobaan sebelum rilis penuh. Update terinstall langsung di atas versi ini. Data, pengaturan, dan kode usaha tetap aman, tidak perlu uninstall.", "SewaTrack is still in Beta, a trial stage before full release. Updates install directly over this version. Data, settings, and business code stay safe, no uninstall needed."),
                             style = MaterialTheme.typography.bodySmall, color = Palette.Muted
                         )
                         if (updateChecked && updateInfo == null) {

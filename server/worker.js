@@ -258,14 +258,14 @@ async function invoicePage(env, id) {
     qty: "Qty", amount: "Amount", subtotal: "Subtotal", delivery: "Delivery fee",
     discount: "Discount", total: "Total due", paid: "Amount paid", balance: "Balance due",
     status: "Payment status", unpaid: "Outstanding", settled: "Paid in full",
-    issued: "Issued", note: "This invoice was issued electronically and is valid without a signature. Please retain this link for your records.",
+    issued: "Issued", note: "Issued with SewaTrack Beta. This invoice was issued electronically and is valid without a signature. Please retain this link for your records.",
     print: "Print / save as PDF", thanks: "Thank you for your business."
   } : {
     invoice: "INVOICE", billedTo: "Ditagihkan kepada", period: "Periode sewa", item: "Uraian",
     qty: "Jml", amount: "Jumlah", subtotal: "Subtotal", delivery: "Ongkos kirim",
     discount: "Diskon", total: "Total tagihan", paid: "Sudah dibayar", balance: "Sisa tagihan",
     status: "Status pembayaran", unpaid: "Belum lunas", settled: "Lunas",
-    issued: "Diterbitkan", note: "Invoice ini diterbitkan secara elektronik dan sah tanpa tanda tangan. Mohon simpan tautan ini sebagai bukti transaksi.",
+    issued: "Diterbitkan", note: "Diterbitkan dengan SewaTrack Beta. Invoice ini diterbitkan secara elektronik dan sah tanpa tanda tangan. Mohon simpan tautan ini sebagai bukti transaksi.",
     print: "Cetak / simpan PDF", thanks: "Terima kasih atas kepercayaan Anda."
   };
   const rp = (n) => "Rp" + Number(n || 0).toLocaleString(en ? "en-US" : "id-ID");
