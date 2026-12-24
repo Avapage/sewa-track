@@ -585,6 +585,19 @@ fun RentalForm(state: AppState, existing: Rental?, onBack: () -> Unit, onSaved: 
                     Column {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Column(Modifier.weight(1f)) {
+                                Text(Lang.t("Lunas", "Paid in full"), style = MaterialTheme.typography.titleMedium)
+                                Text(Lang.t("Centang kalau sudah dibayar penuh", "Turn on if the full amount has been paid"), style = MaterialTheme.typography.bodySmall, color = Palette.Muted)
+                            }
+                            Switch(
+                                checked = total > 0 && paidAmount >= total,
+                                onCheckedChange = { on ->
+                                    paidAmount = if (on) total else if (dpPaid) dpAmount else 0L
+                                }
+                            )
+                        }
+                        Spacer(Modifier.height(10.dp))
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Column(Modifier.weight(1f)) {
                                 Text(Lang.t("DP sudah dibayarkan", "Down payment received"), style = MaterialTheme.typography.titleMedium)
                                 Text(Lang.t("Centang kalau DP sudah masuk", "Turn on if the down payment has been received"), style = MaterialTheme.typography.bodySmall, color = Palette.Muted)
                             }
