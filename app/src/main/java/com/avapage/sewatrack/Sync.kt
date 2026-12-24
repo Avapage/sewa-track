@@ -235,6 +235,16 @@ object Sync {
         return res.optString("deviceToken")
     }
 
+    fun createInvoice(data: AppData, invoice: JSONObject): String {
+        val res = post(
+            "/v1/invoice",
+            JSONObject().put("code", data.settings.workspaceCode)
+                .put("syncKey", data.settings.deviceToken.ifBlank { data.settings.syncKey })
+                .put("invoice", invoice)
+        )
+        return res.optString("url")
+    }
+
     fun syncNow(state: AppState): String {
         // Merge into the latest local state, not the snapshot from before
         // the network round, so edits made while syncing are never lost.

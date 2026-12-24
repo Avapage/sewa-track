@@ -1,5 +1,7 @@
 package com.avapage.sewatrack
 
+import kotlinx.coroutines.launch
+
 import android.content.Intent
 import androidx.compose.animation.togetherWith
 import android.net.Uri
@@ -752,6 +754,8 @@ fun RentalDetail(
     var showReturn by remember { mutableStateOf(false) }
     var showCancel by remember { mutableStateOf(false) }
     var showDelete by remember { mutableStateOf(false) }
+    var invoiceBusy by remember { mutableStateOf(false) }
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
     val (pillText, pillColors) = rentalPill(rental)
 
     LazyColumn(Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
@@ -946,6 +950,44 @@ fun RentalDetail(
                     }
                 }
 
+                PrimaryButton(
+                    if (invoiceBusy) Lang.t("Membuat invoice...", "Creating invoice...")
+                    else Lang.t("Bagikan invoice", "Share invoice"),
+                    enabled = !invoiceBusy
+                ) {
+                    invoiceBusy = true
+                    scope.launch {
+                        try {
+                            val lines = org.json.JSONArray()
+                            rental.lines.forEach { line ->
+                                lines.put(org.json.JSONObject()
+                                    .put("name", line.itemName).put("qty", line.qty)
+                                    .put("amount", line.qty * line.pricePerDay * rental.days))
+                            }
+                            val inv = org.json.JSONObject()
+                                .put("business", data.settings.businessName)
+                                .put("code", rental.code)
+                                .put("customer", rental.customerName)
+                                .put("period", fmtDate(rental.startDay) + " - " + fmtDate(rental.endDay))
+                                .put("lines", lines)
+                                .put("subtotal", rental.subtotal)
+                                .put("ongkos", rental.ongkos)
+                                .put("discount", rental.discount)
+                                .put("total", rental.total)
+                                .put("paid", rental.paidAmount)
+                            val url = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                                Sync.createInvoice(data, inv)
+                            }
+                            val send = Intent(Intent.ACTION_SEND).apply {
+                                type = "text/plain"
+                                putExtra(Intent.EXTRA_TEXT, Lang.t("Invoice sewa ${rental.code}: ", "Rental invoice ${rental.code}: ") + url)
+                            }
+                            context.startActivity(Intent.createChooser(send, Lang.t("Bagikan invoice", "Share invoice")))
+                        } catch (e: Exception) {
+                            android.widget.Toast.makeText(context, Lang.t("Gagal membuat invoice. Cek koneksi.", "Could not create the invoice. Check your connection."), android.widget.Toast.LENGTH_LONG).show()
+                        } finally { invoiceBusy = false }
+                    }
+                }
                 Row {
                     GhostButton(Lang.t("Edit transaksi", "Edit transaction")) { onEdit(rental.id) }
                     Spacer(Modifier.weight(1f))

@@ -221,6 +221,75 @@ async function revokeDevice(env, body) {
   return json({ ok: true });
 }
 
+function escHtml(v) {
+  return String(v ?? "").replace(/[&<>"']/g, (c) => ({
+    "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+  }[c]));
+}
+
+async function createInvoice(env, body) {
+  const workspace = await authenticate(env, body.code, body.syncKey);
+  if (!workspace) return fail(401, "invalid code or syncKey");
+  const inv = body.invoice;
+  if (!inv || typeof inv !== "object" || Array.isArray(inv)) return fail(400, "invoice required");
+  const text = JSON.stringify(inv);
+  if (new TextEncoder().encode(text).length > 65536) return fail(400, "invoice too large");
+  await env.DB.prepare(
+    "CREATE TABLE IF NOT EXISTS invoices (id TEXT PRIMARY KEY, code TEXT, data TEXT, created_at INTEGER)"
+  ).run();
+  const id = randomCode().toLowerCase() + randomCode().toLowerCase();
+  await env.DB.prepare(
+    "INSERT INTO invoices (id, code, data, created_at) VALUES (?, ?, ?, ?)"
+  ).bind(id, workspace.code, text, Date.now()).run();
+  return json({ ok: true, id, url: "https://sewa-track-sync.taatpribadi600.workers.dev/i/" + id });
+}
+
+async function invoicePage(env, id) {
+  await env.DB.prepare(
+    "CREATE TABLE IF NOT EXISTS invoices (id TEXT PRIMARY KEY, code TEXT, data TEXT, created_at INTEGER)"
+  ).run();
+  const row = await env.DB.prepare("SELECT data, created_at FROM invoices WHERE id = ?")
+    .bind(id).first();
+  if (!row) return new Response("Invoice tidak ditemukan", { status: 404 });
+  const inv = JSON.parse(row.data);
+  const rp = (n) => "Rp" + Number(n || 0).toLocaleString("id-ID");
+  const lines = (inv.lines || []).map((l) =>
+    `<tr><td>${escHtml(l.name)} x${escHtml(l.qty)}</td><td style="text-align:right">${rp(l.amount)}</td></tr>`
+  ).join("");
+  const sisa = Number(inv.total || 0) - Number(inv.paid || 0);
+  const html = `<!doctype html><html lang="id"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Invoice ${escHtml(inv.code || "")} ${escHtml(inv.business || "")}</title>
+<style>body{font-family:system-ui,sans-serif;background:#f6f1e7;color:#1d2a24;margin:0;padding:24px}
+.card{max-width:560px;margin:auto;background:#fffdf7;border:1px solid #e3d9c6;border-radius:18px;padding:28px}
+h1{font-size:22px;margin:0 0 4px}.muted{color:#6b7a70}table{width:100%;border-collapse:collapse;margin:18px 0}
+td{padding:8px 0;border-bottom:1px solid #eee3cf}.total{font-size:20px;font-weight:700}
+.badge{display:inline-block;padding:4px 12px;border-radius:999px;background:${sisa > 0 ? "#f7e3c3" : "#dcefe2"};font-weight:600}
+button{background:#245c43;color:#fff;border:0;border-radius:12px;padding:12px 20px;font-size:16px;cursor:pointer}
+@media print{button{display:none}body{background:#fff}}</style></head><body><div class="card">
+<h1>${escHtml(inv.business || "Invoice")}</h1>
+<div class="muted">Invoice ${escHtml(inv.code || "")} untuk ${escHtml(inv.customer || "")}</div>
+<div class="muted">${escHtml(inv.period || "")}</div>
+<table>${lines}
+<tr><td>Subtotal</td><td style="text-align:right">${rp(inv.subtotal)}</td></tr>
+${inv.ongkos ? `<tr><td>Ongkos</td><td style="text-align:right">${rp(inv.ongkos)}</td></tr>` : ""}
+${inv.discount ? `<tr><td>Diskon</td><td style="text-align:right">-${rp(inv.discount)}</td></tr>` : ""}
+<tr><td class="total">Total</td><td class="total" style="text-align:right">${rp(inv.total)}</td></tr>
+<tr><td>Sudah dibayar</td><td style="text-align:right">${rp(inv.paid)}</td></tr>
+<tr><td>Sisa</td><td style="text-align:right">${rp(Math.max(0, sisa))}</td></tr></table>
+<span class="badge">${sisa > 0 ? "Belum lunas" : "Lunas"}</span>
+<p class="muted">Dibuat dengan SewaTrack. Simpan tautan ini sebagai bukti sewa.</p>
+<button onclick="window.print()">Cetak / simpan PDF</button>
+</div></body></html>`;
+  return new Response(html, { headers: {
+    "Content-Type": "text/html; charset=utf-8",
+    "X-Content-Type-Options": "nosniff",
+    "Referrer-Policy": "no-referrer",
+    "Cache-Control": "no-store",
+    "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'"
+  }});
+}
+
 async function listDevices(env, body) {
   const workspace = await authenticateOwner(env, body.code, body.syncKey);
   if (!workspace) return fail(401, "invalid code or syncKey");
@@ -867,6 +936,9 @@ if (handoff && token) {
           }
         });
       }
+      if (url.pathname.startsWith("/i/") && request.method === "GET") {
+        return invoicePage(env, url.pathname.slice(3).toLowerCase());
+      }
       if (url.pathname === "/health") {
         if (request.method !== "GET") return fail(405, "method not allowed");
         return json({ ok: true, service: "sewa-track-sync" });
@@ -894,6 +966,7 @@ if (handoff && token) {
         "/v1/redeem-recovery": redeemRecovery,
         "/v1/revoke-device": revokeDevice,
         "/v1/devices": listDevices,
+        "/v1/invoice": createInvoice,
       };
       const handler = routes[url.pathname];
       if (!handler) return fail(404, "not found");

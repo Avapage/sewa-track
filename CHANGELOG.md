@@ -2,6 +2,10 @@
 
 Every SewaTrack release, newest first. Release notes on GitHub mirror this file.
 
+## v1.30.0
+
+Invoice engine: rental detail can create a shareable invoice link. The public page shows items, totals, paid and balance, paid status, and print to PDF. Links are unguessable snapshots.
+
 ## v1.29.2
 
 Tablet and landscape: content is capped at 900dp and centered on wide screens, bottom bar capped at 720dp. Phones unchanged.
