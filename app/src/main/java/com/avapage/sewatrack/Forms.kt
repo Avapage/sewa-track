@@ -444,7 +444,8 @@ fun RentalForm(state: AppState, existing: Rental?, onBack: () -> Unit, onSaved: 
                     paidAt = when {
                         effectivePaid <= 0L -> 0L
                         existing == null || effectivePaid != existing.paidAmount -> nowMs()
-                        else -> existing.paidAt
+                        existing.paidAt > 0L -> existing.paidAt
+                        else -> existing.createdAt
                     },
                     paymentMethod = if (effectivePaid > 0) paymentMethod else "",
                     guarantee = guarantee,
@@ -1007,7 +1008,8 @@ fun RentalDetail(
                                 .put("lateFee", rental.lateFee).put("damageFee", rental.damageFee)
                                 .put("extensions", exts)
                                 .put("dpPaid", rental.dpPaid).put("dpAmount", rental.dpAmount)
-                                .put("paidAt", rental.paidAt).put("paymentMethod", rental.paymentMethod)
+                                .put("paidAt", if (rental.paidAt > 0) rental.paidAt else if (rental.paidAmount > 0) rental.createdAt else 0L)
+                                .put("paymentMethod", rental.paymentMethod)
                                 .put("businessPhone", data.settings.businessPhone)
                                 .put("businessAddress", data.settings.businessAddress)
                                 .put("paymentInfo", data.settings.paymentInfo)

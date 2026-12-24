@@ -2,6 +2,10 @@
 
 Every SewaTrack release, newest first. Release notes on GitHub mirror this file.
 
+## v1.30.4-beta
+
+Payment date on invoices is the day the rental was added when payment was recorded at creation. Older rentals without a stored payment date fall back to their creation date instead of showing nothing.
+
 ## v1.30.3-beta
 
 Invoices now show unit price per day, quantity, rental days, fulfilment method and address, guarantee or deposit held, down payment, payment date and method, business contact, payment details from Settings, and the invoice link in print. Overpayment is recorded as change due, in the form summary and on the invoice. Payment method (cash, transfer, QRIS, other) can be recorded in the rental form and the payment dialog.
