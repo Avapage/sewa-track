@@ -1,0 +1,8 @@
+<!doctype html><html lang="id"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Invoice SewaTrack</title>
+<script>
+var id=new URLSearchParams(location.search).get("id")||location.pathname.split("/").filter(Boolean).pop();
+if(id&&id!=="i")location.replace("https://sewa-track-sync.taatpribadi600.workers.dev/i/"+encodeURIComponent(id));
+</script></head><body style="font-family:Georgia,serif;padding:40px;text-align:center">
+<p>Membuka invoice...</p></body></html>
