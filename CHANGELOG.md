@@ -2,6 +2,10 @@
 
 Every SewaTrack release, newest first. Release notes on GitHub mirror this file.
 
+## v1.29.2
+
+Tablet and landscape: content is capped at 900dp and centered on wide screens, bottom bar capped at 720dp. Phones unchanged.
+
 ## v1.29.1
 
 Payment section gains a Paid in full toggle that fills the paid amount with the rental total.

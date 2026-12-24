@@ -37,6 +37,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
@@ -448,8 +449,9 @@ fun AppRoot(state: AppState) {
                         (target == Route.Lainnya && route in listOf(Route.Customer, Route.Laporan, Route.Pengaturan, Route.Aktivitas))
                 }.coerceAtLeast(0)
                 Surface(color = Palette.Card, tonalElevation = 0.dp) {
+                  Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
                     androidx.compose.foundation.layout.BoxWithConstraints(
-                        Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 8.dp, vertical = 6.dp)
+                        Modifier.widthIn(max = 720.dp).fillMaxWidth().navigationBarsPadding().padding(horizontal = 8.dp, vertical = 6.dp)
                     ) {
                         val segW = maxWidth / items.size
                         val pillX by androidx.compose.animation.core.animateDpAsState(
@@ -497,11 +499,13 @@ fun AppRoot(state: AppState) {
                             }
                         }
                     }
+                  }
                 }
             }
         }
     ) { padding ->
-        Box(Modifier.fillMaxSize().padding(padding).background(Palette.Paper).nestedScroll(fabScroll)) {
+        Box(Modifier.fillMaxSize().padding(padding).background(Palette.Paper).nestedScroll(fabScroll), contentAlignment = Alignment.TopCenter) {
+         Box(Modifier.widthIn(max = 900.dp).fillMaxSize()) {
           AnimatedContent(
               targetState = route,
               label = "route",
@@ -646,6 +650,7 @@ fun AppRoot(state: AppState) {
                     }
                 }
             }
+         }
         }
     }
 }
