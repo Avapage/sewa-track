@@ -241,7 +241,7 @@ async function createInvoice(env, body) {
   await env.DB.prepare(
     "INSERT INTO invoices (id, code, data, created_at) VALUES (?, ?, ?, ?)"
   ).bind(id, workspace.code, text, Date.now()).run();
-  return json({ ok: true, id, url: "https://avapage.github.io/sewa-track/invoice/?id=" + id });
+  return json({ ok: true, id, url: "https://sewatrack.pages.dev/invoice/?id=" + id });
 }
 
 async function invoicePage(env, id) {
