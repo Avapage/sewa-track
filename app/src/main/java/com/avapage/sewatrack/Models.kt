@@ -108,6 +108,9 @@ data class Settings(
     val updatedAt: Long = 0L,
     val language: String = "id",
     val logoBase64: String = "",
+    val businessPhone: String = "",
+    val businessAddress: String = "",
+    val paymentInfo: String = "",
     // Blank follows the phone timezone. Shared business setting when synced.
     val timeZoneId: String = ""
 )
@@ -194,6 +197,8 @@ data class Rental(
     val dpPaid: Boolean = false,
     val dpAmount: Long = 0L,
     val paidAmount: Long = 0L,
+    val paidAt: Long = 0L,
+    val paymentMethod: String = "",
     val guarantee: Guarantee = Guarantee.NONE,
     val guaranteeNote: String = "",
     val depositAmount: Long = 0L,

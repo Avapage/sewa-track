@@ -68,6 +68,9 @@ object Sync {
                 .put("ownerPinHash", data.settings.ownerPinHash)
                 .put("logoBase64", data.settings.logoBase64)
                 .put("timeZoneId", data.settings.timeZoneId)
+                .put("businessPhone", data.settings.businessPhone)
+                .put("businessAddress", data.settings.businessAddress)
+                .put("paymentInfo", data.settings.paymentInfo)
         )
         data.items.forEach { add("item", it.id, it.updatedAt, it.deleted, Json.itemToJson(it)) }
         data.customers.forEach { add("customer", it.id, it.updatedAt, it.deleted, Json.customerToJson(it)) }
@@ -302,6 +305,12 @@ object Sync {
                             logoBase64 = payload.optString("logoBase64", data.settings.logoBase64),
                             timeZoneId = if (payload.has("timeZoneId"))
                                 payload.optString("timeZoneId") else data.settings.timeZoneId,
+                            businessPhone = if (payload.has("businessPhone"))
+                                payload.optString("businessPhone") else data.settings.businessPhone,
+                            businessAddress = if (payload.has("businessAddress"))
+                                payload.optString("businessAddress") else data.settings.businessAddress,
+                            paymentInfo = if (payload.has("paymentInfo"))
+                                payload.optString("paymentInfo") else data.settings.paymentInfo,
                             updatedAt = updatedAt
                         )
                     )

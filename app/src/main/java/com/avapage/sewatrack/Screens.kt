@@ -1534,6 +1534,9 @@ fun SettingsScreen(state: AppState, onBack: (() -> Unit)? = null) {
     val scope = rememberCoroutineScope()
     val data = state.data
     var businessName by remember(data.settings.businessName) { mutableStateOf(data.settings.businessName) }
+    var businessPhone by remember(data.settings.businessPhone) { mutableStateOf(data.settings.businessPhone) }
+    var businessAddress by remember(data.settings.businessAddress) { mutableStateOf(data.settings.businessAddress) }
+    var paymentInfo by remember(data.settings.paymentInfo) { mutableStateOf(data.settings.paymentInfo) }
     var memberName by remember(data.settings.memberName) { mutableStateOf(data.settings.memberName) }
     var pinInput by remember { mutableStateOf("") }
     var showPinDialog by remember { mutableStateOf(false) }
@@ -2114,6 +2117,21 @@ fun SettingsScreen(state: AppState, onBack: (() -> Unit)? = null) {
                             d.copy(settings = d.settings.copy(businessName = it, updatedAt = nowMs()))
                         }
                     }, helper = Lang.t("Tersimpan otomatis, tampil di layar utama dan laporan", "Saved automatically, shown on the home screen and in reports"))
+                    Spacer(Modifier.height(10.dp))
+                    TextFieldS(Lang.t("WhatsApp usaha", "Business WhatsApp"), businessPhone, {
+                        businessPhone = it
+                        state.update { d -> d.copy(settings = d.settings.copy(businessPhone = it.trim(), updatedAt = nowMs())) }
+                    }, helper = Lang.t("Tampil sebagai kontak di invoice", "Shown as the contact on invoices"))
+                    Spacer(Modifier.height(10.dp))
+                    TextFieldS(Lang.t("Alamat usaha", "Business address"), businessAddress, {
+                        businessAddress = it
+                        state.update { d -> d.copy(settings = d.settings.copy(businessAddress = it.trim(), updatedAt = nowMs())) }
+                    }, singleLine = false, helper = Lang.t("Tampil di invoice", "Shown on invoices"))
+                    Spacer(Modifier.height(10.dp))
+                    TextFieldS(Lang.t("Info pembayaran", "Payment details"), paymentInfo, {
+                        paymentInfo = it
+                        state.update { d -> d.copy(settings = d.settings.copy(paymentInfo = it.trim(), updatedAt = nowMs())) }
+                    }, singleLine = false, helper = Lang.t("Contoh: Transfer BCA 1234567890 a.n. Nama, atau QRIS tersedia. Tampil di invoice.", "Example: Bank transfer account details, or QRIS available. Shown on invoices."))
                     GhostButton(
                         if (data.settings.logoBase64.isBlank())
                             Lang.t("Tambah logo toko", "Add shop logo")

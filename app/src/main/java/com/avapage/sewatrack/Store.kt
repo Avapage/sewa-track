@@ -36,7 +36,8 @@ object Json {
         put("syncKey", s.syncKey); put("deviceToken", s.deviceToken)
         put("lastSyncAt", s.lastSyncAt); put("syncCursor", s.syncCursor)
         put("updatedAt", s.updatedAt); put("language", s.language); put("logoBase64", s.logoBase64)
-        put("timeZoneId", s.timeZoneId)
+        put("timeZoneId", s.timeZoneId); put("businessPhone", s.businessPhone)
+        put("businessAddress", s.businessAddress); put("paymentInfo", s.paymentInfo)
     }
 
     fun settingsFromJson(o: JSONObject): Settings = Settings(
@@ -68,7 +69,10 @@ object Json {
         updatedAt = o.optLong("updatedAt"),
         language = o.optString("language", "id"),
         logoBase64 = o.optString("logoBase64"),
-        timeZoneId = o.optString("timeZoneId")
+        timeZoneId = o.optString("timeZoneId"),
+        businessPhone = o.optString("businessPhone"),
+        businessAddress = o.optString("businessAddress"),
+        paymentInfo = o.optString("paymentInfo")
     )
 
 
@@ -134,6 +138,7 @@ object Json {
         })
         put("method", r.method.name); put("ongkos", r.ongkos); put("discount", r.discount)
         put("dpPaid", r.dpPaid); put("stockOverride", r.stockOverride); put("dpAmount", r.dpAmount); put("paidAmount", r.paidAmount)
+        put("paidAt", r.paidAt); put("paymentMethod", r.paymentMethod)
         put("guarantee", r.guarantee.name); put("guaranteeNote", r.guaranteeNote)
         put("depositAmount", r.depositAmount); put("status", r.status.name)
         put("extensionFee", r.extensionFee); put("lateFee", r.lateFee); put("damageFee", r.damageFee); put("note", r.note)
@@ -173,7 +178,8 @@ object Json {
             method = runCatching { Method.valueOf(o.optString("method")) }.getOrDefault(Method.AMBIL),
             ongkos = o.optLong("ongkos"), discount = o.optLong("discount"),
             dpPaid = o.optBoolean("dpPaid"), stockOverride = o.optBoolean("stockOverride"), dpAmount = o.optLong("dpAmount"),
-            paidAmount = o.optLong("paidAmount"),
+            paidAmount = o.optLong("paidAmount"), paidAt = o.optLong("paidAt"),
+            paymentMethod = o.optString("paymentMethod"),
             guarantee = runCatching { Guarantee.valueOf(o.optString("guarantee")) }.getOrDefault(Guarantee.NONE),
             guaranteeNote = o.optString("guaranteeNote"), depositAmount = o.optLong("depositAmount"),
             status = runCatching { RentalStatus.valueOf(o.optString("status")) }.getOrDefault(RentalStatus.BOOKING),

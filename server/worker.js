@@ -255,26 +255,68 @@ async function invoicePage(env, id) {
   const en = inv.lang === "en";
   const t = en ? {
     invoice: "INVOICE", billedTo: "Billed to", period: "Rental period", item: "Description",
-    qty: "Qty", amount: "Amount", subtotal: "Subtotal", delivery: "Delivery fee",
-    discount: "Discount", total: "Total due", paid: "Amount paid", balance: "Balance due",
+    unit: "Unit price / day", qty: "Qty", days: "Days", amount: "Amount",
+    subtotal: "Subtotal", delivery: "Delivery fee", discount: "Discount",
+    late: "Late fee", damage: "Damage fee", total: "Total due", paid: "Amount paid",
+    balance: "Balance due", over: "Overpayment / change due",
     status: "Payment status", unpaid: "Outstanding", settled: "Paid in full",
-    issued: "Issued", note: "Issued with SewaTrack Beta. This invoice was issued electronically and is valid without a signature. Please retain this link for your records.",
+    issued: "Issued", method: "Fulfilment", address: "Delivery / pickup address",
+    customerPhone: "Customer WhatsApp", guarantee: "Guarantee held",
+    noGuarantee: "No guarantee recorded", deposit: "Deposit held",
+    guaranteeReturn: "Returned after the items are back and inspected.",
+    dp: "Down payment received", paidAt: "Last payment recorded", payMethod: "Payment method",
+    payInfo: "Payment details", contact: "Questions? Contact us",
+    ext: "Includes extension", extDays: "extra day(s)",
+    link: "Invoice link",
+    note: "Issued with SewaTrack Beta. This invoice was issued electronically and is valid without a signature. Please retain this link for your records.",
     print: "Print / save as PDF", thanks: "Thank you for your business."
   } : {
     invoice: "INVOICE", billedTo: "Ditagihkan kepada", period: "Periode sewa", item: "Uraian",
-    qty: "Jml", amount: "Jumlah", subtotal: "Subtotal", delivery: "Ongkos kirim",
-    discount: "Diskon", total: "Total tagihan", paid: "Sudah dibayar", balance: "Sisa tagihan",
+    unit: "Harga satuan / hari", qty: "Jml", days: "Lama", amount: "Jumlah",
+    subtotal: "Subtotal", delivery: "Ongkos kirim", discount: "Diskon",
+    late: "Denda keterlambatan", damage: "Biaya kerusakan", total: "Total tagihan",
+    paid: "Sudah dibayar", balance: "Sisa tagihan", over: "Kelebihan bayar / kembalian",
     status: "Status pembayaran", unpaid: "Belum lunas", settled: "Lunas",
-    issued: "Diterbitkan", note: "Diterbitkan dengan SewaTrack Beta. Invoice ini diterbitkan secara elektronik dan sah tanpa tanda tangan. Mohon simpan tautan ini sebagai bukti transaksi.",
+    issued: "Diterbitkan", method: "Metode pengiriman", address: "Alamat antar / ambil",
+    customerPhone: "WhatsApp pelanggan", guarantee: "Jaminan diterima",
+    noGuarantee: "Tidak ada jaminan tercatat", deposit: "Deposit dipegang",
+    guaranteeReturn: "Dikembalikan setelah barang kembali dan diperiksa.",
+    dp: "DP diterima", paidAt: "Pembayaran terakhir tercatat", payMethod: "Metode bayar",
+    payInfo: "Info pembayaran", contact: "Ada pertanyaan? Hubungi kami",
+    ext: "Termasuk perpanjangan", extDays: "hari tambahan",
+    link: "Tautan invoice",
+    note: "Diterbitkan dengan SewaTrack Beta. Invoice ini diterbitkan secara elektronik dan sah tanpa tanda tangan. Mohon simpan tautan ini sebagai bukti transaksi.",
     print: "Cetak / simpan PDF", thanks: "Terima kasih atas kepercayaan Anda."
   };
   const rp = (n) => "Rp" + Number(n || 0).toLocaleString(en ? "en-US" : "id-ID");
-  const issued = new Date(row.created_at).toLocaleDateString(en ? "en-GB" : "id-ID",
+  const fmtDay = (ms) => new Date(ms).toLocaleDateString(en ? "en-GB" : "id-ID",
     { day: "numeric", month: "long", year: "numeric" });
-  const lines = (inv.lines || []).map((l) =>
-    `<tr><td>${escHtml(l.name)}</td><td class="c">${escHtml(l.qty)}</td><td class="r">${rp(l.amount)}</td></tr>`
-  ).join("");
+  const issued = fmtDay(row.created_at);
+  const lines = (inv.lines || []).map((l) => {
+    const comp = l.composition ? `<div class="sub">${escHtml(l.composition)}</div>` : "";
+    const unit = l.unitPrice ? rp(l.unitPrice) : "-";
+    const days = l.days ? escHtml(l.days) + (en ? " d" : " hari") : "-";
+    return `<tr><td>${escHtml(l.name)}${comp}</td><td class="r">${unit}</td>` +
+      `<td class="c">${escHtml(l.qty)}</td><td class="c">${days}</td><td class="r">${rp(l.amount)}</td></tr>`;
+  }).join("");
   const sisa = Number(inv.total || 0) - Number(inv.paid || 0);
+  const exts = (inv.extensions || []).map((e) =>
+    `<div class="sub">${t.ext}: ${escHtml(e.addedDays)} ${t.extDays} (${rp(e.addedCost)})</div>`).join("");
+  const payNames = { CASH: en ? "Cash" : "Tunai", TRANSFER: "Transfer", QRIS: "QRIS", OTHER: en ? "Other" : "Lainnya" };
+  const payRows = [
+    inv.dpPaid && inv.dpAmount ? `<tr><td>${t.dp}</td><td class="r">${rp(inv.dpAmount)}</td></tr>` : "",
+    inv.paidAt ? `<tr><td>${t.paidAt}</td><td class="r">${escHtml(fmtDay(inv.paidAt))}</td></tr>` : "",
+    inv.paymentMethod ? `<tr><td>${t.payMethod}</td><td class="r">${escHtml(payNames[inv.paymentMethod] || inv.paymentMethod)}</td></tr>` : ""
+  ].join("");
+  const guaranteeText = inv.guarantee
+    ? escHtml(inv.guarantee) + (inv.guaranteeNote ? " - " + escHtml(inv.guaranteeNote) : "") +
+      (inv.deposit ? `<br>${t.deposit}: ${rp(inv.deposit)}` : "") + `<div class="sub">${t.guaranteeReturn}</div>`
+    : t.noGuarantee;
+  const contact = [
+    inv.businessPhone ? `WhatsApp: ${escHtml(inv.businessPhone)}` : "",
+    inv.businessAddress ? escHtml(inv.businessAddress) : ""
+  ].filter(Boolean).join("<br>");
+  const url = "https://sewatrack.pages.dev/invoice/?id=" + id;
   const html = `<!doctype html><html lang="${en ? "en" : "id"}"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>${t.invoice} ${escHtml(inv.code || "")} ${escHtml(inv.business || "")}</title>
@@ -284,34 +326,49 @@ async function invoicePage(env, id) {
 .biz{font-size:24px;font-weight:700;letter-spacing:.02em}.inv{font-size:30px;letter-spacing:.18em;font-weight:700}
 .meta{margin-top:22px;display:flex;justify-content:space-between;gap:24px;font-size:14px;line-height:1.6}
 .label{font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:#555}
+.sub{font-size:12px;color:#555;margin-top:2px}
 table{width:100%;border-collapse:collapse;margin:28px 0 8px;font-size:14px}
 th{text-align:left;border-top:1px solid #111;border-bottom:1px solid #111;padding:8px 4px;font-size:11px;letter-spacing:.12em;text-transform:uppercase}
 td{padding:9px 4px;border-bottom:1px solid #ddd}.r{text-align:right}.c{text-align:center}
-.totals{margin-left:auto;width:300px;font-size:14px}.totals td{border-bottom:1px solid #eee}
+.totals{margin-left:auto;width:340px;font-size:14px}.totals td{border-bottom:1px solid #eee}
 .grand td{border-top:2px solid #111;border-bottom:3px double #111;font-weight:700;font-size:16px}
-.status{margin-top:26px;font-size:14px}.stamp{display:inline-block;border:2px solid ${sisa > 0 ? "#9a6a1c" : "#245c43"};color:${sisa > 0 ? "#9a6a1c" : "#245c43"};padding:4px 16px;letter-spacing:.16em;font-weight:700;transform:rotate(-2deg)}
-.note{margin-top:34px;font-size:12px;color:#555;line-height:1.6;border-top:1px solid #ddd;padding-top:14px}
+.section{margin-top:26px;font-size:14px;line-height:1.6}
+.stamp{display:inline-block;border:2px solid ${sisa > 0 ? "#9a6a1c" : "#245c43"};color:${sisa > 0 ? "#9a6a1c" : "#245c43"};padding:4px 16px;letter-spacing:.16em;font-weight:700;transform:rotate(-2deg)}
+.note{margin-top:34px;font-size:12px;color:#555;line-height:1.6;border-top:1px solid #ddd;padding-top:14px;word-break:break-all}
 button{margin-top:22px;background:#111;color:#fff;border:0;padding:12px 22px;font-size:14px;cursor:pointer;font-family:inherit}
-@media(max-width:640px){.sheet{padding:32px 22px}.meta{flex-direction:column}.totals{width:100%}}
+@media(max-width:640px){.sheet{padding:32px 22px}.meta{flex-direction:column}.totals{width:100%}table{font-size:12px}}
 @media print{button{display:none}body{background:#fff;padding:0}.sheet{box-shadow:none;max-width:none}}</style></head>
 <body><div class="sheet">
 <div class="head"><div><div class="biz">${escHtml(inv.business || "")}</div>
+${contact ? `<div class="sub">${contact}</div>` : ""}
 <div class="label">${t.issued}: ${escHtml(issued)}</div></div>
 <div style="text-align:right"><div class="inv">${t.invoice}</div>
 <div>${escHtml(inv.code || "")}</div></div></div>
-<div class="meta"><div><div class="label">${t.billedTo}</div><strong>${escHtml(inv.customer || "")}</strong></div>
-<div style="text-align:right"><div class="label">${t.period}</div>${escHtml(inv.period || "")}</div></div>
-<table><tr><th>${t.item}</th><th class="c">${t.qty}</th><th class="r">${t.amount}</th></tr>${lines}</table>
+<div class="meta"><div><div class="label">${t.billedTo}</div><strong>${escHtml(inv.customer || "")}</strong>
+${inv.customerPhone ? `<div class="sub">${t.customerPhone}: ${escHtml(inv.customerPhone)}</div>` : ""}
+${inv.address ? `<div class="sub">${t.address}: ${escHtml(inv.address)}</div>` : ""}</div>
+<div style="text-align:right"><div class="label">${t.period}</div>${escHtml(inv.period || "")}
+${inv.method ? `<div class="label" style="margin-top:10px">${t.method}</div>${escHtml(inv.method)}` : ""}</div></div>
+<table><tr><th>${t.item}</th><th class="r">${t.unit}</th><th class="c">${t.qty}</th><th class="c">${t.days}</th><th class="r">${t.amount}</th></tr>${lines}</table>
+${exts}
 <table class="totals">
 <tr><td>${t.subtotal}</td><td class="r">${rp(inv.subtotal)}</td></tr>
 ${inv.ongkos ? `<tr><td>${t.delivery}</td><td class="r">${rp(inv.ongkos)}</td></tr>` : ""}
 ${inv.discount ? `<tr><td>${t.discount}</td><td class="r">-${rp(inv.discount)}</td></tr>` : ""}
+${inv.lateFee ? `<tr><td>${t.late}</td><td class="r">${rp(inv.lateFee)}</td></tr>` : ""}
+${inv.damageFee ? `<tr><td>${t.damage}</td><td class="r">${rp(inv.damageFee)}</td></tr>` : ""}
 <tr class="grand"><td>${t.total}</td><td class="r">${rp(inv.total)}</td></tr>
 <tr><td>${t.paid}</td><td class="r">${rp(inv.paid)}</td></tr>
-<tr><td>${t.balance}</td><td class="r">${rp(Math.max(0, sisa))}</td></tr></table>
-<div class="status"><span class="label">${t.status}</span><br><br>
-<span class="stamp">${sisa > 0 ? t.unpaid.toUpperCase() : t.settled.toUpperCase()}</span></div>
-<div class="note">${t.note}<br>${t.thanks}</div>
+${sisa < 0
+  ? `<tr><td><strong>${t.over}</strong></td><td class="r"><strong>${rp(-sisa)}</strong></td></tr>`
+  : `<tr><td>${t.balance}</td><td class="r">${rp(Math.max(0, sisa))}</td></tr>`}
+${payRows}</table>
+<div class="section"><span class="label">${t.status}</span><br><br>
+<span class="stamp">${sisa > 0 ? t.unpaid.toUpperCase() : t.settled.toUpperCase()}</span>
+${inv.paymentInfo ? `<div style="margin-top:16px"><span class="label">${t.payInfo}</span><br>${escHtml(inv.paymentInfo)}</div>` : ""}</div>
+<div class="section"><span class="label">${t.guarantee}</span><br>${guaranteeText}</div>
+${contact ? `<div class="section"><span class="label">${t.contact}</span><br>${contact}</div>` : ""}
+<div class="note">${t.note}<br>${t.link}: ${escHtml(url)}<br>${t.thanks}</div>
 <button onclick="window.print()">${t.print}</button>
 </div></body></html>`;
   return new Response(html, { headers: {

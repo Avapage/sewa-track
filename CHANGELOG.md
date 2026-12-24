@@ -2,6 +2,10 @@
 
 Every SewaTrack release, newest first. Release notes on GitHub mirror this file.
 
+## v1.30.3-beta
+
+Invoices now show unit price per day, quantity, rental days, fulfilment method and address, guarantee or deposit held, down payment, payment date and method, business contact, payment details from Settings, and the invoice link in print. Overpayment is recorded as change due, in the form summary and on the invoice. Payment method (cash, transfer, QRIS, other) can be recorded in the rental form and the payment dialog.
+
 ## v1.30.2-beta
 
 SewaTrack is marked Beta in Settings and on invoices while the trial runs. Full release follows once everything runs smoothly.

@@ -385,6 +385,7 @@ fun RentalForm(state: AppState, existing: Rental?, onBack: () -> Unit, onSaved: 
     var dpPaid by remember { mutableStateOf(existing?.dpPaid ?: false) }
     var dpAmount by remember { mutableStateOf(existing?.dpAmount ?: 0L) }
     var paidAmount by remember { mutableStateOf(existing?.paidAmount ?: 0L) }
+    var paymentMethod by remember { mutableStateOf(existing?.paymentMethod ?: "") }
     var guarantee by remember { mutableStateOf(existing?.guarantee ?: Guarantee.NONE) }
     var guaranteeNote by remember { mutableStateOf(existing?.guaranteeNote ?: "") }
     var deposit by remember { mutableStateOf(existing?.depositAmount ?: 0L) }
@@ -414,7 +415,7 @@ fun RentalForm(state: AppState, existing: Rental?, onBack: () -> Unit, onSaved: 
     val sisa = maxOf(0L, total - effectivePaid)
     val conflicts = data.aggregateConflicts(selectedLines, startDay, endDay, existing?.id)
     val canSaveBasic = customerName.isNotBlank() && selectedLines.isNotEmpty() &&
-        endDay >= startDay && total >= 0 && effectivePaid <= total &&
+        endDay >= startDay && total >= 0 && effectivePaid >= 0 &&
         (!dpPaid || dpAmount in 1..total) && discount >= 0 && ongkos >= 0
     val canSave = canSaveBasic && conflicts.isEmpty()
 
@@ -439,7 +440,14 @@ fun RentalForm(state: AppState, existing: Rental?, onBack: () -> Unit, onSaved: 
                     lines = selectedLines, method = method, ongkos = ongkos,
                     discount = discount, dpPaid = dpPaid,
                     dpAmount = if (dpPaid) dpAmount else 0L,
-                    paidAmount = effectivePaid, guarantee = guarantee,
+                    paidAmount = effectivePaid,
+                    paidAt = when {
+                        effectivePaid <= 0L -> 0L
+                        existing == null || effectivePaid != existing.paidAmount -> nowMs()
+                        else -> existing.paidAt
+                    },
+                    paymentMethod = if (effectivePaid > 0) paymentMethod else "",
+                    guarantee = guarantee,
                     guaranteeNote = guaranteeNote.trim(),
                     depositAmount = if (guarantee == Guarantee.DEPOSIT) deposit else 0L,
                     note = note.trim(),
@@ -610,7 +618,14 @@ fun RentalForm(state: AppState, existing: Rental?, onBack: () -> Unit, onSaved: 
                             MoneyField(Lang.t("Nominal DP", "Down payment amount"), dpAmount, { dpAmount = it })
                         }
                         Spacer(Modifier.height(10.dp))
-                        MoneyField(Lang.t("Total sudah dibayar", "Total paid so far"), paidAmount, { paidAmount = it }, helper = Lang.t("Termasuk DP. Isi penuh kalau langsung lunas.", "Including the down payment. Enter the full amount if paid in full."))
+                        MoneyField(Lang.t("Total sudah dibayar", "Total paid so far"), paidAmount, { paidAmount = it }, helper = Lang.t("Termasuk DP. Boleh lebih dari total, kelebihan tercatat sebagai kembalian di invoice.", "Including the down payment. It may exceed the total; the excess is recorded as change on the invoice."))
+                        Spacer(Modifier.height(10.dp))
+                        Text(Lang.t("Metode bayar", "Payment method"), style = MaterialTheme.typography.labelLarge)
+                        Spacer(Modifier.height(6.dp))
+                        WrapChips(
+                            listOf(Lang.t("Tunai", "Cash"), "Transfer", "QRIS", Lang.t("Lainnya", "Other")),
+                            listOf("CASH", "TRANSFER", "QRIS", "OTHER").indexOf(paymentMethod)
+                        ) { paymentMethod = listOf("CASH", "TRANSFER", "QRIS", "OTHER")[it] }
                     }
                 }
 
@@ -634,6 +649,7 @@ fun RentalForm(state: AppState, existing: Rental?, onBack: () -> Unit, onSaved: 
                         KvRow("Total", fmtRp(total), bold = true)
                         KvRow(Lang.t("Sudah dibayar", "Paid"), fmtRp(effectivePaid))
                         KvRow(Lang.t("Sisa tagihan", "Balance due"), fmtRp(sisa), bold = true, valueColor = if (sisa > 0) Palette.Red else Palette.Green)
+                        if (effectivePaid > total) KvRow(Lang.t("Kelebihan bayar / kembalian", "Overpayment / change"), fmtRp(effectivePaid - total), bold = true, valueColor = Palette.Green)
                     }
                 }
                 if (!canSave) {
@@ -962,7 +978,14 @@ fun RentalDetail(
                             rental.lines.forEach { line ->
                                 lines.put(org.json.JSONObject()
                                     .put("name", line.itemName).put("qty", line.qty)
+                                    .put("unitPrice", line.pricePerDay).put("days", rental.days)
+                                    .put("composition", line.compositionSummary())
                                     .put("amount", line.qty * line.pricePerDay * rental.days))
+                            }
+                            val exts = org.json.JSONArray()
+                            rental.extensions.forEach { e ->
+                                exts.put(org.json.JSONObject()
+                                    .put("addedDays", e.addedDays).put("addedCost", e.addedCost))
                             }
                             val inv = org.json.JSONObject()
                                 .put("business", data.settings.businessName)
@@ -975,6 +998,19 @@ fun RentalDetail(
                                 .put("discount", rental.discount)
                                 .put("total", rental.total)
                                 .put("paid", rental.paidAmount)
+                                .put("method", rental.method.label)
+                                .put("address", rental.address)
+                                .put("customerPhone", rental.phone)
+                                .put("guarantee", if (rental.guarantee == Guarantee.NONE) "" else rental.guarantee.label)
+                                .put("guaranteeNote", rental.guaranteeNote)
+                                .put("deposit", rental.depositAmount)
+                                .put("lateFee", rental.lateFee).put("damageFee", rental.damageFee)
+                                .put("extensions", exts)
+                                .put("dpPaid", rental.dpPaid).put("dpAmount", rental.dpAmount)
+                                .put("paidAt", rental.paidAt).put("paymentMethod", rental.paymentMethod)
+                                .put("businessPhone", data.settings.businessPhone)
+                                .put("businessAddress", data.settings.businessAddress)
+                                .put("paymentInfo", data.settings.paymentInfo)
                                 .put("lang", Lang.current)
                             val url = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
                                 Sync.createInvoice(data, inv)
@@ -1138,6 +1174,7 @@ fun ExtendDialog(state: AppState, rental: Rental, onDismiss: () -> Unit) {
 @Composable
 fun PayDialog(state: AppState, rental: Rental, onDismiss: () -> Unit) {
     var amount by remember { mutableStateOf(rental.sisa) }
+    var payMethod by remember { mutableStateOf(rental.paymentMethod) }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(Lang.t("Catat pembayaran", "Record payment")) },
@@ -1148,6 +1185,11 @@ fun PayDialog(state: AppState, rental: Rental, onDismiss: () -> Unit) {
                 KvRow(Lang.t("Sisa", "Balance"), fmtRp(rental.sisa), bold = true, valueColor = Palette.Red)
                 MoneyField(Lang.t("Nominal diterima sekarang", "Amount received now"), amount, { amount = it })
                 GhostButton(Lang.t("Isi pelunasan penuh", "Fill in full settlement")) { amount = rental.sisa }
+                Text(Lang.t("Metode bayar", "Payment method"), style = MaterialTheme.typography.labelLarge)
+                WrapChips(
+                    listOf(Lang.t("Tunai", "Cash"), "Transfer", "QRIS", Lang.t("Lainnya", "Other")),
+                    listOf("CASH", "TRANSFER", "QRIS", "OTHER").indexOf(payMethod)
+                ) { payMethod = listOf("CASH", "TRANSFER", "QRIS", "OTHER")[it] }
             }
         },
         confirmButton = {
@@ -1157,7 +1199,7 @@ fun PayDialog(state: AppState, rental: Rental, onDismiss: () -> Unit) {
                     val newPaid = rental.paidAmount + amount
                     state.upsertRental(
                         rental.copy(
-                            paidAmount = newPaid,
+                            paidAmount = newPaid, paidAt = nowMs(), paymentMethod = payMethod,
                             dpPaid = rental.dpPaid || rental.dpAmount > 0,
                             dpAmount = if (rental.dpPaid) rental.dpAmount else rental.dpAmount
                         )
