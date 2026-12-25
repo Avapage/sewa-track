@@ -2,6 +2,10 @@
 
 Every SewaTrack release, newest first. Release notes on GitHub mirror this file.
 
+## v1.30.9-beta
+
+Inventory PDF is a plain stock list now, not a recap: item name, category, price per day, total quantity, and packages with contents. Out, left, maintenance, can-form, potential, and condition notes removed.
+
 ## v1.30.8-beta
 
 Inventory PDF report from the Items tab: preview or download a formal A4 report with stock summary, individual items table (category, price per day, total, out, maintenance, left today), packages with contents and how many can be formed, and condition notes. Downloads to the Downloads folder first, then open or send.

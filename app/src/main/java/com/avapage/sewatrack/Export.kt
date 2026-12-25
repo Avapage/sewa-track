@@ -828,10 +828,6 @@ object Export {
         val satuan = data.liveItems.filter { !it.isPaket }
         val paket = data.liveItems.filter { it.isPaket }
         val totalUnits = satuan.sumOf { it.totalQty }
-        val outUnits = satuan.sumOf { data.outToday(it) }
-        val maintenance = satuan.sumOf { it.maintenanceQty }
-        val availableUnits = satuan.sumOf { data.availableOn(it, today()) }
-        val potentialPerDay = satuan.sumOf { it.pricePerDay * it.totalQty }
 
         canvas.drawText(business.uppercase(), pageWidth / 2f, y, title); y += 22f
         canvas.drawText(Lang.t("LAPORAN INVENTORY BARANG", "ITEM INVENTORY REPORT"), pageWidth / 2f, y, subtitle); y += 18f
@@ -848,45 +844,29 @@ object Export {
         row(Lang.t("Jenis barang satuan", "Individual item types"), satuan.size.toString())
         row(Lang.t("Jenis paket", "Package types"), paket.size.toString())
         row(Lang.t("Total unit dimiliki", "Total units owned"), totalUnits.toString(), isBold = true)
-        row(Lang.t("Sedang keluar di customer", "Currently out with customers"), outUnits.toString(), indent = 16f)
-        row(Lang.t("Rusak / perawatan", "Damaged / maintenance"), maintenance.toString(), indent = 16f)
-        row(Lang.t("Tersedia hari ini", "Available today"), availableUnits.toString(), indent = 16f)
-        row(Lang.t("Potensi sewa per hari (semua unit satuan tersewa)",
-            "Rental potential per day (all individual units rented)"), fmtRp(potentialPerDay), isBold = true)
 
         section("II", Lang.t("BARANG SATUAN", "INDIVIDUAL ITEMS"))
         if (satuan.isEmpty()) {
             canvas.drawText(Lang.t("Belum ada barang satuan.", "No individual items yet."), left, y, ink); y += 20f
         } else {
             val cols = listOf(
-                Lang.t("Nama barang", "Item") to 138f,
-                Lang.t("Kategori", "Category") to 66f,
-                Lang.t("Harga / hari", "Price / day") to 82f,
-                Lang.t("Total", "Total") to 42f,
-                Lang.t("Keluar", "Out") to 48f,
-                Lang.t("Perawatan", "Maint.") to 62f,
-                Lang.t("Sisa", "Left") to 61f
+                Lang.t("Nama barang", "Item") to 200f,
+                Lang.t("Kategori", "Category") to 110f,
+                Lang.t("Harga / hari", "Price / day") to 110f,
+                Lang.t("Total qty", "Total qty") to 79f
             )
             tableHeader(cols)
             for (item in satuan) {
                 tableRow(
-                    listOf(
-                        item.name, item.category.ifBlank { "-" }, fmtRp(item.pricePerDay),
-                        item.totalQty.toString(), data.outToday(item).toString(),
-                        item.maintenanceQty.toString(), data.availableOn(item, today()).toString()
-                    ), cols, setOf(2, 3, 4, 5, 6)
+                    listOf(item.name, item.category.ifBlank { "-" },
+                        fmtRp(item.pricePerDay), item.totalQty.toString()),
+                    cols, setOf(2, 3)
                 )
             }
             ensure(24f)
-            canvas.drawText(Lang.t("Jumlah", "Total"), left + 4f, y, cellBold)
-            val totals = listOf(totalUnits, outUnits, maintenance, availableUnits)
-            var tx = left + cols.take(3).sumOf { it.second.toDouble() }.toFloat()
-            totals.forEachIndexed { i, value ->
-                val w = cols[3 + i].second
-                canvas.drawText(value.toString(), tx + w - 4f, y,
-                    Paint(cellBold).apply { textAlign = Paint.Align.RIGHT })
-                tx += w
-            }
+            canvas.drawText(Lang.t("Jumlah unit", "Total units"), left + 4f, y, cellBold)
+            canvas.drawText(totalUnits.toString(), right - 4f, y,
+                Paint(cellBold).apply { textAlign = Paint.Align.RIGHT })
             y += 8f
             canvas.drawLine(left, y, right, y, linePaint); y += 16f
         }
@@ -894,41 +874,17 @@ object Export {
         if (paket.isNotEmpty()) {
             section("III", Lang.t("PAKET", "PACKAGES"))
             val cols = listOf(
-                Lang.t("Nama paket", "Package") to 138f,
-                Lang.t("Harga / paket / hari", "Price / package / day") to 110f,
-                Lang.t("Isi paket", "Contents") to 145f,
-                Lang.t("Keluar", "Out") to 48f,
-                Lang.t("Bisa dibuat", "Can form") to 58f
+                Lang.t("Nama paket", "Package") to 180f,
+                Lang.t("Harga / paket / hari", "Price / package / day") to 130f,
+                Lang.t("Isi paket", "Contents") to 189f
             )
             tableHeader(cols)
             for (item in paket) {
                 tableRow(
-                    listOf(
-                        item.name, fmtRp(item.pricePerDay), item.compositionSummary(),
-                        data.outToday(item).toString(), data.availableOn(item, today()).toString()
-                    ), cols, setOf(1, 3, 4)
+                    listOf(item.name, fmtRp(item.pricePerDay), item.compositionSummary()),
+                    cols, setOf(1)
                 )
             }
-        }
-
-        val noted = data.liveItems.filter { it.note.isNotBlank() }
-        if (noted.isNotEmpty()) {
-            section(if (paket.isNotEmpty()) "IV" else "III",
-                Lang.t("CATATAN KONDISI", "CONDITION NOTES"))
-            for (item in noted) {
-                for (line in wrap("${item.name}: ${item.note}", ink, right - left)) {
-                    ensure(18f)
-                    canvas.drawText(line, left, y, ink); y += 17f
-                }
-            }
-        }
-
-        ensure(30f); y += 10f
-        for (line in wrap(
-            Lang.t("Sisa dan bisa dibuat dihitung per hari ini dari transaksi yang berjalan. Angka berubah mengikuti booking, barang keluar, dan pengembalian.",
-                "Left and can-form figures are calculated for today from active rentals. They change with bookings, items going out, and returns."),
-            small, right - left)) {
-            canvas.drawText(line, left, y, small); y += 15f
         }
 
         ensure(96f); y += 18f
