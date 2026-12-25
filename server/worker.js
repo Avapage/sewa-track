@@ -296,8 +296,11 @@ async function invoicePage(env, id) {
     const comp = l.composition ? `<div class="sub">${escHtml(l.composition)}</div>` : "";
     const unit = l.unitPrice ? rp(l.unitPrice) + (en ? "/day" : "/hari") : "-";
     const days = l.days ? escHtml(l.days) + (en ? " d" : " hari") : "-";
-    return `<tr><td>${escHtml(l.name)}${comp}</td><td class="r">${unit}</td>` +
-      `<td class="c">${escHtml(l.qty)}</td><td class="c">${days}</td><td class="r">${rp(l.amount)}</td></tr>`;
+    const detail = [escHtml(l.qty), unit !== "-" ? unit : "", days !== "-" ? days : ""]
+      .filter(Boolean).join(" \u00d7 ");
+    return `<tr><td class="name">${escHtml(l.name)}${comp}<div class="m-detail">${detail}</div></td>` +
+      `<td class="r unit">${unit}</td><td class="c qty">${escHtml(l.qty)}</td>` +
+      `<td class="c days">${days}</td><td class="r amt">${rp(l.amount)}</td></tr>`;
   }).join("");
   const sisa = Number(inv.total || 0) - Number(inv.paid || 0);
   const exts = (inv.extensions || []).map((e) =>
@@ -338,10 +341,26 @@ td{padding:8px 10px;border-bottom:1px solid #ddd}th{padding:8px 10px}td,th{font-
 .totals{margin-left:auto;width:340px;font-size:14px}.totals td{border-bottom:1px solid #eee}
 .grand td{border-top:2px solid #111;border-bottom:3px double #111;font-weight:700;font-size:16px}
 .section{margin-top:18px;font-size:14px;line-height:1.55}.cols{display:flex;gap:36px}.cols>div{flex:1}
-.stamp{display:inline-block;border:2px solid ${sisa > 0 ? "#9a6a1c" : "#245c43"};color:${sisa > 0 ? "#9a6a1c" : "#245c43"};padding:4px 16px;letter-spacing:.16em;font-weight:700;transform:rotate(-2deg)}
+.stamp{display:inline-block;white-space:nowrap;text-align:center;width:fit-content;box-sizing:border-box;border:2px solid ${sisa > 0 ? "#9a6a1c" : "#245c43"};color:${sisa > 0 ? "#9a6a1c" : "#245c43"};padding:4px 16px;letter-spacing:.16em;font-weight:700;transform:rotate(-2deg)}
+.m-detail{display:none}
 .note{margin-top:22px;font-size:12px;color:#555;line-height:1.55;border-top:1px solid #ddd;padding-top:12px}.note .url{word-break:break-all}
 button{margin-top:22px;background:#111;color:#fff;border:0;padding:12px 22px;font-size:14px;cursor:pointer;font-family:inherit}
-@media(max-width:640px){.sheet{padding:32px 22px}.meta{flex-direction:column}.totals{width:100%}table{font-size:12px}}
+@media(max-width:640px){body{padding:16px 10px}.sheet{padding:28px 20px}
+.head{flex-direction:column;gap:16px}.head>div:last-child{text-align:left!important}.inv{font-size:26px}
+.meta{flex-direction:column;gap:14px}.meta>div:last-child{text-align:left!important}
+.totals{width:100%}
+table.items{font-size:14px;margin-top:14px}
+table.items colgroup,table.items tr.head-row{display:none}
+table.items,table.items tbody{display:block}
+table.items tr{display:flex;align-items:flex-start;gap:16px;padding:12px 0;border-bottom:1px solid #ddd}
+table.items td{border-bottom:0;padding:0}
+table.items td.name{flex:1 1 auto;min-width:0;font-weight:700}
+table.items td.name .sub{font-weight:400;line-height:1.5;margin-top:4px}
+table.items td.unit,table.items td.qty,table.items td.days{display:none}
+table.items td.amt{flex:0 0 auto;font-weight:700;white-space:nowrap}
+.m-detail{display:block;font-size:12px;color:#555;font-weight:400;margin-top:6px}
+.cols{flex-direction:column;gap:18px}
+.stamp{font-size:13px;padding:4px 12px;letter-spacing:.12em}}
 @page{size:A4;margin:11mm}@media print{button{display:none}body{background:#fff;padding:0}.sheet{box-shadow:none;max-width:none;padding:0}}</style></head>
 <body><div class="sheet">
 <div class="head"><div>${logo}<div class="biz">${escHtml(inv.business || "")}</div>
@@ -354,7 +373,7 @@ ${inv.customerPhone ? `<div class="sub">${t.customerPhone}: ${escHtml(inv.custom
 ${inv.address ? `<div class="sub">${t.address}: ${escHtml(inv.address)}</div>` : ""}</div>
 <div style="text-align:right"><div class="label">${t.period}</div>${escHtml(inv.period || "")}
 ${inv.method ? `<div class="label" style="margin-top:10px">${t.method}</div>${escHtml(inv.method)}` : ""}</div></div>
-<table><colgroup><col style="width:33%"><col style="width:23%"><col style="width:10%"><col style="width:12%"><col style="width:22%"></colgroup><tr><th>${t.item}</th><th class="r">${t.unit}</th><th class="c">${t.qty}</th><th class="c">${t.days}</th><th class="r">${t.amount}</th></tr>${lines}</table>
+<table class="items"><colgroup><col style="width:33%"><col style="width:23%"><col style="width:10%"><col style="width:12%"><col style="width:22%"></colgroup><tr class="head-row"><th>${t.item}</th><th class="r">${t.unit}</th><th class="c">${t.qty}</th><th class="c">${t.days}</th><th class="r">${t.amount}</th></tr>${lines}</table>
 ${exts}
 <table class="totals">
 <tr><td>${t.subtotal}</td><td class="r">${rp(inv.subtotal)}</td></tr>
