@@ -2,6 +2,10 @@
 
 Every SewaTrack release, newest first. Release notes on GitHub mirror this file.
 
+## v1.31.0
+
+Full release. SewaTrack leaves Beta: invoice engine with shareable formal links, payment method and date recorded when a rental is added, business contact and payment account in Settings, one-page invoice layout, and the inventory PDF stock list. Beta labels removed from the app, invoices, and releases.
+
 ## v1.30.9-beta
 
 Inventory PDF is a plain stock list now, not a recap: item name, category, price per day, total quantity, and packages with contents. Out, left, maintenance, can-form, potential, and condition notes removed.
