@@ -713,7 +713,10 @@ fun SewaListScreen(state: AppState, onOpenRental: (String) -> Unit, onNewRental:
 @Composable
 fun BarangScreen(state: AppState, onAddItem: () -> Unit, onEditItem: (String) -> Unit) {
     val data = state.data
+    val context = LocalContext.current
     var query by remember { mutableStateOf("") }
+    var downloaded by remember { mutableStateOf<Pair<java.io.File, String>?>(null) }
+    var previewFile by remember { mutableStateOf<java.io.File?>(null) }
     val itemsList = remember(data, query) {
         data.liveItems.filter {
             query.isBlank() || it.name.contains(query, true) || it.category.contains(query, true)
@@ -735,6 +738,21 @@ fun BarangScreen(state: AppState, onAddItem: () -> Unit, onEditItem: (String) ->
                 StatTile(Lang.t("Total unit", "Total units"), data.liveItems.filter { !it.isPaket }.sumOf { it.totalQty }.toString(), Lang.t("barang satuan", "individual items"), Palette.Ink, Modifier.weight(1f))
                 StatTile(Lang.t("Sedang keluar", "Currently out"), data.liveItems.filter { !it.isPaket }.sumOf { data.outToday(it) }.toString(), Lang.t("unit di customer", "units with customers"), Palette.Blue, Modifier.weight(1f))
                 StatTile(Lang.t("Perawatan", "Maintenance"), data.liveItems.sumOf { it.maintenanceQty }.toString(), Lang.t("tidak disewakan", "not rentable"), Palette.Amber, Modifier.weight(1f))
+            }
+            Spacer(Modifier.height(12.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Box(Modifier.weight(1f)) {
+                    GhostButton(Lang.t("Preview PDF inventory", "Preview inventory PDF")) {
+                        previewFile = Export.writeInventoryPdf(context, data)
+                    }
+                }
+                Box(Modifier.weight(1f)) {
+                    PrimaryButton(Lang.t("Download PDF inventory", "Download inventory PDF")) {
+                        val file = Export.writeInventoryPdf(context, data)
+                        Export.saveToDownloads(context, file, "application/pdf")
+                        downloaded = file to "application/pdf"
+                    }
+                }
             }
             Spacer(Modifier.height(14.dp))
         }
@@ -823,6 +841,38 @@ fun BarangScreen(state: AppState, onAddItem: () -> Unit, onEditItem: (String) ->
             Spacer(Modifier.height(10.dp))
         }
         item { Spacer(Modifier.height(96.dp)) }
+    }
+    downloaded?.let { (file, mime) ->
+        AlertDialog(
+            onDismissRequest = { downloaded = null },
+            title = { Text(Lang.t("Sudah terdownload", "Downloaded")) },
+            text = { Text(Lang.t("${file.name} tersimpan di folder Download. Mau sekalian dikirim?", "${file.name} is saved in the Downloads folder. Send it now as well?")) },
+            confirmButton = {
+                Row {
+                    TextButton(onClick = {
+                        downloaded = null
+                        Export.openFile(context, file, mime)
+                    }) { Text(Lang.t("Buka", "Open")) }
+                    TextButton(onClick = {
+                        downloaded = null
+                        Export.shareFile(context, file, mime, Lang.t("Laporan inventory", "Inventory report"))
+                    }) { Text(Lang.t("Kirim", "Send")) }
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { downloaded = null }) { Text(Lang.t("Nanti saja", "Later")) }
+            }
+        )
+    }
+    previewFile?.let { file ->
+        PdfPreviewDialog(
+            file = file,
+            title = Lang.t("Preview laporan inventory", "Inventory report preview"),
+            onDismiss = { previewFile = null },
+            onShare = {
+                Export.shareFile(context, file, "application/pdf", Lang.t("Laporan inventory PDF", "Inventory report PDF"))
+            }
+        )
     }
 }
 

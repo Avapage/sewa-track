@@ -713,6 +713,237 @@ object Export {
         return file
     }
 
+    fun writeInventoryPdf(context: Context, data: AppData): File {
+        // Formal portrait A4 inventory report, same house style as the
+        // financial report: all black, Times New Roman, double rule header.
+        val doc = PdfDocument()
+        val pageWidth = 595
+        val pageHeight = 842
+        val left = 48f
+        val right = pageWidth - 48f
+        val times = android.graphics.Typeface.create("times new roman", android.graphics.Typeface.NORMAL)
+        val timesBold = android.graphics.Typeface.create("times new roman", android.graphics.Typeface.BOLD)
+        val ink = Paint().apply {
+            color = android.graphics.Color.BLACK; textSize = 12f; isAntiAlias = true; typeface = times
+        }
+        val bold = Paint(ink).apply { typeface = timesBold }
+        val title = Paint(ink).apply { textSize = 14f; typeface = timesBold; textAlign = Paint.Align.CENTER }
+        val subtitle = Paint(ink).apply { textSize = 12f; typeface = timesBold; textAlign = Paint.Align.CENTER }
+        val center = Paint(ink).apply { textAlign = Paint.Align.CENTER }
+        val small = Paint(ink)
+        val cell = Paint(ink).apply { textSize = 11f }
+        val cellBold = Paint(cell).apply { typeface = timesBold }
+        val headCell = Paint(cell).apply { typeface = timesBold; textSize = 10f }
+        val linePaint = Paint().apply { color = android.graphics.Color.BLACK; strokeWidth = 0.7f }
+        val rulePaint = Paint().apply { color = android.graphics.Color.BLACK; strokeWidth = 1.4f }
+        val amountPaint = Paint(ink).apply { textAlign = Paint.Align.RIGHT }
+        val amountBold = Paint(bold).apply { textAlign = Paint.Align.RIGHT }
+
+        var pageNum = 1
+        var page = doc.startPage(PdfDocument.PageInfo.Builder(pageWidth, pageHeight, pageNum).create())
+        var canvas = page.canvas
+        var y = 56f
+
+        fun footer() {
+            canvas.drawText(Lang.t("Halaman $pageNum", "Page $pageNum"), right, pageHeight - 30f,
+                Paint(small).apply { textAlign = Paint.Align.RIGHT })
+            canvas.drawText("SewaTrack", left, pageHeight - 30f, small)
+        }
+        fun newPage() {
+            footer(); doc.finishPage(page); pageNum++
+            page = doc.startPage(PdfDocument.PageInfo.Builder(pageWidth, pageHeight, pageNum).create())
+            canvas = page.canvas; y = 56f
+        }
+        fun ensure(space: Float) { if (y + space > pageHeight - 56f) newPage() }
+        fun wrap(text: String, paint: Paint, maxWidth: Float): List<String> {
+            val lines = mutableListOf<String>()
+            var current = ""
+            for (word in text.split(" ")) {
+                var w = word
+                while (paint.measureText(w) > maxWidth && w.length > 1) {
+                    var cut = w.length - 1
+                    while (cut > 1 && paint.measureText(w.substring(0, cut)) > maxWidth) cut--
+                    if (current.isNotEmpty()) { lines.add(current); current = "" }
+                    lines.add(w.substring(0, cut)); w = w.substring(cut)
+                }
+                val candidate = if (current.isEmpty()) w else "$current $w"
+                if (paint.measureText(candidate) <= maxWidth) current = candidate
+                else { if (current.isNotEmpty()) lines.add(current); current = w }
+            }
+            if (current.isNotEmpty()) lines.add(current)
+            return lines.ifEmpty { listOf("") }
+        }
+        fun row(label: String, amount: String, isBold: Boolean = false, indent: Float = 0f) {
+            ensure(20f)
+            canvas.drawText(label, left + indent, y, if (isBold) bold else ink)
+            var x = left + indent + (if (isBold) bold else ink).measureText(label) + 8f
+            while (x < right - 130f) { canvas.drawCircle(x, y - 3f, 0.8f, linePaint); x += 7f }
+            canvas.drawText(amount, right, y, if (isBold) amountBold else amountPaint)
+            y += 21f
+        }
+        fun section(number: String, name: String) {
+            ensure(40f); y += 12f
+            canvas.drawText("$number.  $name", left, y, bold); y += 7f
+            canvas.drawLine(left, y, right, y, linePaint); y += 18f
+        }
+        // One table row: cells left aligned, numeric columns right aligned
+        // through rightCols (column index to right edge offset list).
+        fun tableHeader(cols: List<Pair<String, Float>>) {
+            ensure(34f)
+            var x = left
+            for ((label, w) in cols) {
+                val lines = wrap(label.uppercase(), headCell, w - 8f)
+                lines.forEachIndexed { i, line ->
+                    canvas.drawText(line, x + 4f, y + i * 12f, headCell)
+                }
+                x += w
+            }
+            y += if (cols.any { wrap(it.first.uppercase(), headCell, it.second - 8f).size > 1 }) 26f else 14f
+            canvas.drawLine(left, y - 10f, right, y - 10f, linePaint)
+            y += 4f
+        }
+        fun tableRow(cells: List<String>, cols: List<Pair<String, Float>>, rightAlign: Set<Int>) {
+            val wrapped = cells.mapIndexed { i, text -> wrap(text, cell, cols[i].second - 8f) }
+            val height = (wrapped.maxOf { it.size } * 14f) + 6f
+            ensure(height + 6f)
+            var x = left
+            wrapped.forEachIndexed { i, lines ->
+                lines.forEachIndexed { j, line ->
+                    if (i in rightAlign) {
+                        canvas.drawText(line, x + cols[i].second - 4f, y + j * 14f,
+                            Paint(cell).apply { textAlign = Paint.Align.RIGHT })
+                    } else {
+                        canvas.drawText(line, x + 4f, y + j * 14f, cell)
+                    }
+                }
+                x += cols[i].second
+            }
+            y += height
+            canvas.drawLine(left, y - 12f, right, y - 12f,
+                Paint(linePaint).apply { strokeWidth = 0.4f })
+            y += 2f
+        }
+
+        val business = data.settings.businessName.ifBlank { "SewaTrack" }
+        val satuan = data.liveItems.filter { !it.isPaket }
+        val paket = data.liveItems.filter { it.isPaket }
+        val totalUnits = satuan.sumOf { it.totalQty }
+        val outUnits = satuan.sumOf { data.outToday(it) }
+        val maintenance = satuan.sumOf { it.maintenanceQty }
+        val availableUnits = satuan.sumOf { data.availableOn(it, today()) }
+        val potentialPerDay = satuan.sumOf { it.pricePerDay * it.totalQty }
+
+        canvas.drawText(business.uppercase(), pageWidth / 2f, y, title); y += 22f
+        canvas.drawText(Lang.t("LAPORAN INVENTORY BARANG", "ITEM INVENTORY REPORT"), pageWidth / 2f, y, subtitle); y += 18f
+        canvas.drawText(
+            Lang.t("Per ${fmtDate(today().toEpochDay())}  •  ${data.liveItems.size} jenis barang",
+                "As of ${fmtDate(today().toEpochDay())}  •  ${data.liveItems.size} item types"),
+            pageWidth / 2f, y, center); y += 15f
+        canvas.drawText(Lang.t("Dibuat ${fmtTimestamp(System.currentTimeMillis())}",
+            "Generated ${fmtTimestamp(System.currentTimeMillis())}"), pageWidth / 2f, y, center); y += 16f
+        canvas.drawLine(left, y, right, y, rulePaint); y += 3f
+        canvas.drawLine(left, y, right, y, linePaint); y += 8f
+
+        section("I", Lang.t("RINGKASAN STOK", "STOCK SUMMARY"))
+        row(Lang.t("Jenis barang satuan", "Individual item types"), satuan.size.toString())
+        row(Lang.t("Jenis paket", "Package types"), paket.size.toString())
+        row(Lang.t("Total unit dimiliki", "Total units owned"), totalUnits.toString(), isBold = true)
+        row(Lang.t("Sedang keluar di customer", "Currently out with customers"), outUnits.toString(), indent = 16f)
+        row(Lang.t("Rusak / perawatan", "Damaged / maintenance"), maintenance.toString(), indent = 16f)
+        row(Lang.t("Tersedia hari ini", "Available today"), availableUnits.toString(), indent = 16f)
+        row(Lang.t("Potensi sewa per hari (semua unit satuan tersewa)",
+            "Rental potential per day (all individual units rented)"), fmtRp(potentialPerDay), isBold = true)
+
+        section("II", Lang.t("BARANG SATUAN", "INDIVIDUAL ITEMS"))
+        if (satuan.isEmpty()) {
+            canvas.drawText(Lang.t("Belum ada barang satuan.", "No individual items yet."), left, y, ink); y += 20f
+        } else {
+            val cols = listOf(
+                Lang.t("Nama barang", "Item") to 138f,
+                Lang.t("Kategori", "Category") to 66f,
+                Lang.t("Harga / hari", "Price / day") to 82f,
+                Lang.t("Total", "Total") to 42f,
+                Lang.t("Keluar", "Out") to 48f,
+                Lang.t("Perawatan", "Maint.") to 62f,
+                Lang.t("Sisa", "Left") to 61f
+            )
+            tableHeader(cols)
+            for (item in satuan) {
+                tableRow(
+                    listOf(
+                        item.name, item.category.ifBlank { "-" }, fmtRp(item.pricePerDay),
+                        item.totalQty.toString(), data.outToday(item).toString(),
+                        item.maintenanceQty.toString(), data.availableOn(item, today()).toString()
+                    ), cols, setOf(2, 3, 4, 5, 6)
+                )
+            }
+            ensure(24f)
+            canvas.drawText(Lang.t("Jumlah", "Total"), left + 4f, y, cellBold)
+            val totals = listOf(totalUnits, outUnits, maintenance, availableUnits)
+            var tx = left + cols.take(3).sumOf { it.second.toDouble() }.toFloat()
+            totals.forEachIndexed { i, value ->
+                val w = cols[3 + i].second
+                canvas.drawText(value.toString(), tx + w - 4f, y,
+                    Paint(cellBold).apply { textAlign = Paint.Align.RIGHT })
+                tx += w
+            }
+            y += 8f
+            canvas.drawLine(left, y, right, y, linePaint); y += 16f
+        }
+
+        if (paket.isNotEmpty()) {
+            section("III", Lang.t("PAKET", "PACKAGES"))
+            val cols = listOf(
+                Lang.t("Nama paket", "Package") to 138f,
+                Lang.t("Harga / paket / hari", "Price / package / day") to 110f,
+                Lang.t("Isi paket", "Contents") to 145f,
+                Lang.t("Keluar", "Out") to 48f,
+                Lang.t("Bisa dibuat", "Can form") to 58f
+            )
+            tableHeader(cols)
+            for (item in paket) {
+                tableRow(
+                    listOf(
+                        item.name, fmtRp(item.pricePerDay), item.compositionSummary(),
+                        data.outToday(item).toString(), data.availableOn(item, today()).toString()
+                    ), cols, setOf(1, 3, 4)
+                )
+            }
+        }
+
+        val noted = data.liveItems.filter { it.note.isNotBlank() }
+        if (noted.isNotEmpty()) {
+            section(if (paket.isNotEmpty()) "IV" else "III",
+                Lang.t("CATATAN KONDISI", "CONDITION NOTES"))
+            for (item in noted) {
+                for (line in wrap("${item.name}: ${item.note}", ink, right - left)) {
+                    ensure(18f)
+                    canvas.drawText(line, left, y, ink); y += 17f
+                }
+            }
+        }
+
+        ensure(30f); y += 10f
+        for (line in wrap(
+            Lang.t("Sisa dan bisa dibuat dihitung per hari ini dari transaksi yang berjalan. Angka berubah mengikuti booking, barang keluar, dan pengembalian.",
+                "Left and can-form figures are calculated for today from active rentals. They change with bookings, items going out, and returns."),
+            small, right - left)) {
+            canvas.drawText(line, left, y, small); y += 15f
+        }
+
+        ensure(96f); y += 18f
+        canvas.drawText(Lang.t("Dibuat oleh,", "Prepared by,"), right - 170f, y, ink); y += 56f
+        canvas.drawLine(right - 170f, y, right, y, linePaint); y += 17f
+        canvas.drawText(business, right - 170f, y, ink); y += 6f
+
+        footer()
+        doc.finishPage(page)
+        val file = File(exportDir(context), "laporan-inventory-${stamp()}.pdf")
+        FileOutputStream(file).use { doc.writeTo(it) }
+        doc.close()
+        return file
+    }
+
     fun writeBackup(context: Context, data: AppData): File {
         // Backups never carry secrets: no sync key, PIN hash, or pending auth.
         val safe = data.copy(settings = data.settings.copy(

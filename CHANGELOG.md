@@ -2,6 +2,10 @@
 
 Every SewaTrack release, newest first. Release notes on GitHub mirror this file.
 
+## v1.30.8-beta
+
+Inventory PDF report from the Items tab: preview or download a formal A4 report with stock summary, individual items table (category, price per day, total, out, maintenance, left today), packages with contents and how many can be formed, and condition notes. Downloads to the Downloads folder first, then open or send.
+
 ## v1.30.7-beta
 
 Consumable item pricing removed by owner decision. All items are priced per day again; the one-page invoice layout stays.
