@@ -304,7 +304,7 @@ async function invoicePage(env, id) {
     `<div class="sub">${t.ext}: ${escHtml(e.addedDays)} ${t.extDays} (${rp(e.addedCost)})</div>`).join("");
   const payNames = { CASH: en ? "Cash" : "Tunai", TRANSFER: "Transfer", QRIS: "QRIS", OTHER: en ? "Other" : "Lainnya" };
   const payMeta = [
-    inv.dpPaid && inv.dpAmount ? `<tr><td>${t.dp}</td><td class="r">${rp(inv.dpAmount)}</td></tr>` : "",
+    inv.dpPaid && inv.dpAmount && !(sisa <= 0 && Number(inv.dpAmount) >= Number(inv.total || 0)) ? `<tr><td>${t.dp}</td><td class="r">${rp(inv.dpAmount)}</td></tr>` : "",
     inv.paidAt ? `<tr><td>${t.paidAt}</td><td class="r">${escHtml(fmtDay(inv.paidAt))}</td></tr>` : "",
     inv.paymentMethod ? `<tr><td>${t.payMethod}</td><td class="r">${escHtml(payNames[inv.paymentMethod] || inv.paymentMethod)}</td></tr>` : ""
   ].filter(Boolean).join("");
@@ -334,7 +334,7 @@ async function invoicePage(env, id) {
 .sub{font-size:12px;color:#555;margin-top:2px}
 table{width:100%;border-collapse:collapse;margin:18px 0 6px;font-size:14px;table-layout:fixed}
 th{text-align:left;border-top:1px solid #111;border-bottom:1px solid #111;padding:8px 4px;font-size:11px;letter-spacing:.12em;text-transform:uppercase}
-td{padding:8px 10px;border-bottom:1px solid #ddd}th{padding:8px 10px}.r{text-align:right}.c{text-align:center}
+td{padding:8px 10px;border-bottom:1px solid #ddd}th{padding:8px 10px}td,th{font-variant-numeric:tabular-nums}.r{text-align:right}.c{text-align:center}th.r{padding-right:calc(10px - .12em)}th.c{padding-left:calc(10px + .12em)}
 .totals{margin-left:auto;width:340px;font-size:14px}.totals td{border-bottom:1px solid #eee}
 .grand td{border-top:2px solid #111;border-bottom:3px double #111;font-weight:700;font-size:16px}
 .section{margin-top:18px;font-size:14px;line-height:1.55}.cols{display:flex;gap:36px}.cols>div{flex:1}
@@ -346,9 +346,9 @@ button{margin-top:22px;background:#111;color:#fff;border:0;padding:12px 22px;fon
 <body><div class="sheet">
 <div class="head"><div>${logo}<div class="biz">${escHtml(inv.business || "")}</div>
 ${contact ? `<div class="sub">${contact}</div>` : ""}</div>
-<div style="text-align:right"><div class="inv">${t.invoice}</div>
+<div style="text-align:right;flex:0 0 auto"><div class="inv">${t.invoice}</div>
 <div>${escHtml(inv.code || "")}</div>
-<div class="label">${t.issued}: ${escHtml(issued)}</div></div></div>
+<div class="label" style="margin-top:8px">${t.issued}</div><div style="white-space:nowrap">${escHtml(issued)}</div></div></div>
 <div class="meta"><div><div class="label">${t.billedTo}</div><strong>${escHtml(inv.customer || "")}</strong>
 ${inv.customerPhone ? `<div class="sub">${t.customerPhone}: ${escHtml(inv.customerPhone)}</div>` : ""}
 ${inv.address ? `<div class="sub">${t.address}: ${escHtml(inv.address)}</div>` : ""}</div>
