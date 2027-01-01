@@ -973,19 +973,29 @@ fun CustomerScreen(
 fun PengeluaranScreen(state: AppState) {
     val data = state.data
     val isOwner = data.settings.role == Role.OWNER
-    var period by remember { mutableStateOf(1) } // 0 minggu ini, 1 bulan ini, 2 semua
+    var period by remember { mutableStateOf(1) } // 0: 7 hari, 1: bulan pilihan, 2: rentang bebas, 3: semua
+    var monthOffset by remember { mutableStateOf(0) }
+    var rangeFrom by remember { mutableStateOf(today().withDayOfMonth(1).toEpochDay()) }
+    var rangeTo by remember { mutableStateOf(today().toEpochDay()) }
     var editing by remember { mutableStateOf<Expense?>(null) }
     var adding by remember { mutableStateOf(false) }
     var deleteTarget by remember { mutableStateOf<Expense?>(null) }
     var undoExpense by remember { mutableStateOf<Expense?>(null) }
     val t = today()
-    val fromDay = when (period) {
-        0 -> t.minusDays(6).toEpochDay()
-        1 -> t.withDayOfMonth(1).toEpochDay()
-        else -> Long.MIN_VALUE
+    val monthDate = t.plusMonths(monthOffset.toLong())
+    val rangeStart = minOf(rangeFrom, rangeTo)
+    val rangeEnd = maxOf(rangeFrom, rangeTo)
+    val (fromDay, toDay) = when (period) {
+        0 -> t.minusDays(6).toEpochDay() to Long.MAX_VALUE
+        1 -> monthDate.withDayOfMonth(1).toEpochDay() to
+            monthDate.withDayOfMonth(monthDate.lengthOfMonth()).toEpochDay()
+        2 -> rangeStart to rangeEnd
+        else -> Long.MIN_VALUE to Long.MAX_VALUE
     }
-    val expenses = data.expensesBetween(fromDay)
+    val expenses = data.expensesBetween(fromDay, toDay)
     val total = expenses.sumOf { it.amount }
+    val fromIncome = expenses.filter { it.source != "CASH" }.sumOf { it.amount }
+    val fromCash = total - fromIncome
     val byCategory = expenses.groupBy { it.category }
         .mapValues { (_, list) -> list.sumOf { it.amount } }
         .entries.sortedByDescending { it.value }
@@ -1000,7 +1010,41 @@ fun PengeluaranScreen(state: AppState) {
         }
         item {
             TopBar(Lang.t("Pengeluaran", "Expenses"), Lang.t("Tercatat terpisah, tersinkron ke laporan keuangan", "Recorded separately, synced into financial reports"))
-            ChoiceChips(listOf(Lang.t("7 hari", "7 days"), Lang.t("Bulan ini", "This month"), Lang.t("Semua", "All")), period) { period = it }
+            ChoiceChips(
+                listOf(
+                    Lang.t("7 hari", "7 days"), Lang.t("Bulan", "Month"),
+                    Lang.t("Rentang", "Range"), Lang.t("Semua", "All")
+                ), period
+            ) { period = it }
+            if (period == 1) {
+                Spacer(Modifier.height(10.dp))
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    IconButton(onClick = { monthOffset -= 1 }) {
+                        Icon(Icons.Filled.ChevronLeft, contentDescription = Lang.t("Bulan sebelumnya", "Previous month"))
+                    }
+                    Text(
+                        fmtMonth(monthDate),
+                        style = MaterialTheme.typography.titleMedium,
+                        modifier = Modifier.weight(1f),
+                        textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                    )
+                    IconButton(onClick = { monthOffset += 1 }) {
+                        Icon(Icons.Filled.ChevronRight, contentDescription = Lang.t("Bulan berikutnya", "Next month"))
+                    }
+                }
+                if (monthOffset != 0) {
+                    TextButton(onClick = { monthOffset = 0 }, modifier = Modifier.fillMaxWidth()) {
+                        Text(Lang.t("Kembali ke bulan ini", "Back to this month"))
+                    }
+                }
+            }
+            if (period == 2) {
+                Spacer(Modifier.height(10.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    DateField(Lang.t("Dari tanggal", "From date"), rangeFrom, { rangeFrom = it }, Modifier.weight(1f))
+                    DateField(Lang.t("Sampai tanggal", "To date"), rangeTo, { rangeTo = it }, Modifier.weight(1f))
+                }
+            }
             Spacer(Modifier.height(14.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 StatTile(Lang.t("Total pengeluaran", "Total expenses"), fmtRp(total), Lang.t("${expenses.size} catatan", "${expenses.size} entries"), Palette.Red, Modifier.weight(1f))
@@ -1017,6 +1061,9 @@ fun PengeluaranScreen(state: AppState) {
                         byCategory.forEach { (category, amount) ->
                             KvRow(category, fmtRp(amount))
                         }
+                        HorizontalDivider(color = Palette.Line, modifier = Modifier.padding(vertical = 6.dp))
+                        KvRow(Lang.t("Dari saldo penghasilan", "From income balance"), fmtRp(fromIncome))
+                        KvRow(Lang.t("Dari kas usaha", "From business cash"), fmtRp(fromCash))
                     }
                 }
             }
@@ -1050,6 +1097,8 @@ fun PengeluaranScreen(state: AppState) {
                         Text(
                             listOf(
                                 expense.category, fmtDate(expense.day),
+                                if (expense.source == "CASH") Lang.t("dari kas usaha", "from business cash")
+                                else Lang.t("dari saldo penghasilan", "from income balance"),
                                 expense.createdBy.takeIf { it.isNotBlank() }?.let { Lang.t("oleh ${it.substringBefore(' ')}", "by ${it.substringBefore(' ')}") } ?: "",
                                 expense.note
                             ).filter { it.isNotBlank() }.joinToString(" • "),
@@ -1149,6 +1198,7 @@ fun ExpenseDialog(onDelete: (() -> Unit)? = null,initial: Expense?, onDismiss: (
         mutableStateOf(EXPENSE_CATEGORIES.indexOf(initial?.category).coerceAtLeast(0))
     }
     var amount by remember { mutableStateOf(initial?.amount ?: 0L) }
+    var sourceIndex by remember { mutableStateOf(if (initial?.source == "CASH") 1 else 0) }
     var day by remember { mutableStateOf(initial?.day ?: today().toEpochDay()) }
     var note by remember { mutableStateOf(initial?.note ?: "") }
     AlertDialog(
@@ -1159,6 +1209,21 @@ fun ExpenseDialog(onDelete: (() -> Unit)? = null,initial: Expense?, onDismiss: (
                 TextFieldS(Lang.t("Untuk apa", "What for"), title, { title = it }, helper = Lang.t("Contoh: bensin antar, servis kompor, gaji", "Example: delivery fuel, stove service, wages"))
                 WrapChips(EXPENSE_CATEGORIES, categoryIndex) { categoryIndex = it }
                 MoneyField(Lang.t("Nominal", "Amount"), amount, { amount = it })
+                Text(Lang.t("Uangnya diambil dari", "Paid from"), style = MaterialTheme.typography.labelLarge, color = Palette.Muted)
+                ChoiceChips(
+                    listOf(Lang.t("Saldo penghasilan", "Income balance"), Lang.t("Kas usaha", "Business cash")),
+                    sourceIndex
+                ) { sourceIndex = it }
+                Text(
+                    if (sourceIndex == 0) Lang.t(
+                        "Mengurangi bersih masuk periode ini di laporan keuangan.",
+                        "Reduces this period's net received in financial reports."
+                    ) else Lang.t(
+                        "Ditalangi kas yang sudah ada. Tidak memotong penghasilan periode ini, tetap tercatat sebagai biaya di laba.",
+                        "Covered by existing cash. Does not cut this period's income, still counts as an expense in profit."
+                    ),
+                    style = MaterialTheme.typography.bodySmall, color = Palette.Muted
+                )
                 DateField(Lang.t("Tanggal", "Date"), day, { day = it }, Modifier.fillMaxWidth())
                 TextFieldS(Lang.t("Catatan", "Note"), note, { note = it }, singleLine = false)
             }
@@ -1172,6 +1237,7 @@ fun ExpenseDialog(onDelete: (() -> Unit)? = null,initial: Expense?, onDismiss: (
                             title = title.trim(),
                             category = EXPENSE_CATEGORIES[categoryIndex],
                             amount = amount, day = day, note = note.trim(),
+                            source = if (sourceIndex == 1) "CASH" else "INCOME",
                             updatedAt = nowMs()
                         )
                     )
@@ -1244,7 +1310,9 @@ fun LaporanScreen(state: AppState, onOpenRental: (String) -> Unit) {
     val unpaidList = rentals.filter { it.sisa > 0 }.sortedByDescending { it.sisa }
     val expenses = data.expensesBetween(fromDay, toDay)
     val expenseTotal = expenses.sumOf { it.amount }
-    val netCash = paid - expenseTotal
+    val expenseFromIncome = expenses.filter { it.source != "CASH" }.sumOf { it.amount }
+    val expenseFromCash = expenseTotal - expenseFromIncome
+    val netCash = paid - expenseFromIncome
     val netAccrual = total - expenseTotal
     val companyPercent = data.settings.ongkosCompanyPercent.coerceIn(0, 100)
     val driverPercent = 100 - companyPercent
@@ -1352,8 +1420,8 @@ fun LaporanScreen(state: AppState, onOpenRental: (String) -> Unit) {
             }
             Spacer(Modifier.height(10.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                StatTile(Lang.t("Pengeluaran", "Expenses"), fmtRp(expenseTotal), Lang.t("${expenses.size} catatan", "${expenses.size} entries"), Palette.Red, Modifier.weight(1f))
-                StatTile(Lang.t("Bersih masuk", "Net received"), fmtRp(netCash), Lang.t("masuk - pengeluaran", "inflow - expenses"),
+                StatTile(Lang.t("Pengeluaran", "Expenses"), fmtRp(expenseTotal), Lang.t("penghasilan ${fmtRp(expenseFromIncome)} • kas ${fmtRp(expenseFromCash)}", "income ${fmtRp(expenseFromIncome)} • cash ${fmtRp(expenseFromCash)}"), Palette.Red, Modifier.weight(1f))
+                StatTile(Lang.t("Bersih masuk", "Net received"), fmtRp(netCash), Lang.t("masuk - pengeluaran dari penghasilan", "inflow - expenses from income"),
                     if (netCash >= 0) Palette.Green else Palette.Red, Modifier.weight(1f))
             }
             Spacer(Modifier.height(10.dp))

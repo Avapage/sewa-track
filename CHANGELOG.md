@@ -2,6 +2,10 @@
 
 Every SewaTrack release, newest first. Release notes on GitHub mirror this file.
 
+## v1.33.0
+
+Expenses get the same period picker as financial reports: last 7 days, any month, free date range, or all. Each expense now records where the money came from, income balance or existing business cash. Expenses from income reduce net received and operating cash flow; expenses covered by business cash do not cut the current period income but still count as expenses in net profit. The split shows in the Expenses tab, financial reports, PDF, and Excel. Older expenses count as income balance.
+
 ## v1.32.0
 
 Financial reports can pick any period: last 7 days, any month with previous and next arrows (including past months), a free date range, or all time. The in-app summary, growth comparison, PDF, and Excel all follow the chosen period. Upcoming bookings inside the chosen period stay included.

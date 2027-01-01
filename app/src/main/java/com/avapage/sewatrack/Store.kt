@@ -207,7 +207,7 @@ object Json {
 
     fun expenseToJson(e: Expense): JSONObject = JSONObject().apply {
         put("id", e.id); put("title", e.title); put("category", e.category)
-        put("amount", e.amount); put("day", e.day); put("note", e.note)
+        put("amount", e.amount); put("day", e.day); put("note", e.note); put("source", e.source)
         put("createdBy", e.createdBy); put("createdAt", e.createdAt)
         put("updatedAt", e.updatedAt); put("deleted", e.deleted)
     }
@@ -216,7 +216,8 @@ object Json {
         id = o.optString("id", newId()), title = o.optString("title"),
         category = o.optString("category", "Operasional"),
         amount = o.optLong("amount"), day = o.optLong("day", today().toEpochDay()),
-        note = o.optString("note"), createdBy = o.optString("createdBy"),
+        note = o.optString("note"), source = o.optString("source", "INCOME"),
+        createdBy = o.optString("createdBy"),
         createdAt = o.optLong("createdAt"), updatedAt = o.optLong("updatedAt"),
         deleted = o.optBoolean("deleted")
     )

@@ -164,6 +164,26 @@ class LogicTest {
     }
 
     @Test
+    fun expenseSourceSplitsCashFlowButNotProfit() {
+        val r = rental(listOf(RentalLine("tenda", "Tenda", 1, 200_000)))
+            .copy(paidAmount = 200_000)
+        val report = financeReport(
+            listOf(r),
+            listOf(
+                Expense(title = "Bensin", amount = 30_000, source = "INCOME"),
+                Expense(title = "Servis", amount = 50_000, source = "CASH")
+            ),
+            ongkosCompanyPercent = 50
+        )
+        assertEquals(80_000L, report.expenseTotal)
+        assertEquals(30_000L, report.expenseFromIncome)
+        assertEquals(50_000L, report.expenseFromCash)
+        // Laba dikurangi semua biaya; arus kas operasi hanya dari penghasilan.
+        assertEquals(120_000L, report.netProfit)
+        assertEquals(170_000L, report.cashFromOperations)
+    }
+
+    @Test
     fun financeReconciliationIdentities() {
         // Mixed period like a real review: finished, booking with DP, unpaid.
         val done = rental(listOf(RentalLine("tenda", "Tenda", 1, 100_000)))

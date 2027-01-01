@@ -215,7 +215,9 @@ object Export {
             sRowXml(listOf("    $category", list.sumOf { it.amount }))
         }
         sRowXml(listOf(Lang.t("Total pengeluaran", "Total expenses"), expenseTotal), bold = true)
-        sRowXml(listOf(Lang.t("Bersih dari uang masuk", "Net of cash received"), paidAll - expenseTotal - ongkosDriver), bold = true)
+        sRowXml(listOf(Lang.t("    dari saldo penghasilan", "    from income balance"), expenses.filter { it.source != "CASH" }.sumOf { it.amount }))
+        sRowXml(listOf(Lang.t("    dari kas usaha", "    from business cash"), expenses.filter { it.source == "CASH" }.sumOf { it.amount }))
+        sRowXml(listOf(Lang.t("Bersih dari uang masuk", "Net of cash received"), paidAll - expenses.filter { it.source != "CASH" }.sumOf { it.amount } - ongkosDriver), bold = true)
         sRowXml(listOf(Lang.t("Bersih dari nilai sewa", "Net of rental value"), totalAll - expenseTotal - ongkosDriver), bold = true)
         sRowXml(listOf(""))
         val fin = financeReport(rentals, expenses, ongkosCompanyPercent,
@@ -239,6 +241,7 @@ object Export {
         sRowXml(listOf(Lang.t("Penerimaan dari pelanggan", "Receipts from customers"), fin.cashReceived))
         sRowXml(listOf(Lang.t("    termasuk DP diterima", "    of which down payments received"), fin.dpReceived))
         sRowXml(listOf(Lang.t("Pembayaran biaya operasional", "Payment of operating expenses"), -fin.expenseTotal))
+        if (fin.expenseFromCash > 0) sRowXml(listOf(Lang.t("Ditalangi kas usaha", "Covered by business cash"), fin.expenseFromCash))
         sRowXml(listOf(Lang.t("Bagian driver dari ongkos", "Driver share of delivery fees"), -fin.ongkosDriver))
         sRowXml(listOf(Lang.t("Kas bersih dari operasi", "Net cash from operations"), fin.cashFromOperations), bold = true)
         sRowXml(listOf(""))
@@ -321,13 +324,15 @@ object Export {
             }
             expenseSheet.append("</row>")
         }
-        eRowXml(1, listOf(Lang.t("Tanggal", "Date"), Lang.t("Untuk apa", "Description"), Lang.t("Kategori", "Category"), Lang.t("Nominal", "Amount"), Lang.t("Dicatat oleh", "Recorded by"), Lang.t("Catatan", "Note")), bold = true)
+        eRowXml(1, listOf(Lang.t("Tanggal", "Date"), Lang.t("Untuk apa", "Description"), Lang.t("Kategori", "Category"), Lang.t("Nominal", "Amount"), Lang.t("Sumber dana", "Paid from"), Lang.t("Dicatat oleh", "Recorded by"), Lang.t("Catatan", "Note")), bold = true)
         expenses.sortedBy { it.day }.forEachIndexed { i, e ->
-            eRowXml(2 + i, listOf(fmtDate(e.day), e.title, e.category, e.amount, e.createdBy, e.note))
+            eRowXml(2 + i, listOf(fmtDate(e.day), e.title, e.category, e.amount,
+                if (e.source == "CASH") Lang.t("Kas usaha", "Business cash") else Lang.t("Saldo penghasilan", "Income balance"),
+                e.createdBy, e.note))
         }
         eRowXml(2 + expenses.size, listOf("TOTAL", "", "",
-            if (expenses.isEmpty()) 0L else "\u0001SUM(D2:D${1 + expenses.size})", "", ""), bold = true)
-        expenseSheet.append("</sheetData><autoFilter ref=\"A1:F${1 + expenses.size}\"/></worksheet>")
+            if (expenses.isEmpty()) 0L else "\u0001SUM(D2:D${1 + expenses.size})", "", "", ""), bold = true)
+        expenseSheet.append("</sheetData><autoFilter ref=\"A1:G${1 + expenses.size}\"/></worksheet>")
 
         val file = File(exportDir(context), "laporan-sewa-${stamp()}.xlsx")
         ZipOutputStream(FileOutputStream(file)).use { zip ->
@@ -558,7 +563,12 @@ object Export {
             row(category, fmtRp(list.sumOf { it.amount }), indent = 16f)
         }
         row(Lang.t("Total pengeluaran", "Total expenses"), fmtRp(expenseTotal), isBold = true)
-        row(Lang.t("Bersih dari uang masuk", "Net of cash received"), fmtRp(paid - expenseTotal - ongkosDriver), isBold = true)
+        row(Lang.t("dari saldo penghasilan", "from income balance"),
+            fmtRp(expenses.filter { it.source != "CASH" }.sumOf { it.amount }), indent = 16f)
+        row(Lang.t("dari kas usaha", "from business cash"),
+            fmtRp(expenses.filter { it.source == "CASH" }.sumOf { it.amount }), indent = 16f)
+        row(Lang.t("Bersih dari uang masuk", "Net of cash received"),
+            fmtRp(paid - expenses.filter { it.source != "CASH" }.sumOf { it.amount } - ongkosDriver), isBold = true)
         row(Lang.t("Bersih dari nilai sewa", "Net of rental value"), fmtRp(total - expenseTotal - ongkosDriver), isBold = true)
 
         val fin = fin0
@@ -583,6 +593,7 @@ object Export {
         row(Lang.t("Penerimaan dari pelanggan", "Receipts from customers"), fmtRp(fin.cashReceived))
         row(Lang.t("termasuk DP diterima", "of which down payments received"), fmtRp(fin.dpReceived), indent = 16f)
         row(Lang.t("Pembayaran biaya operasional", "Payment of operating expenses"), "(" + fmtRp(fin.expenseTotal) + ")")
+        if (fin.expenseFromCash > 0) row(Lang.t("Ditalangi kas usaha", "Covered by business cash"), fmtRp(fin.expenseFromCash))
         row(Lang.t("Bagian driver dari ongkos", "Driver share of delivery fees"), "(" + fmtRp(fin.ongkosDriver) + ")")
         row(Lang.t("Kas bersih dari operasi", "Net cash from operations"), fmtRp(fin.cashFromOperations), isBold = true)
 

@@ -254,6 +254,8 @@ data class Expense(
     val amount: Long = 0L,
     val day: Long = today().toEpochDay(),
     val note: String = "",
+    // Sumber dana: INCOME = saldo penghasilan, CASH = kas usaha yang sudah ada.
+    val source: String = "INCOME",
     val createdBy: String = "",
     val createdAt: Long = nowMs(),
     val updatedAt: Long = nowMs(),
@@ -583,6 +585,8 @@ data class FinanceReport(
     val ongkosDriver: Long,
     val expensesByCategory: Map<String, Long>,
     val expenseTotal: Long,
+    val expenseFromIncome: Long,
+    val expenseFromCash: Long,
     val netProfit: Long,
     val cashReceived: Long,
     val receivables: Long,
@@ -612,6 +616,8 @@ fun financeReport(
     val (company, driver) = ongkosSplit(ongkos, ongkosCompanyPercent)
     val revenue = rentals.sumOf { it.total }
     val expenseTotal = expenses.sumOf { it.amount }
+    val expenseFromCash = expenses.filter { it.source == "CASH" }.sumOf { it.amount }
+    val expenseFromIncome = expenseTotal - expenseFromCash
     val cash = rentals.sumOf { it.paidAmount }
     return FinanceReport(
         revenueRental = rentals.sumOf { it.subtotal - it.extensionFee },
@@ -626,12 +632,17 @@ fun financeReport(
             .mapValues { (_, list) -> list.sumOf { it.amount } }
             .toSortedMap(),
         expenseTotal = expenseTotal,
+        expenseFromIncome = expenseFromIncome,
+        expenseFromCash = expenseFromCash,
+        // Laba tetap dikurangi semua biaya, apa pun sumber dananya.
         netProfit = revenue - driver - expenseTotal,
         cashReceived = cash,
         receivables = rentals.sumOf { it.sisa },
         dpReceived = rentals.filter { it.dpPaid }.sumOf { minOf(it.dpAmount, it.paidAmount) },
         depositHeld = depositHeld,
-        cashFromOperations = cash - expenseTotal - driver,
+        // Arus kas operasi hanya terbebani biaya dari saldo penghasilan.
+        // Biaya dari kas usaha ditalangi kas, bukan uang masuk periode ini.
+        cashFromOperations = cash - expenseFromIncome - driver,
         transactionCount = rentals.size,
         unpaidCount = rentals.count { it.sisa > 0 }
     )
