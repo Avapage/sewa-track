@@ -2,6 +2,10 @@
 
 Every SewaTrack release, newest first. Release notes on GitHub mirror this file.
 
+## v1.35.0
+
+Company revenue is now separated from the driver share everywhere: total billed to customers, minus the driver share of delivery fees owed to the driver, equals company revenue. The driver share is presented as an amount to be paid out, not as company income or an operating expense. Applies to the financial PDF, Excel, and the in-app delivery split card.
+
 ## v1.34.0
 
 Cash flow correction: every expense reduces operating cash whatever its funding source, the source only records which pocket paid. The financial PDF is rebuilt shorter with no repeated totals: summary, revenue and delivery fees, expenses itemised per entry, operating cash flow, notes, then the appendix sorted by date with package contents explained once and a wider code column. Previous-period growth, ratios, and duplicate net figures removed; customer overpayment is shown as an amount instead of a collection rate above 100 percent.

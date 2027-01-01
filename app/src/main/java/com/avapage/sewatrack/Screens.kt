@@ -1438,6 +1438,9 @@ fun LaporanScreen(state: AppState, onOpenRental: (String) -> Unit) {
                             Lang.t("$driverPercent% dari ongkos", "$driverPercent% of delivery fees"), Palette.Blue, Modifier.weight(1f)
                         )
                     }
+                    Spacer(Modifier.height(10.dp))
+                    KvRow(Lang.t("Pendapatan perusahaan", "Company revenue"), fmtRp(total - ongkosDriver))
+                    KvRow(Lang.t("Wajib setor ke driver", "Owed to driver"), fmtRp(ongkosDriver))
                     Spacer(Modifier.height(14.dp))
                     Text(
                         Lang.t("Preset perusahaan / driver. Berlaku semua ongkos antar dan COD, tersinkron.",

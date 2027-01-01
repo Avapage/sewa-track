@@ -156,6 +156,8 @@ class LogicTest {
         assertEquals(240_000L, report.revenueTotal)
         assertEquals(30_000L, report.ongkosCompany)
         assertEquals(20_000L, report.ongkosDriver)
+        // Pendapatan perusahaan: tagihan dikurangi wajib setor driver.
+        assertEquals(220_000L, report.companyRevenue)
         // Laba bersih: pendapatan - bagian driver - pengeluaran.
         assertEquals(190_000L, report.netProfit)
         assertEquals(190_000L, report.cashFromOperations)

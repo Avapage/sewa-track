@@ -195,12 +195,13 @@ object Export {
         sRowXml(listOf(Lang.t("Ongkos antar dan COD", "Delivery and COD fees"), ongkosTotal))
         sRowXml(listOf(Lang.t("Denda dan biaya rusak", "Late fees and damage charges"), rentals.sumOf { it.lateFee + it.damageFee }))
         sRowXml(listOf(Lang.t("Diskon diberikan", "Discounts given"), -rentals.sumOf { it.discount }))
-        sRowXml(listOf(Lang.t("Total nilai sewa", "Total rental value"), totalAll), bold = true)
+        sRowXml(listOf(Lang.t("Total tagihan ke pelanggan", "Total billed to customers"), totalAll), bold = true)
         sRowXml(listOf(""))
         sRowXml(listOf(Lang.t("III. PEMBAGIAN UANG ONGKOS", "III. DELIVERY FEE SPLIT")), bold = true)
         sRowXml(listOf(Lang.t("Total ongkos ditagihkan", "Total delivery fees billed"), ongkosTotal))
         sRowXml(listOf(Lang.t("    Bagian perusahaan ($ongkosCompanyPercent%)", "    Company share ($ongkosCompanyPercent%)"), ongkosCompany))
-        sRowXml(listOf(Lang.t("    Bagian driver (${100 - ongkosCompanyPercent}%)", "    Driver share (${100 - ongkosCompanyPercent}%)"), ongkosDriver))
+        sRowXml(listOf(Lang.t("    Bagian driver (${100 - ongkosCompanyPercent}%), wajib disetor", "    Driver share (${100 - ongkosCompanyPercent}%), to be paid out"), -ongkosDriver))
+        sRowXml(listOf(Lang.t("Pendapatan perusahaan", "Company revenue"), totalAll - ongkosDriver), bold = true)
         sRowXml(listOf(""))
         sRowXml(listOf(Lang.t("IV. PER METODE PENYERAHAN", "IV. BY FULFILMENT METHOD")), bold = true)
         for (method in Method.entries) {
@@ -228,12 +229,13 @@ object Export {
         sRowXml(listOf(Lang.t("Pendapatan ongkos antar dan COD", "Delivery and COD fee revenue"), fin.revenueOngkos))
         sRowXml(listOf(Lang.t("Pendapatan denda dan biaya rusak", "Late fee and damage revenue"), fin.revenueFees))
         sRowXml(listOf(Lang.t("Diskon diberikan", "Discounts given"), -fin.discounts))
-        sRowXml(listOf(Lang.t("Total pendapatan", "Total revenue"), fin.revenueTotal), bold = true)
-        sRowXml(listOf(Lang.t("Beban bagian driver dari ongkos", "Driver share of delivery fees"), fin.ongkosDriver))
+        sRowXml(listOf(Lang.t("Total tagihan ke pelanggan", "Total billed to customers"), fin.revenueTotal), bold = true)
+        sRowXml(listOf(Lang.t("Bagian driver dari ongkos, wajib disetor", "Driver share of delivery fees, to be paid out"), -fin.ongkosDriver))
+        sRowXml(listOf(Lang.t("Pendapatan perusahaan", "Company revenue"), fin.companyRevenue), bold = true)
         for ((category, amount) in fin.expensesByCategory) {
             sRowXml(listOf(Lang.t("Beban $category", "$category expense"), amount))
         }
-        sRowXml(listOf(Lang.t("Total beban usaha", "Total operating expenses"), fin.expenseTotal + fin.ongkosDriver), bold = true)
+        sRowXml(listOf(Lang.t("Total beban usaha", "Total operating expenses"), fin.expenseTotal), bold = true)
         sRowXml(listOf(if (fin.netProfit >= 0) Lang.t("Laba bersih", "Net profit") else Lang.t("Rugi bersih", "Net loss"), fin.netProfit), bold = true)
         sRowXml(listOf(Lang.t("Margin laba bersih (%)", "Net profit margin (%)"), String.format(java.util.Locale.US, "%.1f", fin.netMarginPercent)))
         sRowXml(listOf(""))
@@ -476,10 +478,11 @@ object Export {
 
         // I. Ringkasan: angka yang dicari pembaca, sekali saja.
         section("I", Lang.t("RINGKASAN", "SUMMARY"))
-        row(Lang.t("Nilai sewa (total tagihan)", "Rental value (total billed)"), fmtRp(total))
-        row(Lang.t("Uang masuk dari pelanggan", "Cash received from customers"), fmtRp(paid), isBold = true)
+        row(Lang.t("Nilai sewa (total tagihan ke pelanggan)", "Rental value (total billed to customers)"), fmtRp(total))
+        row(Lang.t("Bagian driver dari ongkos, wajib disetor", "Driver share of delivery fees, to be paid out"), "(" + fmtRp(ongkosDriver) + ")")
+        row(Lang.t("Pendapatan perusahaan", "Company revenue"), fmtRp(fin.companyRevenue), isBold = true)
+        row(Lang.t("Uang masuk dari pelanggan", "Cash received from customers"), fmtRp(paid))
         if (overpaid > 0) row(Lang.t("termasuk lebih bayar pelanggan", "including customer overpayment"), fmtRp(overpaid), indent = 16f)
-        row(Lang.t("Bagian driver dari ongkos", "Driver share of delivery fees"), "(" + fmtRp(ongkosDriver) + ")")
         row(Lang.t("Pengeluaran operasional", "Operating expenses"), "(" + fmtRp(expenseTotal) + ")")
         row(if (fin.netProfit >= 0) Lang.t("Laba bersih", "Net profit") else Lang.t("Rugi bersih", "Net loss"),
             fmtRp(fin.netProfit), isBold = true)
@@ -493,9 +496,10 @@ object Export {
         row(Lang.t("Ongkos antar dan COD", "Delivery and COD fees"), fmtRp(fin.revenueOngkos))
         if (fin.revenueFees > 0) row(Lang.t("Denda dan biaya rusak", "Late fees and damage charges"), fmtRp(fin.revenueFees))
         if (fin.discounts > 0) row(Lang.t("Diskon diberikan", "Discounts given"), "(" + fmtRp(fin.discounts) + ")")
-        row(Lang.t("Total pendapatan", "Total revenue"), fmtRp(fin.revenueTotal), isBold = true)
+        row(Lang.t("Total tagihan ke pelanggan", "Total billed to customers"), fmtRp(fin.revenueTotal), isBold = true)
         row(Lang.t("Ongkos bagian perusahaan ($ongkosCompanyPercent%)", "Delivery fees, company share ($ongkosCompanyPercent%)"), fmtRp(ongkosCompany), indent = 16f)
-        row(Lang.t("Ongkos bagian driver (${100 - ongkosCompanyPercent}%)", "Delivery fees, driver share (${100 - ongkosCompanyPercent}%)"), fmtRp(ongkosDriver), indent = 16f)
+        row(Lang.t("Ongkos bagian driver (${100 - ongkosCompanyPercent}%), wajib disetor", "Delivery fees, driver share (${100 - ongkosCompanyPercent}%), to be paid out"), "(" + fmtRp(ongkosDriver) + ")", indent = 16f)
+        row(Lang.t("Pendapatan perusahaan", "Company revenue"), fmtRp(fin.companyRevenue), isBold = true)
         for (method in Method.entries) {
             val list = rentals.filter { it.method == method }
             if (list.isNotEmpty()) row(

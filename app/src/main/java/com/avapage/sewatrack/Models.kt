@@ -583,6 +583,9 @@ data class FinanceReport(
     val revenueTotal: Long,
     val ongkosCompany: Long,
     val ongkosDriver: Long,
+    // Pendapatan yang benar-benar milik perusahaan: total tagihan
+    // dikurangi bagian driver yang wajib disetor.
+    val companyRevenue: Long,
     val expensesByCategory: Map<String, Long>,
     val expenseTotal: Long,
     val expenseFromIncome: Long,
@@ -628,6 +631,7 @@ fun financeReport(
         revenueTotal = revenue,
         ongkosCompany = company,
         ongkosDriver = driver,
+        companyRevenue = revenue - driver,
         expensesByCategory = expenses.groupBy { it.category }
             .mapValues { (_, list) -> list.sumOf { it.amount } }
             .toSortedMap(),
