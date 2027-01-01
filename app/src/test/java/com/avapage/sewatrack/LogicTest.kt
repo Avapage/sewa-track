@@ -178,9 +178,10 @@ class LogicTest {
         assertEquals(80_000L, report.expenseTotal)
         assertEquals(30_000L, report.expenseFromIncome)
         assertEquals(50_000L, report.expenseFromCash)
-        // Laba dikurangi semua biaya; arus kas operasi hanya dari penghasilan.
+        // Laba dan kas operasi sama-sama dikurangi semua biaya.
+        // Sumber dana hanya mencatat kantong uangnya.
         assertEquals(120_000L, report.netProfit)
-        assertEquals(170_000L, report.cashFromOperations)
+        assertEquals(120_000L, report.cashFromOperations)
     }
 
     @Test

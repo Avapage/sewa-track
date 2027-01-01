@@ -640,9 +640,9 @@ fun financeReport(
         receivables = rentals.sumOf { it.sisa },
         dpReceived = rentals.filter { it.dpPaid }.sumOf { minOf(it.dpAmount, it.paidAmount) },
         depositHeld = depositHeld,
-        // Arus kas operasi hanya terbebani biaya dari saldo penghasilan.
-        // Biaya dari kas usaha ditalangi kas, bukan uang masuk periode ini.
-        cashFromOperations = cash - expenseFromIncome - driver,
+        // Semua biaya mengurangi kas operasi, apa pun sumber dananya.
+        // Sumber dana hanya mencatat kantong uangnya, bukan menambah kas.
+        cashFromOperations = cash - expenseTotal - driver,
         transactionCount = rentals.size,
         unpaidCount = rentals.count { it.sisa > 0 }
     )

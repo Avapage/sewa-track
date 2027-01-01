@@ -2,6 +2,10 @@
 
 Every SewaTrack release, newest first. Release notes on GitHub mirror this file.
 
+## v1.34.0
+
+Cash flow correction: every expense reduces operating cash whatever its funding source, the source only records which pocket paid. The financial PDF is rebuilt shorter with no repeated totals: summary, revenue and delivery fees, expenses itemised per entry, operating cash flow, notes, then the appendix sorted by date with package contents explained once and a wider code column. Previous-period growth, ratios, and duplicate net figures removed; customer overpayment is shown as an amount instead of a collection rate above 100 percent.
+
 ## v1.33.0
 
 Expenses get the same period picker as financial reports: last 7 days, any month, free date range, or all. Each expense now records where the money came from, income balance or existing business cash. Expenses from income reduce net received and operating cash flow; expenses covered by business cash do not cut the current period income but still count as expenses in net profit. The split shows in the Expenses tab, financial reports, PDF, and Excel. Older expenses count as income balance.

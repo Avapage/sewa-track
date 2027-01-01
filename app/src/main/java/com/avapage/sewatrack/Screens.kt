@@ -1216,11 +1216,11 @@ fun ExpenseDialog(onDelete: (() -> Unit)? = null,initial: Expense?, onDismiss: (
                 ) { sourceIndex = it }
                 Text(
                     if (sourceIndex == 0) Lang.t(
-                        "Mengurangi bersih masuk periode ini di laporan keuangan.",
-                        "Reduces this period's net received in financial reports."
+                        "Diambil dari uang penghasilan yang sudah masuk.",
+                        "Taken from income already received."
                     ) else Lang.t(
-                        "Ditalangi kas yang sudah ada. Tidak memotong penghasilan periode ini, tetap tercatat sebagai biaya di laba.",
-                        "Covered by existing cash. Does not cut this period's income, still counts as an expense in profit."
+                        "Diambil dari kas yang sudah ada. Tetap tercatat sebagai biaya dan mengurangi kas di laporan.",
+                        "Taken from existing cash. Still counts as an expense and reduces cash in reports."
                     ),
                     style = MaterialTheme.typography.bodySmall, color = Palette.Muted
                 )
@@ -1312,7 +1312,7 @@ fun LaporanScreen(state: AppState, onOpenRental: (String) -> Unit) {
     val expenseTotal = expenses.sumOf { it.amount }
     val expenseFromIncome = expenses.filter { it.source != "CASH" }.sumOf { it.amount }
     val expenseFromCash = expenseTotal - expenseFromIncome
-    val netCash = paid - expenseFromIncome
+    val netCash = paid - expenseTotal
     val netAccrual = total - expenseTotal
     val companyPercent = data.settings.ongkosCompanyPercent.coerceIn(0, 100)
     val driverPercent = 100 - companyPercent
@@ -1421,7 +1421,7 @@ fun LaporanScreen(state: AppState, onOpenRental: (String) -> Unit) {
             Spacer(Modifier.height(10.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 StatTile(Lang.t("Pengeluaran", "Expenses"), fmtRp(expenseTotal), Lang.t("penghasilan ${fmtRp(expenseFromIncome)} • kas ${fmtRp(expenseFromCash)}", "income ${fmtRp(expenseFromIncome)} • cash ${fmtRp(expenseFromCash)}"), Palette.Red, Modifier.weight(1f))
-                StatTile(Lang.t("Bersih masuk", "Net received"), fmtRp(netCash), Lang.t("masuk - pengeluaran dari penghasilan", "inflow - expenses from income"),
+                StatTile(Lang.t("Bersih masuk", "Net received"), fmtRp(netCash), Lang.t("masuk - semua pengeluaran", "inflow - all expenses"),
                     if (netCash >= 0) Palette.Green else Palette.Red, Modifier.weight(1f))
             }
             Spacer(Modifier.height(10.dp))
