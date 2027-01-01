@@ -2,6 +2,10 @@
 
 Every SewaTrack release, newest first. Release notes on GitHub mirror this file.
 
+## v1.32.0
+
+Financial reports can pick any period: last 7 days, any month with previous and next arrows (including past months), a free date range, or all time. The in-app summary, growth comparison, PDF, and Excel all follow the chosen period. Upcoming bookings inside the chosen period stay included.
+
 ## v1.31.0
 
 Full release. SewaTrack leaves Beta: invoice engine with shareable formal links, payment method and date recorded when a rental is added, business contact and payment account in Settings, one-page invoice layout, and the inventory PDF stock list. Beta labels removed from the app, invoices, and releases.

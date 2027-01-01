@@ -1195,21 +1195,34 @@ fun ExpenseDialog(onDelete: (() -> Unit)? = null,initial: Expense?, onDismiss: (
 fun LaporanScreen(state: AppState, onOpenRental: (String) -> Unit) {
     val context = LocalContext.current
     val data = state.data
-    var period by remember { mutableStateOf(1) }
+    var period by remember { mutableStateOf(1) } // 0: 7 hari, 1: bulan pilihan, 2: rentang bebas, 3: semua
+    var monthOffset by remember { mutableStateOf(0) }
+    var rangeFrom by remember { mutableStateOf(today().withDayOfMonth(1).toEpochDay()) }
+    var rangeTo by remember { mutableStateOf(today().toEpochDay()) }
     var exportChoice by remember { mutableStateOf(false) }
     var downloaded by remember { mutableStateOf<Pair<java.io.File, String>?>(null) }
     var previewFile by remember { mutableStateOf<java.io.File?>(null) }
     val t = today()
-    val (label, fromDay) = when (period) {
-        0 -> Lang.t("7 hari terakhir", "Last 7 days") to t.minusDays(6).toEpochDay()
-        1 -> fmtMonth(t) to t.withDayOfMonth(1).toEpochDay()
-        else -> Lang.t("Semua transaksi", "All rentals") to Long.MIN_VALUE
+    val monthDate = t.plusMonths(monthOffset.toLong())
+    val rangeStart = minOf(rangeFrom, rangeTo)
+    val rangeEnd = maxOf(rangeFrom, rangeTo)
+    val (label, fromDay, toDay) = when (period) {
+        0 -> Triple(Lang.t("7 hari terakhir", "Last 7 days"), t.minusDays(6).toEpochDay(), Long.MAX_VALUE)
+        1 -> Triple(
+            fmtMonth(monthDate),
+            monthDate.withDayOfMonth(1).toEpochDay(),
+            monthDate.withDayOfMonth(monthDate.lengthOfMonth()).toEpochDay()
+        )
+        2 -> Triple(
+            fmtDate(rangeStart) + " - " + fmtDate(rangeEnd), rangeStart, rangeEnd
+        )
+        else -> Triple(Lang.t("Semua transaksi", "All rentals"), Long.MIN_VALUE, Long.MAX_VALUE)
     }
-    // Period reports include upcoming bookings in the period. Never add
-    // an upper bound at today: future bookings this month must stay visible.
-    val rentals = remember(data, period) {
+    // Period reports include upcoming bookings inside the chosen period.
+    // Never bound at today: future bookings this month must stay visible.
+    val rentals = remember(data, period, monthOffset, rangeFrom, rangeTo) {
         data.liveRentals
-            .filter { it.status != RentalStatus.BATAL && it.startDay >= fromDay }
+            .filter { it.status != RentalStatus.BATAL && it.startDay in fromDay..toDay }
             .sortedByDescending { it.startDay }
     }
     val total = rentals.sumOf { it.total }
@@ -1229,7 +1242,7 @@ fun LaporanScreen(state: AppState, onOpenRental: (String) -> Unit) {
         .map { (name, lines) -> name to lines.sumOf { it.qty } }
         .sortedByDescending { it.second }.take(5)
     val unpaidList = rentals.filter { it.sisa > 0 }.sortedByDescending { it.sisa }
-    val expenses = data.expensesBetween(fromDay)
+    val expenses = data.expensesBetween(fromDay, toDay)
     val expenseTotal = expenses.sumOf { it.amount }
     val netCash = paid - expenseTotal
     val netAccrual = total - expenseTotal
@@ -1241,9 +1254,13 @@ fun LaporanScreen(state: AppState, onOpenRental: (String) -> Unit) {
     val prevRange: Pair<Long, Long>? = when (period) {
         0 -> (fromDay - 7) to (fromDay - 1)
         1 -> {
-            val prevMonth = t.minusMonths(1)
+            val prevMonth = monthDate.minusMonths(1)
             prevMonth.withDayOfMonth(1).toEpochDay() to
                 prevMonth.withDayOfMonth(prevMonth.lengthOfMonth()).toEpochDay()
+        }
+        2 -> {
+            val length = rangeEnd - rangeStart + 1
+            (rangeStart - length) to (rangeStart - 1)
         }
         else -> null
     }
@@ -1280,7 +1297,47 @@ fun LaporanScreen(state: AppState, onOpenRental: (String) -> Unit) {
             contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = 88.dp)) {
         item {
             TopBar(Lang.t("Laporan keuangan", "Financial reports"), "$label • ${fmtTimestamp(nowMs())}")
-            ChoiceChips(listOf(Lang.t("7 hari", "7 days"), Lang.t("Bulan ini", "This month"), Lang.t("Semua", "All")), period) { period = it }
+            ChoiceChips(
+                listOf(
+                    Lang.t("7 hari", "7 days"), Lang.t("Bulan", "Month"),
+                    Lang.t("Rentang", "Range"), Lang.t("Semua", "All")
+                ), period
+            ) { period = it }
+            if (period == 1) {
+                Spacer(Modifier.height(10.dp))
+                Row(
+                    Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    IconButton(onClick = { monthOffset -= 1 }) {
+                        Icon(Icons.Filled.ChevronLeft, contentDescription = Lang.t("Bulan sebelumnya", "Previous month"))
+                    }
+                    Text(
+                        fmtMonth(monthDate),
+                        style = MaterialTheme.typography.titleMedium,
+                        modifier = Modifier.weight(1f),
+                        textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                    )
+                    IconButton(onClick = { monthOffset += 1 }) {
+                        Icon(Icons.Filled.ChevronRight, contentDescription = Lang.t("Bulan berikutnya", "Next month"))
+                    }
+                }
+                if (monthOffset != 0) {
+                    TextButton(
+                        onClick = { monthOffset = 0 },
+                        modifier = Modifier.fillMaxWidth()
+                    ) { Text(Lang.t("Kembali ke bulan ini", "Back to this month")) }
+                }
+            }
+            if (period == 2) {
+                Spacer(Modifier.height(10.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    DateField(Lang.t("Dari tanggal", "From date"), rangeFrom,
+                        { rangeFrom = it }, Modifier.weight(1f))
+                    DateField(Lang.t("Sampai tanggal", "To date"), rangeTo,
+                        { rangeTo = it }, Modifier.weight(1f))
+                }
+            }
             Spacer(Modifier.height(14.dp))
 
             // Simple in-app summary. The formal printed style lives only in the PDF export.
